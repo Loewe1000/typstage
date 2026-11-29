@@ -1,10 +1,11 @@
-// Die acht Unterrichts-Themes an einem Deck.
+// Die neun Unterrichts-Themes an einem Deck.
 //
 //   typst compile --input theme=labor --input class=MA-07 schul-themes.typ labor.pdf
 //   typst compile --input theme=labor schul-themes.typ labor.html --format html --features html
 //
 // Ohne Eingabe gilt `klar` und die Klasse MA-07. Dieselben Namen wie beim
-// Arbeitsblatt: klar, atlas, skizze, labor, kontur, leiste, riso, bauhaus.
+// Arbeitsblatt: klar, atlas, skizze, labor, kontur, leiste, riso, bauhaus,
+// siegel.
 
 #import "@preview/typstage:0.4.0": *
 

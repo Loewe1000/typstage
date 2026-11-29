@@ -14,6 +14,16 @@ the full view as before.
 
 ### Added
 
+- **A ninth classroom theme, `siegel`**, for lessons that should feel like
+  an old document or an escape room: parchment ground, seal red, headings in
+  Big Caslon, body text in Iowan Old Style, typewriter lines in American
+  Typewriter. The title slide carries a cipher disk with the subject in a wax
+  seal at its centre, the section slide stands on dark ink with the disk
+  faint at the edge, slide and section numbers are wax seals, and title and
+  section title appear once more below, Caesar-shifted by three. Unlike the
+  other eight it does not take the subject colour from `class:`; `accent:`
+  still recolours it. The fonts ship with macOS and are not bundled. Its
+  companion is the `siegel` theme of `@schule/arbeitsblatt` 0.5.0.
 - **A speaker view made of modules.** `next`, `notes`, `elapsed`, `progress`,
   `target`, `clock`, `tools` and `media` can each be shown or hidden; the
   running slide is always there. `,` or the new gear button in the slide tile

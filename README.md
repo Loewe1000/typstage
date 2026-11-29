@@ -227,8 +227,8 @@ variations of one another.
 
 ### Classroom themes
 
-Eight more themes are made for the classroom: `klar`, `atlas`, `skizze`,
-`labor`, `kontur`, `leiste`, `riso` and `bauhaus`. They share one set of
+Nine more themes are made for the classroom: `klar`, `atlas`, `skizze`,
+`labor`, `kontur`, `leiste`, `riso`, `bauhaus` and `siegel`. They share one set of
 building blocks and draw each of them in their own way: a subject colour, the
 line "Mathematik · Klasse 7" above the title, the class code as a badge, and
 the slide number as a filled marker in the subject colour.
@@ -258,11 +258,16 @@ the colour, and a palette still overrides both. The table is exported as
 | `leiste` | a band at the outer edge carries class code and number | Montserrat, Lato |
 | `riso` | two-colour print, subject colour plus pink, halftone dots | Rockwell, PT Sans |
 | `bauhaus` | circle, square and triangle as signet and numbers | Gill Sans, Futura |
+| `siegel` | parchment and seal red, a cipher disk, wax seals as numbers, the title once more in Caesar | Big Caslon, Iowan Old Style, American Typewriter |
 
-Formulas are set in Fira Math in all eight. The fonts are not bundled: a font
+`siegel` is the one that keeps its own colour: the seal red belongs to the
+picture as the parchment does, so `class:` gives it the line above the title
+but not the colour. `accent:` still repaints seals and rules.
+
+Formulas are set in Fira Math in all nine. The fonts are not bundled: a font
 that is not installed is reported by Typst as a warning (`unknown font
 family`), and nothing else is quietly put in its place. `examples/schul-themes.typ`
-shows one deck in any of the eight:
+shows one deck in any of the nine:
 
 ```sh
 typst compile --input theme=labor --input class=MA-07 examples/schul-themes.typ
