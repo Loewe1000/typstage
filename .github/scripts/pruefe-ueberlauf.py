@@ -75,15 +75,31 @@ def messen(deck, paketpfad, aus):
 # Je Deck die Folien, die es angeht, mit dem Grund. Nur diese eine Folie steht
 # hier: Der Rundgang muss die Leinwand vorführen, und eine Folie, die sagt, die
 # Ansicht fahre mit, muss mitfahren.
+#
+# Nach Titel und nicht nach Nummer. Hier stand einmal 40, und jede neue Folie
+# davor machte daraus einen Fund, der keiner war.
 GEWOLLT = {
-    "tour": {40: "„When the slide is not enough“ führt die wachsende "
-                 "Leinwand vor und läuft dafür über den Ausschnitt hinaus"},
+    "tour": {"When the slide is not enough":
+             "führt die wachsende Leinwand vor und läuft dafür über den "
+             "Ausschnitt hinaus"},
 }
 
-def gewollt(name, fund):
-    """`True`, wenn dieser Fund für dieses Deck vorgesehen ist."""
-    m = re.match(r"slide (\d+)", fund)
-    return bool(m) and int(m.group(1)) in GEWOLLT.get(name, {})
+def gewollte_folien(name, quelle):
+    """Die vorgesehenen Folien eines Decks als {Nummer: (Titel, Grund)}.
+
+    Der Melder nennt nur die Nummer, und die zählt die Folien des Decks ohne
+    Titel- und Abschnittsfolien, also die Überschriften zweiter Stufe.
+    """
+    erwartet = GEWOLLT.get(name)
+    if not erwartet:
+        return {}
+    with open(quelle, encoding="utf-8") as f:
+        titel = [m.strip() for m in re.findall(r"^==(?!=)(.*)$", f.read(), re.M)]
+    fehlt = [t for t in erwartet if titel.count(t) != 1]
+    if fehlt:
+        sys.exit(f"Überlauf: in {name} steht nicht genau eine Folie {fehlt}; "
+                 "GEWOLLT nachziehen.")
+    return {titel.index(t) + 1: (t, grund) for t, grund in erwartet.items()}
 
 def main():
     nur = arg("--deck")
@@ -100,12 +116,13 @@ def main():
             name = d[:-4]
             funde = messen(os.path.join(ordner, d), paketpfad,
                            os.path.join(aus, name + ".html"))
-            vorgesehen = [f for f in funde if gewollt(name, f)]
-            funde = [f for f in funde if not gewollt(name, f)]
-            for f in vorgesehen:
-                nr = int(re.match(r"slide (\d+)", f).group(1))
-                print(f"  {name}: Folie {nr} steht mit Absicht über "
-                      f"({GEWOLLT[name][nr]})")
+            erlaubt = gewollte_folien(name, os.path.join(ordner, d))
+            nummer = lambda f: int((re.match(r"slide (\d+)", f) or [0, 0])[1])
+            for f in [f for f in funde if nummer(f) in erlaubt]:
+                titel, grund = erlaubt[nummer(f)]
+                print(f"  {name}: Folie {nummer(f)} „{titel}“ steht mit "
+                      f"Absicht über ({grund})")
+            funde = [f for f in funde if nummer(f) not in erlaubt]
             if funde:
                 schlimm += 1
                 print(f"  {name}: {len(funde)} Fund(e)")

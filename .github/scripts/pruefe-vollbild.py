@@ -172,7 +172,10 @@ def uebersetzen(tmp, pk, quelle, ziel, *extra):
 def meldungen(stderr):
     return [z for z in stderr.splitlines() if z.startswith(("warning:", "error:"))
             and "is under active development" not in z
-            and "export is experimental" not in z]
+            and "export is experimental" not in z
+            # Das Theme nennt Ersatzschriften; welche davon fehlt, hängt am
+            # Rechner und sagt nichts über den Satz.
+            and "unknown font family" not in z]
 
 
 def main():
