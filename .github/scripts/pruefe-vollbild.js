@@ -22,7 +22,7 @@ const fs = require("fs"), os = require("os"), path = require("path");
 
 const WURZEL = path.resolve(__dirname, "..", "..");
 const arg = (n, v) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : v; };
-const CHROME = arg("--browser", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome");
+const CHROME = arg("--browser", require("./decklauf/cdp.js").chromePfad());
 const W = 841.89, H = 473.563125, TOL = 0.5;
 
 const DECK = `#import "@preview/typstage:0.5.1": *

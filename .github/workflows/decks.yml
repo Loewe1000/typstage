@@ -315,7 +315,9 @@ jobs:
       # Mechanik, auch ueber einen Folienwechsel hinweg.
       - name: Ein Modell laeuft, auch ueber die Foliengrenze
         if: ${{ !cancelled() && steps.seite.outcome == 'success' }}
-        run: node .github/scripts/pruefe-modell.js
+        run: |
+          pdftotext -v >/dev/null 2>&1 || sudo apt-get install -y poppler-utils
+          node .github/scripts/pruefe-modell.js
 
       - name: Eine cue-Gruppe bleibt auf ihrer Folie
         if: ${{ !cancelled() && steps.seite.outcome == 'success' }}

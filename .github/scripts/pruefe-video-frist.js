@@ -61,7 +61,7 @@ const fs = require("fs"), os = require("os"), path = require("path");
 const WURZEL = path.resolve(__dirname, "..", "..");
 const arg = (n, v) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : v; };
 const CHROME = arg("--browser",
-  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome");
+  require("./decklauf/cdp.js").chromePfad());
 
 // Sechzig Sekunden Testbild. Lang genug, dass „Frist im Video" und „Frist
 // dahinter" weit auseinanderliegen, klein genug für einen Prüflauf.

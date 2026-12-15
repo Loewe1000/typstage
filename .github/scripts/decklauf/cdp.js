@@ -103,6 +103,11 @@ function aufraeumenAnmelden(profil, kind) {
 }
 
 async function starte(binaer) {
+  if (!binaer) {
+    console.error("FEHLER: kein Chrome gefunden. Den Pfad in CHROME oder mit "
+      + "--browser angeben.");
+    process.exit(2);
+  }
   const profil = fs.mkdtempSync(path.join(os.tmpdir(), "typstage-cdp-"));
   // Den Port vergibt das Betriebssystem (`0`), und Chrome schreibt ihn in die
   // erste Zeile von `DevToolsActivePort` im eigenen Profil. Gewürfelt aus
@@ -248,4 +253,16 @@ async function verbinde(wsUrl, kind, profil) {
     }
   };
 }
-module.exports = { starte, schlaf };
+// Wo Chrome liegt, auf dem Mac wie auf dem Läufer. An einer Stelle, weil
+// fünfzehn Proben den Mac-Pfad fest eingetragen hatten und auf GitHub nie
+// über den Start hinauskamen.
+function chromePfad() {
+  return [
+    process.env.CHROME,
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    "/Applications/Chromium.app/Contents/MacOS/Chromium",
+    "/usr/bin/google-chrome", "/usr/bin/google-chrome-stable",
+    "/usr/bin/chromium", "/usr/bin/chromium-browser", "/snap/bin/chromium"
+  ].find(k => k && fs.existsSync(k));
+}
+module.exports = { starte, schlaf, chromePfad };

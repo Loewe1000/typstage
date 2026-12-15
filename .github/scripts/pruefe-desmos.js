@@ -33,7 +33,7 @@ const arg = (n, v) => process.argv.indexOf(n) >= 0
   ? process.argv[process.argv.indexOf(n) + 1] : v;
 const KEY = arg("--key", "dcb31709b452b1cf9dc26972add0fda6");
 const CHROME = arg("--chrome",
-  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome");
+  require("./decklauf/cdp.js").chromePfad());
 
 // Das Deck steht als eigene Datei daneben, damit es nicht nur diese Probe
 // gibt: wer der Brücke zusehen will, übersetzt es von Hand und öffnet es.

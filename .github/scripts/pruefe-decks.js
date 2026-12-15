@@ -537,6 +537,12 @@ const SOLL_HINWEIS = [
   "Bytes: 8205 davon ist das Stilblatt gewachsen (65657 auf 73862), 962 das",
   "uebrige HTML.",
   "",
+  "Dieselbe Reihe auf ubuntu-latest, Lauf 49643608246: textfeld zaehlt dort",
+  "einen Knoten weniger (337 gegen 338), energy-converters einen mehr (2014",
+  "gegen 2013), beide jetzt geteilt. satz und satzBytes sind fuer linux wieder",
+  "aufgenommen, zweimal hintereinander gleich gemessen; ohne sie ist der Lauf",
+  "dort rot, denn ein fehlender Sollwert ist ein Mangel.",
+  "",
   "Dieser Absatz stand einmal von Hand in soll.json und war nach dem ersten",
   "--neu-soll fort: was hier nicht steht, ueberlebt keine Neuaufnahme."
 ];

@@ -19,7 +19,7 @@ const fs = require("fs"), os = require("os"), path = require("path");
 const WURZEL = path.resolve(__dirname, "..", "..");
 const arg = (n, v) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : v; };
 const CHROME = arg("--browser",
-  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome");
+  require("./decklauf/cdp.js").chromePfad());
 
 // Folie 1 bekommt sieben Schritte: 1 leer, 2/3/4 die `anim`, 5/6/7 die Punkte.
 // Die Folie danach ist nötig, damit ein Übersprung sichtbar wird, statt am
