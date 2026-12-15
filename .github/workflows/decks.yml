@@ -22,7 +22,7 @@ permissions:
 
 jobs:
   decks:
-    name: Neunzehn Beispiele und das Prüfdeck
+    name: Einundzwanzig Beispiele und das Prüfdeck
     runs-on: ubuntu-latest
 
     steps:
@@ -278,6 +278,11 @@ jobs:
       # Folien sind zwei Gruppen, jede mit ihrer eigenen 1. Diese Probe fehlte,
       # als die Trennung einmal am Folienpräfix im Schlüssel hing und dieser
       # Präfix entfernt wurde -- sie prüft die Zusicherung, nicht das Mittel.
+      # Ob eine Taste beim Tippen blättert und ob der Text zwischen Saal und
+      # Pult wandert, sagt nur ein Browser mit zwei Fenstern.
+      - name: In ein Textfeld wird geschrieben
+        run: node .github/scripts/pruefe-textfeld.js
+
       - name: Eine cue-Gruppe bleibt auf ihrer Folie
         run: node .github/scripts/pruefe-cue-folien.js
 

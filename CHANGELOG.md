@@ -4,6 +4,21 @@ All notable changes to this package are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the numbering
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.0] — unreleased
+
+### Added
+
+- **`textbox(name, ..)`, a box to write into during the talk.** Typst sets the
+  box; in the browser a click opens it and takes simple Markdown (headings,
+  bold, italic, lists), set on leaving. No key reaches the presentation while
+  it is open; Esc, Cmd/Ctrl+Enter, "Done" or a click beside it leave it, the
+  last without paging. Size steps, an optional second face and "Clear" sit in a
+  bar above the box. The text is kept in `localStorage` per file and name,
+  survives slide changes and reloads, shows in the overview and the preview,
+  and travels between talk and speaker view as it is typed. Nothing typed is
+  parsed as HTML. On paper the box carries `default`; PDF form fields wait for
+  Typst. New check: `pruefe-textfeld.js`.
+
 ## [0.4.0] — unreleased
 
 A minor version because an existing deck's speaker view looks different

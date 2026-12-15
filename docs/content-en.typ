@@ -303,7 +303,7 @@ presentation.
 
 // check: dokument
 #show-code[```typ
-#import "@preview/typstage:0.4.0": *
+#import "@preview/typstage:0.5.0": *
 #show: presentation.with(title: [How tall is the tower?])
 ```]
 
@@ -480,7 +480,7 @@ way the talk does.
 
 // check: dokument
 #show-code[```typ
-#import "@preview/typstage:0.4.0": *
+#import "@preview/typstage:0.5.0": *
 #show: presentation.with(
   title: [How tall is the tower?],
   pages: "step",
@@ -529,7 +529,7 @@ the note beside each one, ruled lines beside any slide that has none.
 
 // check: dokument
 #show-code[```typ
-#import "@preview/typstage:0.4.0": *
+#import "@preview/typstage:0.5.0": *
 #show: presentation.with(
   title: [How tall is the tower?],
   handout: 3,
@@ -542,7 +542,7 @@ Nothing in it that was not explained above.
 
 // check: dokument
 #show-code[```typ
-#import "@preview/typstage:0.4.0": *
+#import "@preview/typstage:0.5.0": *
 
 #show: presentation.with(
   title: [How tall is the tower?],
@@ -1762,6 +1762,106 @@ on frame 0 until step 3, then plays from zero -- again on every fresh reveal.
   argument.
 ]
 
+== Taking notes: the text box
+
+`textbox` is a box on the slide that is written into during the talk: for a
+brainstorm, the open question at the end, the results of group work. Typst sets
+the box, its size, surface and border come from the source like any other
+content; the writing happens in the browser.
+
+// check: folie
+#show-code[```typ
+#textbox("ideas", height: 1fr, size: 22pt, alt-font: "Courier New")
+#v(14pt) // room for the slide number
+```]
+
+The first argument is the *name* of the text. It is stored under it, and two
+boxes of the same name show the same text.
+
+=== Writing, and getting out
+
+A click opens the box. Without a mouse, reach it with Tab and press Enter.
+While it is open no key goes to the presentation: `o`, `f`, `n`, the space bar
+and the arrows are letters and cursor. It is left by any of these:
+
+#table(
+  columns: (auto, 1fr),
+  [`Esc`], [In full screen the browser leaves full screen on the same key. If
+    that is unwanted, take one of the other ways.],
+  [`Cmd+Enter` or `Ctrl+Enter`], [Leaves the box only.],
+  [A click beside it], [Closes the box and does not page. The next click does.],
+  [The "Done" button], [In the bar above the box.],
+)
+
+A clicker sending Page Up and Page Down pages again once the box is left.
+
+=== The Markdown that counts
+
+Open, the text stands as typed; on leaving, it is set.
+
+#table(
+  columns: (auto, 1fr),
+  [`# `, `## `, `### `], [Three levels of headings.],
+  [`**bold**`, `*italic*`], [Also `__bold__` and `_italic_`; underscores
+    inside a word stay.],
+  [`- ` or `1. `], [Lists. Two spaces in front go one level deeper. Enter
+    carries the list on and ends it on an empty point; Tab and Shift+Tab
+    indent and outdent.],
+  [`\*`], [The asterisk itself.],
+)
+
+Every line stays a line. Everything else is text, HTML included: nothing typed
+is read as markup or script.
+
+=== Size, face, starting text
+
+`size` is the text size and `font` the face (both default to the slide's),
+`alt-font` a second face. Above an open box stands a bar: smaller, larger,
+"Aa" to switch where there are two faces, "Clear" (asks once and restores the
+starting text) and "Done". `default` is the text the box starts from:
+
+// check: folie
+#show-code[````typ
+#textbox("plan", height: 200pt, default: ```md
+## Until Friday
+- Poster
+- Talk
+```)
+````]
+
+The browser sets the text with the fonts *installed* on the computer that shows
+the talk. A face only Typst knows, from `--font-path` for instance, is
+replaced.
+
+`at` and `enter` work as for any element. `fill`, `stroke`, `radius`, `inset`
+and `color` shape the box, `show <ts-textbox>: set block(..)` reaches its
+surface. Text that outgrows the box scrolls.
+
+=== Where the text stays
+
+It survives slide changes and reloads: the browser keeps it (`localStorage`)
+under the path of the HTML file and the name of the box. The file itself does
+not change. Hence:
+
+- On another computer, in another browser, or after renaming or moving the
+  file, the box is empty.
+- The text is still there for the next group that sees the same file. "Clear"
+  resets it.
+- A private window or blocked storage keeps it only until the window closes.
+
+The speaker view writes the same way, and the talk shows the text already set
+while it is typed. The two windows keep each other up to date; while the talk
+is frozen, new text appears on thawing. A press on a box writes there with
+every tool selected; drawing happens beside it.
+
+=== On paper
+
+PDF and handout show the box with the starting text, set by the same rules;
+without `default` it stays empty, to be written on by hand. What was typed in
+the browser is unknown to the PDF. Typst cannot produce fillable PDF form
+fields yet; the name, starting text and size such a field needs are already in
+the call.
+
 = GeoGebra
 
 GeoGebra builds the construction, the slides supply the dramaturgy. A job can
@@ -1774,7 +1874,7 @@ viewport, start a motion.
 the same slide body and produce no output of their own.
 
 #show-code[```typ
-#import "@preview/typstage:0.4.0": *
+#import "@preview/typstage:0.5.0": *
 
 #presentation(
   slide([Remote controlled], {
@@ -2157,7 +2257,7 @@ not for commercial use.
 
 // check: dokument
 #show-code[```typ
-#import "@preview/typstage:0.4.0": *
+#import "@preview/typstage:0.5.0": *
 
 #presentation(
   slide([A parabola], {
@@ -3412,7 +3512,7 @@ The five bundled themes fill those eight roles differently:
     )
   },
   source: ```typ
-  #import "@preview/typstage:0.4.0": themes
+  #import "@preview/typstage:0.5.0": themes
   #themes.night.accent      // the theme's signal colour, as a colour
   ```,
   width: 12cm,
@@ -4054,7 +4154,7 @@ callout, the statement, the title and section slides, the box that stands in
 for a video. An ordinary `show` rule reaches it -- no theme key, no fork.
 
 #show-code[```typ
-#import "@preview/typstage:0.4.0": *
+#import "@preview/typstage:0.5.0": *
 
 #show label("ts-slide-header-band"): set rect(fill: rgb("#4c1d95"))
 #show label("ts-slide-title"): set text(fill: rgb("#fde047"), style: "italic")
@@ -4098,8 +4198,8 @@ and every moving piece.
 
 The `style` hook does *not*. It is wrapped around the slide *body*, and header,
 footer, progress and the two whole-picture slides are built beside it. Measured,
-all 42 rules one by one: from `style` exactly the 13 that stand in the body take
-effect -- `ts-card…`, `ts-callout…`, `ts-statement` and the three `ts-media-…`
+all 43 rules one by one: from `style` exactly the 14 that stand in the body take
+effect -- `ts-card…`, `ts-callout…`, `ts-statement`, `ts-textbox` and the three `ts-media-…`
 surfaces. The other 29 stay silent, without a warning.
 
 #warning[
@@ -4294,6 +4394,7 @@ A section slide has no subtitle in typstage, so the list names none.
     given. That one has a surface], [`block`],
   [`ts-media-poster`], [The grey area of a `video` without a `poster:`],
     [`rect`],
+  [`ts-textbox`], [The surface of a `textbox`], [`block`],
   [`ts-handout-frame`], [The framed box of one slide on the handout page],
     [`block`],
   [`ts-handout-lines`], [The writing lines beside or below it], [`line`],
@@ -4975,6 +5076,11 @@ measurements and colours.
 // `fallback-box` is internal; `embed` and `geogebra` use it for paged output.
 #show-module(read("../src/media.typ"), name: "typstage",
              exclude: ("fallback-box",))
+
+== Text box
+
+#show-module(read("../src/textbox.typ"), name: "typstage",
+             only: ("textbox",))
 
 == The bridge
 

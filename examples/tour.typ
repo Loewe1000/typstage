@@ -30,7 +30,7 @@
 // white space under it. `#v(1fr)` at both ends centres one; a pure `fr` spacer
 // is passed through untouched even where it stands next to tracked elements.
 
-#import "@preview/typstage:0.4.0": *
+#import "@preview/typstage:0.5.0": *
 
 // Two meaning colours, declared once here and passed in wherever they are
 // needed. This deck's theme keeps none of its own. `live` marks the parts of a
@@ -935,6 +935,18 @@ and the wrong two find each other), the piece gets a name instead.
 )
 
 #v(1fr)
+
+== textbox: write on the slide during the talk
+
+What does the room say? Click into the box and type: headings, *bold*, _italic_
+and lists in plain Markdown. Esc leaves it again.
+
+#textbox("room", height: 1fr, default: ```md
+## Ideas
+- Click here
+- **Type** along
+```)
+#v(14pt)
 
 == YouTube: control the video from the presenter
 
@@ -1977,7 +1989,7 @@ title.
   split: (1fr, 1fr), align: top,
   card(title: [The whole file])[
     #text(size: 0.68em, raw(lang: "typ",
-      "#import \"@preview/typstage:0.4.0\": *\n#show: presentation.with(\n  theme: themes.default,\n  title: [My talk],\n  handout: 3,\n)\n\n= First section\n== First slide\nOne point."))
+      "#import \"@preview/typstage:0.5.0\": *\n#show: presentation.with(\n  theme: themes.default,\n  title: [My talk],\n  handout: 3,\n)\n\n= First section\n== First slide\nOne point."))
   ],
   card(title: [The three commands])[
     #text(size: 0.68em, raw(lang: "sh",

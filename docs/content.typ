@@ -337,7 +337,7 @@ dieses Dokument eine Präsentation ist.
 
 // check: dokument
 #show-code[```typ
-#import "@preview/typstage:0.4.0": *
+#import "@preview/typstage:0.5.0": *
 #show: presentation.with(title: [Wie hoch ist der Turm?])
 ```]
 
@@ -519,7 +519,7 @@ blättert um wie der Vortrag.
 
 // check: dokument
 #show-code[```typ
-#import "@preview/typstage:0.4.0": *
+#import "@preview/typstage:0.5.0": *
 #show: presentation.with(
   title: [Wie hoch ist der Turm?],
   pages: "step",
@@ -571,7 +571,7 @@ je Seite, die Notiz daneben, und wo keine steht, Linien.
 
 // check: dokument
 #show-code[```typ
-#import "@preview/typstage:0.4.0": *
+#import "@preview/typstage:0.5.0": *
 #show: presentation.with(
   title: [Wie hoch ist der Turm?],
   handout: 3,
@@ -587,7 +587,7 @@ Fünfundvierzig Zeilen, und nichts darin, das nicht oben erklärt wurde.
 
 // check: dokument
 #show-code[```typ
-#import "@preview/typstage:0.4.0": *
+#import "@preview/typstage:0.5.0": *
 
 #show: presentation.with(
   title: [Wie hoch ist der Turm?],
@@ -1904,7 +1904,7 @@ nicht bewegen kann -- eine Konstruktion, ein Video, eine gezeichnete Bewegung.
 die Konstruktion, rechts die Stichpunkte, darunter die Befehle.
 
 #show-code[```typ
-#import "@preview/typstage:0.4.0": *
+#import "@preview/typstage:0.5.0": *
 
 #show: presentation.with(theme: themes.lesson)
 
@@ -2164,6 +2164,112 @@ Ein `video(ends-at: auto)` nimmt die Zeit dann von dort.
   auch das nächste.
 ]
 
+== Mitschreiben: das Textfeld
+
+`textbox` ist ein Kasten auf der Folie, in den während des Vortrags
+geschrieben wird: für das Brainstorming, die offene Frage am Ende, die
+Ergebnisse einer Gruppenarbeit. Typst setzt den Kasten, Maß, Grund und Rand
+kommen wie bei jedem Inhalt aus dem Quelltext; geschrieben wird im Browser.
+
+// check: folie
+#show-code[```typ
+#textbox("ideen", height: 1fr, size: 22pt, alt-font: "Courier New")
+#v(14pt) // Platz für die Foliennummer
+```]
+
+Das erste Argument ist der *Name* des Textes. Unter ihm wird er gespeichert,
+und zwei Felder gleichen Namens zeigen denselben Text: wer am Ende noch einmal
+auf die Sammlung vom Anfang schauen will, setzt das Feld ein zweites Mal.
+
+=== Schreiben und verlassen
+
+Ein Klick in das Feld öffnet es. Wer ohne Maus arbeitet, holt es mit der
+Tabulatortaste heran und drückt die Eingabetaste. Solange es offen ist, geht
+keine Taste an die Präsentation: `o`, `f`, `n`, die Leertaste und die Pfeile
+sind Buchstaben und Schreibmarke. Verlassen wird es auf jedem dieser Wege:
+
+#table(
+  columns: (auto, 1fr),
+  [`Esc`], [Im Vollbild verlässt der Browser mit derselben Taste auch das
+    Vollbild. Wer das nicht will, nimmt einen der anderen Wege.],
+  [`Cmd+Enter` oder `Strg+Enter`], [Verlässt nur das Feld.],
+  [Klick daneben], [Schließt das Feld und blättert nicht. Erst der nächste
+    Klick blättert.],
+  [Knopf „Fertig“], [In der Leiste über dem Feld.],
+)
+
+Ein Presenter, der Bild auf und Bild ab sendet, blättert erst wieder, wenn das
+Feld verlassen ist.
+
+=== Was an Markdown gilt
+
+Offen steht der Text, wie er getippt ist; beim Verlassen steht er gesetzt da.
+
+#table(
+  columns: (auto, 1fr),
+  [`# `, `## `, `### `], [Drei Stufen von Überschriften.],
+  [`**fett**`, `*kursiv*`], [Auch `__fett__` und `_kursiv_`; Unterstriche
+    mitten im Wort bleiben stehen.],
+  [`- ` oder `1. `], [Listen. Zwei Leerzeichen davor rücken eine Ebene ein.
+    Die Eingabetaste führt die Liste weiter, auf einem leeren Punkt beendet
+    sie sie; Tab und Umschalt+Tab rücken ein und aus.],
+  [`\*`], [Der Stern selbst.],
+)
+
+Jede Zeile bleibt eine Zeile. Alles andere ist Text, auch HTML: nichts
+Getipptes wird als Markup oder Skript gelesen.
+
+=== Größe, Schrift, Vorgabetext
+
+`size` ist die Schriftgröße (Vorgabe: die der Folie), `font` die Schrift
+(Vorgabe: die der Folie), `alt-font` eine zweite. Über dem offenen Feld steht
+eine Leiste: kleiner, größer, bei zwei Schriften „Aa“ zum Wechseln, „Leeren“
+(fragt einmal nach und stellt den Vorgabetext wieder her) und „Fertig“.
+`default` ist der Text, mit dem das Feld beginnt:
+
+// check: folie
+#show-code[````typ
+#textbox("plan", height: 200pt, default: ```md
+## Bis Freitag
+- Plakat
+- Vortrag
+```)
+````]
+
+Der Browser setzt mit den Schriften, die auf dem Rechner *installiert* sind,
+der den Vortrag zeigt. Eine Schrift, die nur Typst kennt, etwa aus
+`--font-path`, ersetzt er.
+
+`at` und `enter` wirken wie bei jedem Element. `fill`, `stroke`, `radius`,
+`inset` und `color` gestalten den Kasten, `show <ts-textbox>: set block(..)`
+erreicht seine Fläche. Läuft der Text über das Feld hinaus, rollt er.
+
+=== Wo der Text bleibt
+
+Er übersteht Folienwechsel und Neuladen: gespeichert wird er im Browser
+(`localStorage`) unter dem Pfad der HTML-Datei und dem Namen des Feldes. Die
+Datei selbst ändert sich nicht. Daraus folgt:
+
+- Auf einem anderen Rechner, in einem anderen Browser oder nach dem
+  Umbenennen oder Verschieben der Datei ist das Feld leer.
+- Der Text bleibt auch für die nächste Klasse stehen, die dieselbe Datei
+  sieht. „Leeren“ setzt ihn zurück.
+- Ein privates Fenster oder gesperrter Speicher behält ihn nur, bis das
+  Fenster schließt.
+
+In der Sprecheransicht lässt sich genauso schreiben, und der Saal zeigt den
+Text dabei schon gesetzt. Beide Fenster gleichen sich ab; ist der Saal
+eingefroren, erscheint das Geschriebene beim Auftauen. Ein Druck auf ein Feld
+schreibt dort in jeder Werkzeugstellung, gezeichnet wird daneben.
+
+=== Auf Papier
+
+PDF und Handout zeigen den Kasten mit dem Vorgabetext, nach denselben Regeln
+gesetzt; ohne `default` bleibt er leer, zum Beschreiben mit dem Stift. Was im
+Browser getippt wurde, kennt das PDF nicht. Ausfüllbare PDF-Formularfelder
+kann Typst noch nicht erzeugen; Name, Vorgabe und Maß, die ein solches Feld
+braucht, stehen schon im Aufruf.
+
 == Daumenkino
 
 Bei `flipbook` zeichnet Typst jedes Einzelbild: `render` bekommt `t` von 0.0 bis
@@ -2218,7 +2324,7 @@ Farben ändern, den Ausschnitt verschieben, eine Bewegung anstoßen.
 Folienrumpf und geben selbst nichts aus.
 
 #show-code[```typ
-#import "@preview/typstage:0.4.0": *
+#import "@preview/typstage:0.5.0": *
 
 #presentation(
   slide([Ferngesteuert], {
@@ -2579,7 +2685,7 @@ not for commercial use.
 
 // check: dokument
 #show-code[```typ
-#import "@preview/typstage:0.4.0": *
+#import "@preview/typstage:0.5.0": *
 
 #presentation(
   slide([Eine Parabel], {
@@ -3883,8 +3989,8 @@ Laufzeitumgebung, die die Bewegung ausführt. Wo sie herkommen, sagt `assets`:
   [`"inline"`], [Beide Dateien stehen im HTML. Eine einzige Datei, die sich
     verschicken, auf einen Stick legen und ohne Netz öffnen lässt. Vorgabe --
     und für den Unterricht meist die richtige Wahl.],
-  [`"split"`], [Das HTML verweist auf `typstage-0.4.0.css` und
-    `typstage-0.4.0.js` daneben. Angebracht, wo mehrere Vorträge in einem
+  [`"split"`], [Das HTML verweist auf `typstage-0.5.0.css` und
+    `typstage-0.5.0.js` daneben. Angebracht, wo mehrere Vorträge in einem
     Ordner liegen: Der Browser lädt die Laufzeit einmal für alle.],
   [`(cdn: …)`], [Dieselben Namen unter der angegebenen Adresse. Für eine
     Website, die viele Vorträge trägt.],
@@ -3902,7 +4008,7 @@ Bündel-Export gibt sie im selben Lauf aus:
 
 // check: ganz ziel=bundle
 #show-code[```typ
-#import "@preview/typstage:0.4.0": *
+#import "@preview/typstage:0.5.0": *
 
 #document("vortrag.html", title: "Der Satz des Pythagoras")[
   #show: presentation.with(title: [Der Satz des Pythagoras], assets: "split")
@@ -4091,7 +4197,7 @@ verschieden:
     )
   },
   source: ```typ
-  #import "@preview/typstage:0.4.0": themes
+  #import "@preview/typstage:0.5.0": themes
   #themes.night.accent      // die Signalfarbe des Themes, als Farbe
   ```,
   width: 12cm,
@@ -4749,7 +4855,7 @@ Abschnittsfolie, Ersatzfläche eines Videos --, trägt ein festes Typst-Label.
 Eine gewöhnliche `show`-Regel genügt dann, kein Theme-Schlüssel, kein Fork.
 
 #show-code[```typ
-#import "@preview/typstage:0.4.0": *
+#import "@preview/typstage:0.5.0": *
 
 #show label("ts-slide-header-band"): set rect(fill: rgb("#4c1d95"))
 #show label("ts-slide-title"): set text(fill: rgb("#fde047"), style: "italic")
@@ -4790,9 +4896,9 @@ Element.
 
 `style` erreicht das nicht: der Haken liegt um den *Folienrumpf*, und Kopf,
 Fuß, Fortschritt sowie Titel- und Abschnittsfolie entstehen daneben. Gemessen,
-jede der 42 Regeln einzeln: aus `style` heraus wirken genau die 13, die im
-Folienrumpf stehen -- `ts-card…`, `ts-callout…`, `ts-statement` und die drei
-`ts-media-…`. Die übrigen 29 bleiben dort stumm, ohne Warnung.
+jede der 43 Regeln einzeln: aus `style` heraus wirken genau die 14, die im
+Folienrumpf stehen -- `ts-card…`, `ts-callout…`, `ts-statement`, `ts-textbox`
+und die drei `ts-media-…`. Die übrigen 29 bleiben dort stumm, ohne Warnung.
 
 #warning[
   Eine `show`-Regel *hinter* `#show: presentation` erreicht ein getracktes
@@ -4962,6 +5068,7 @@ tut nichts.
     angegeben ist], [`block`],
   [`ts-media-poster`], [die graue Fläche eines `video` ohne `poster:`],
     [`rect`],
+  [`ts-textbox`], [die Fläche eines `textbox`], [`block`],
   [`ts-handout-frame`], [der gerahmte Kasten einer Folie auf der
     Handout-Seite], [`block`],
   [`ts-handout-lines`], [die Schreiblinien daneben oder darunter], [`line`],
@@ -5564,6 +5671,11 @@ Medien und Brücke, zuletzt die Maße und Farben.
 // von innen, wenn im Seitensatz kein Applet steht.
 #show-module(read("../src/media.typ"), name: "typstage",
              exclude: ("fallback-box",))
+
+== Textfeld
+
+#show-module(read("../src/textbox.typ"), name: "typstage",
+             only: ("textbox",))
 
 == Die Brücke
 
