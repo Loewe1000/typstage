@@ -1,0 +1,140 @@
+name: Typstage für den Mac
+
+# Baut die Mac-App, signiert und beglaubigt sie (Developer ID, Notarisierung) und
+# legt sie als Release `typstage-app-v0.2.<Laufnummer>` ab. Die App holt sich neue
+# Releases selbst (app/Sources/Updater.swift).
+# Einrichtung und Secrets: app/VERTEILUNG.md
+#
+# Pull Requests und Läufe ohne Secrets bauen nur und veröffentlichen nichts.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "app/Sources/**"
+      - "app/Info.plist"
+      - "app/icon.typ"
+      - "app/build.sh"
+      - ".github/workflows/typstage-mac.yml"
+  pull_request:
+    paths:
+      - "app/Sources/**"
+      - "app/Info.plist"
+      - "app/icon.typ"
+      - "app/build.sh"
+      - ".github/workflows/typstage-mac.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: typstage-mac-${{ github.ref }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    working-directory: app
+
+jobs:
+  app:
+    runs-on: xcode-27
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    env:
+      VERSION: 0.2.${{ github.run_number }}
+      BUILD: ${{ github.run_number }}
+      UNIVERSAL: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: typst-community/setup-typst@v4
+        with:
+          typst-version: "0.15.0"
+
+      - name: Veröffentlichen oder nur bauen?
+        id: modus
+        env:
+          CERT: ${{ secrets.MAC_CERT_P12 }}
+          KEY: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          if [[ "$GITHUB_REF" == refs/heads/main && "$GITHUB_EVENT_NAME" != pull_request && -n "$CERT" && -n "$KEY" ]]; then
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "release=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Nur Probe-Build: nicht auf main oder Secrets fehlen (siehe VERTEILUNG.md)."
+          fi
+
+      - name: Zertifikat laden
+        if: steps.modus.outputs.release == 'true'
+        env:
+          CERT: ${{ secrets.MAC_CERT_P12 }}
+          CERT_PASSWORD: ${{ secrets.MAC_CERT_PASSWORD }}
+        run: |
+          KC="$RUNNER_TEMP/signatur.keychain-db"
+          PW="$(uuidgen)"
+          printf '%s' "$CERT" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security create-keychain -p "$PW" "$KC"
+          security set-keychain-settings -lut 7200 "$KC"
+          security unlock-keychain -p "$PW" "$KC"
+          security import "$RUNNER_TEMP/cert.p12" -P "$CERT_PASSWORD" -f pkcs12 -k "$KC" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/cert.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$PW" "$KC" >/dev/null
+          security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
+          ID="$(security find-identity -v -p codesigning "$KC" | sed -n 's/.*"\(Developer ID Application: .*\)"/\1/p' | head -1)"
+          [[ -n "$ID" ]] || { echo "::error::MAC_CERT_P12 enthält kein gültiges 'Developer ID Application'-Zertifikat."; exit 1; }
+          echo "SIGN=$ID" >> "$GITHUB_ENV"
+
+      - name: Bauen
+        run: ./build.sh
+
+      - name: Bei Apple beglaubigen
+        if: steps.modus.outputs.release == 'true'
+        env:
+          KEY: ${{ secrets.ASC_KEY_P8 }}
+          KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          printf '%s' "$KEY" > "$RUNNER_TEMP/key.p8"
+          AUTH=(--key "$RUNNER_TEMP/key.p8" --key-id "$KEY_ID" --issuer "$ISSUER")
+          ditto -c -k --keepParent build/Typstage.app "$RUNNER_TEMP/einreichen.zip"
+          xcrun notarytool submit "$RUNNER_TEMP/einreichen.zip" "${AUTH[@]}" --wait --timeout 40m \
+            --output-format json | tee "$RUNNER_TEMP/antwort.json"
+          if [[ "$(plutil -extract status raw "$RUNNER_TEMP/antwort.json")" != Accepted ]]; then
+            xcrun notarytool log "$(plutil -extract id raw "$RUNNER_TEMP/antwort.json")" "${AUTH[@]}"
+            exit 1
+          fi
+          xcrun stapler staple build/Typstage.app
+          spctl --assess --type execute --verbose build/Typstage.app
+
+      - name: Verpacken
+        run: ditto -c -k --keepParent build/Typstage.app build/Typstage.zip
+
+      - uses: actions/upload-artifact@v4
+        if: steps.modus.outputs.release != 'true'
+        with:
+          name: Typstage-Probe
+          path: app/build/Typstage.zip
+          retention-days: 7
+
+      - name: Veröffentlichen
+        if: steps.modus.outputs.release == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          TAG="typstage-app-v$VERSION"
+          # Erst als Entwurf mit Datei, dann freigeben: nie ein Release ohne App.
+          gh release create "$TAG" build/Typstage.zip --draft --target "$GITHUB_SHA" \
+            --title "Typstage $VERSION" \
+            --notes "Laden, entpacken, **Typstage** in den Ordner „Programme“ ziehen, öffnen. Danach aktualisiert sich die App selbst. Ab macOS 14, für Apple- und Intel-Macs."
+          gh release edit "$TAG" --draft=false --latest
+
+      - name: Schlüssel entfernen
+        if: always()
+        run: |
+          rm -f "$RUNNER_TEMP/key.p8" "$RUNNER_TEMP/cert.p12"
+          security delete-keychain "$RUNNER_TEMP/signatur.keychain-db" 2>/dev/null || true

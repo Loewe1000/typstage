@@ -49,7 +49,10 @@ disciplines = ["education", "mathematics"]
 # Zeichen von README, Handbuch und Rundgang, und die sind alle drei
 # ausgeschlossen. Ausgeschlossene Dateien bleiben auf Universe erreichbar, das
 # README zeigt es also weiterhin.
-exclude = ["example.typ", "examples", "docs", ".github", ".gitignore",
+#
+# `app/` ist die Präsentations-App für Mac und iPad. Sie hat eigene Versionen und
+# wird über die Releases verteilt, nicht über das Paket.
+exclude = ["app", "example.typ", "examples", "docs", ".github", ".gitignore",
            ".vscode",
            "CONTRIBUTING.md", "RUECKMELDUNG.md", "RUECKMELDUNG-adpfeil.md",
            "assets/handout.png", "assets/slide.png", "assets/themes.png",
