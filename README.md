@@ -7,7 +7,7 @@ the handout as PDF from that same file.**
 
 [![Badge linking to the typstage manual](https://img.shields.io/badge/docs-manual-green)](https://loewe1000.github.io/typstage/)
 [![Badge linking to example decks and handouts](https://img.shields.io/badge/demo-decks%20%26%20handouts-blue)](https://loewe1000.github.io/typstage/beispiele/en.html)
-[![Badge linking to the changelog for version 0.5.0](https://img.shields.io/badge/changelog-0.5.0-lightgrey)](CHANGELOG.md)
+[![Badge linking to the changelog for version 0.5.1](https://img.shields.io/badge/changelog-0.5.1-lightgrey)](CHANGELOG.md)
 ![Badge showing the license this package is released under](https://img.shields.io/github/license/Loewe1000/typstage)
 
 ```bash
@@ -46,7 +46,7 @@ One source, three outputs:
 This file compiles, as it stands, with both commands above.
 
 ```typ
-#import "@preview/typstage:0.5.0": *
+#import "@preview/typstage:0.5.1": *
 
 #show: presentation.with(
   title: [The Pythagorean Theorem],
@@ -144,7 +144,7 @@ Nothing to install. Import it and Typst fetches the package on the first
 compile:
 
 ```typ
-#import "@preview/typstage:0.5.0": *
+#import "@preview/typstage:0.5.1": *
 ```
 
 To work on the package itself, clone it under the local package path. A clone
@@ -153,7 +153,7 @@ that sits there is found before the published one, so the same
 
 ```bash
 git clone https://github.com/Loewe1000/typstage \
-  ~/Library/Application\ Support/typst/packages/preview/typstage/0.5.0
+  ~/Library/Application\ Support/typst/packages/preview/typstage/0.5.1
 ```
 
 On Linux that path is `~/.local/share/typst/packages/preview/…`, on Windows
@@ -188,6 +188,7 @@ else, no Node, no bundler.
 | `palettes`, `palette:`, `invert` | colour separately from design: five bundled palettes that compose with every theme, a partial override on `presentation`, and one slide set in the palette turned around |
 | `contrast`, `palette-report` | the WCAG contrast of two colours, and the seven pairs the bundled palettes are held to |
 | `video`, `embed`, `flipbook` | media, arbitrary web content in a sandboxed frame, and animation drawn frame by frame by Typst |
+| `model`, `shape`, `model-still` | a device that keeps running on the slide: shapes from Typst on a canvas, two cross-fading views, a camera and labels that follow ([three machines at work](https://loewe1000.github.io/typstage/beispiele/energy-converters.html)) |
 | `bridge-job`, `bridge-targets` | send step jobs into an embedded document, which is how a companion package drives an applet |
 | `geogebra`, `ggb-run`, `ggb-set`, `ggb-show`, `ggb-hide`, `ggb-style`, `ggb-view`, `ggb-animate`, `ggb-tween` | a GeoGebra applet on the slide and the jobs that drive it step by step; the applet itself is fetched from `geogebra.org` at run time |
 | `slide-width`, `slide-height`, `slide-margin`, `dark`, `accent`, `paper`, `muted` | the defaults behind `width:`, and the four colour constants of the default look |
@@ -615,7 +616,7 @@ single run.
 
 The price stands in the list above: an experimental export, files measured in
 megabytes, outlines instead of text, five themes rather than a hundred, and a
-version number that begins with a zero. Mosaic is at 0.0.1 and this at 0.5.0;
+version number that begins with a zero. Mosaic is at 0.0.1 and this at 0.5.1;
 neither of us has earned a habit yet.
 
 `examples/` holds three decks adapted from Mosaic's own, so that part of the

@@ -14,7 +14,7 @@
 // view of the same number.
 
 #import "@preview/cetz:0.5.2"
-#import "@preview/typstage:0.5.0": *
+#import "@preview/typstage:0.5.1": *
 
 #let t = themes.default
 

@@ -24,6 +24,11 @@ html,body{margin:0;height:100%;background:#0f1116;overflow:hidden;
    Kamera steht hier keine Verschiebung, und die Zeile kostet nichts. */
 .ts-bg,.ts-ov,.ts-mini svg{transform-origin:0 0}
 .ts-bg svg{width:100%!important;height:100%!important;display:block}
+/* Das Standbild unter einem `model()`. Auf der Folie ist es vom Rahmen
+   verdeckt, Safari malte es bei jedem Wechsel trotzdem neu: gemessen 70 bis
+   180 ms Stillstand allein dafuer. Uebersicht und Vorschau stehen nicht in
+   `.ts-slide` und zeigen es weiter, der Druck ebenso. */
+@media screen{.ts-slide [data-typst-label="ts-model-still"]{display:none}}
 .ts-ov{position:absolute;inset:0;pointer-events:none}
 /* Der Kopf einer gewachsenen Folie. Er liegt ueber allem, was schwenkt, und
    schwenkt selbst nicht mit: Eine Rechnung, die nach unten weiterlaeuft,

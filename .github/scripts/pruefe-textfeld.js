@@ -30,7 +30,7 @@ const CHROME = arg("--browser",
   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome");
 const BILDER = arg("--bilder", null);
 
-const DECK = `#import "@preview/typstage:0.5.0": *
+const DECK = `#import "@preview/typstage:0.5.1": *
 #set text(lang: "de")
 #show: presentation.with(theme: "klar", title: [Textfeld])
 
@@ -58,7 +58,7 @@ function soll(gut, was, mehr) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "typstage-textfeld-"));
   const paket = path.join(tmp, "pkg", "preview", "typstage");
   fs.mkdirSync(paket, { recursive: true });
-  fs.symlinkSync(WURZEL, path.join(paket, "0.5.0"), "dir");
+  fs.symlinkSync(WURZEL, path.join(paket, "0.5.1"), "dir");
   fs.writeFileSync(path.join(tmp, "deck.typ"), DECK);
   const html = path.join(tmp, "deck.html");
   execFileSync("typst", ["compile", "--package-path", path.join(tmp, "pkg"),

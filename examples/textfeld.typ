@@ -3,7 +3,7 @@
 //   typst compile --root . examples/textfeld.typ textfeld.pdf
 //   typst compile --root . --format html --features html examples/textfeld.typ textfeld.html
 
-#import "@preview/typstage:0.5.0": *
+#import "@preview/typstage:0.5.1": *
 
 #set text(lang: "de")
 

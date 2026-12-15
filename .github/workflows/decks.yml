@@ -22,7 +22,7 @@ permissions:
 
 jobs:
   decks:
-    name: Einundzwanzig Beispiele und das Prüfdeck
+    name: Zweiundzwanzig Beispiele und das Prüfdeck
     runs-on: ubuntu-latest
 
     steps:
@@ -282,6 +282,12 @@ jobs:
       # Pult wandert, sagt nur ein Browser mit zwei Fenstern.
       - name: In ein Textfeld wird geschrieben
         run: node .github/scripts/pruefe-textfeld.js
+
+      # Ein `model()` zeichnet auf einer Leinwand, und ob es das richtig tut,
+      # steht in keinem Attribut: die Probe liest Bildpunkte und den Stand der
+      # Mechanik, auch ueber einen Folienwechsel hinweg.
+      - name: Ein Modell laeuft, auch ueber die Foliengrenze
+        run: node .github/scripts/pruefe-modell.js
 
       - name: Eine cue-Gruppe bleibt auf ihrer Folie
         run: node .github/scripts/pruefe-cue-folien.js

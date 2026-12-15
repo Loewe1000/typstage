@@ -46,7 +46,7 @@ import tempfile
 from pathlib import Path
 
 WURZEL = Path(__file__).resolve().parents[2]
-VERSION = "0.5.0"
+VERSION = "0.5.1"
 
 
 def paketwurzel(tmp):

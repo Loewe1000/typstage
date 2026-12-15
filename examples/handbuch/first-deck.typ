@@ -1,4 +1,4 @@
-#import "@preview/typstage:0.5.0": *
+#import "@preview/typstage:0.5.1": *
 
 #show: presentation.with(
   title: [The Pythagorean Theorem],

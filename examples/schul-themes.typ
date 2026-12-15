@@ -7,7 +7,7 @@
 // Arbeitsblatt: klar, atlas, skizze, labor, kontur, leiste, riso, bauhaus,
 // siegel.
 
-#import "@preview/typstage:0.5.0": *
+#import "@preview/typstage:0.5.1": *
 
 #let name = sys.inputs.at("theme", default: "klar")
 #let klasse = sys.inputs.at("class", default: "MA-07")

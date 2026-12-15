@@ -4,6 +4,26 @@ All notable changes to this package are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the numbering
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.1] — unreleased
+
+### Added
+
+- **`model(name, shapes, ..)`, a drawing that keeps running on the slide.**
+  Typst sets the shapes (`shape`), the browser draws them on a canvas and moves
+  them: wheels turn, pistons push, water boils while you talk. A model has two
+  views that cross-fade, a camera that travels, labels that follow moving parts
+  and a state of its own, all driven from `steps`; a click switches the view.
+  The same model on the next slide carries on where it stood, and the camera
+  sets off from there. `motion` is a few lines of JavaScript with a small
+  toolbox (`m.turn`, `m.move`, `m.outline`, `m.fade`, `m.dash`, ..); without it
+  the views, camera and labels work alone. On paper and in the overview stands a
+  still of the same shapes, also available by itself as `model-still`.
+  Canvas and not SVG because of Safari: on a deck of fifteen slides an SVG
+  version stood still for 90 to 390 ms per change of slide and ran at 65 to 95
+  frames a second, the canvas runs at 100. The one change of slide that still
+  stutters there, by 90 ms, brings up three models at once.
+  New example: `energy-converters`. New check: `pruefe-modell.js`.
+
 ## [0.5.0] — unreleased
 
 ### Added
