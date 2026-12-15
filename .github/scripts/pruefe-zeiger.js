@@ -89,7 +89,7 @@ const path = require("path");
 const WURZEL = path.resolve(__dirname, "..", "..");
 const arg = (n, v) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : v; };
 const CHROME = arg("--browser",
-  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome");
+  require("./decklauf/cdp.js").chromePfad());
 
 // Decks und Leseausdruecke liegen in `decklauf/zeigerdeck.js`, weil die
 // Firefox-Probe daneben dieselben braucht.

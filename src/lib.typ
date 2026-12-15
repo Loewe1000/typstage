@@ -37,7 +37,11 @@
                          stagger-layer)
 #import "layout.typ": card, callout, fit, side-by-side, statement, tiles
 #import "media.typ": video, audio, embed, flipbook
+// Ein Feld, in das während des Vortrags geschrieben wird.
+#import "textbox.typ": textbox
 #import "bridge.typ": bridge-job, bridge-targets
+// Eine Zeichnung, die sich bewegt: Formen aus Typst, auf einer Leinwand.
+#import "model.typ": model, model-still, shape
 // GeoGebra, once a companion package of its own. It goes over the same bridge
 // as any other, and a deck that never calls `geogebra` carries nothing of it.
 #import "geogebra.typ": (geogebra, ggb-animate, ggb-hide, ggb-run, ggb-set,

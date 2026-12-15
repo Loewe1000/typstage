@@ -303,7 +303,7 @@ presentation.
 
 // check: dokument
 #show-code[```typ
-#import "@preview/typstage:0.4.0": *
+#import "@preview/typstage:0.5.1": *
 #show: presentation.with(title: [How tall is the tower?])
 ```]
 
@@ -480,7 +480,7 @@ way the talk does.
 
 // check: dokument
 #show-code[```typ
-#import "@preview/typstage:0.4.0": *
+#import "@preview/typstage:0.5.1": *
 #show: presentation.with(
   title: [How tall is the tower?],
   pages: "step",
@@ -529,7 +529,7 @@ the note beside each one, ruled lines beside any slide that has none.
 
 // check: dokument
 #show-code[```typ
-#import "@preview/typstage:0.4.0": *
+#import "@preview/typstage:0.5.1": *
 #show: presentation.with(
   title: [How tall is the tower?],
   handout: 3,
@@ -542,7 +542,7 @@ Nothing in it that was not explained above.
 
 // check: dokument
 #show-code[```typ
-#import "@preview/typstage:0.4.0": *
+#import "@preview/typstage:0.5.1": *
 
 #show: presentation.with(
   title: [How tall is the tower?],
@@ -1762,6 +1762,242 @@ on frame 0 until step 3, then plays from zero -- again on every fresh reveal.
   argument.
 ]
 
+== A model that keeps running
+
+A `flipbook` plays finished pictures, `scene` moves a drawing from stop to stop.
+`model` is for the third case: a device that *keeps running by itself* while you
+talk, and that can be looked into. Typst sets the shapes; the browser draws them
+on a canvas and moves them.
+
+// check: folie
+#show-code[````typ
+#let disc(x, y, r) = range(48).map(i => (x + r * calc.cos(i * 7.5deg), y + r * calc.sin(i * 7.5deg)))
+#let pen = (paint: luma(20%), thickness: 0.05)
+#let engine = {
+  shape((-5.2, -0.6), (-2.2, -0.6), (-2.2, 0.6), (-5.2, 0.6),
+    paint: ((view: 0, fill: gray, stroke: pen), (view: 1, stroke: pen)))
+  shape((-4.2, -0.55), (-3.8, -0.55), (-3.8, 0.55), (-4.2, 0.55),
+    group: "piston", view: 1, fill: accent)
+  shape(disc(0, 0, 1.6), group: "wheel", fill: accent.lighten(60%), stroke: pen)
+  shape((-1.6, 0), (1.6, 0), group: "wheel", closed: false, stroke: pen)
+  shape((-4, 0), (1, 0), group: "rod", closed: false,
+    stroke: (paint: luma(20%), thickness: 0.16))
+}
+#let motion = ```js
+return {
+  start: s => { m.run = { w: 0 }; },
+  step: (dt, s) => { m.run.w += dt * 2 * s.running; },
+  draw: () => {
+    const w = m.run.w, x = Math.cos(w), y = Math.sin(w);
+    const k = x - Math.sqrt(25 - y * y);
+    m.turn("wheel", w, 0, 0);
+    m.outline("rod", [k, 0, x, y]);
+    m.move("piston", k + 4, 0);
+    m.aim("piston", k, 0.2);
+  }
+};
+```.text
+#model("engine", engine, height: 190pt, motion: motion,
+  state: (running: 0),
+  labels: ((name: "piston", text: "piston", at: (120pt, 20pt), target: (-4, 0.2)),),
+  steps: (
+    (2, (running: 1)),
+    (3, (view: 1, camera: (-5.6, -1, -1.4, 1), visible: ("piston",))),
+  ),
+)
+````]
+
+On step two the engine starts. On step three the camera moves in on the
+cylinder, the housing turns transparent, and the label follows the piston.
+
+=== Shapes
+
+`shape` describes one shape by its points, in units of your choosing and with `y`
+pointing *up*. How large a unit becomes is up to `camera`:
+`(left, bottom, right, top)` is the part that is fitted into the box. Left out,
+everything shows. There are no curves; write them as a run of points.
+
+- `group` names the shape so it can be moved. Several shapes may share a name.
+- `view` says in which of the two views it stands: `0`, `1`, or `auto` for both.
+- `paint` paints the same outline several times, differently for each view for
+  instance.
+- The stroke thickness is a number in the same units as the points and grows
+  with the camera.
+
+=== State and steps
+
+`model` understands three keys itself: `camera`, `view` and `visible`, the names
+of the labels that show, or `"all"`. Everything else you invent in `state`.
+`steps` names what changes on a step; moving the camera and cross-fading is the
+package's business. A click on the model switches the view by hand;
+`toggle: false` turns that off.
+
+=== Motion
+
+`motion` is JavaScript, best kept in a file of its own and passed with `read`. It
+returns up to four functions:
+
+#table(
+  columns: (auto, 1fr),
+  [`start(s)`], [Put the initial values into `m.run`. `s` is the state.],
+  [`step(dt, s)`], [`dt` seconds have passed.],
+  [`draw(s)`], [Put the shapes in their places.],
+  [`change(s, old)`], [A step has changed your own state.],
+)
+
+And it works with `m`. Angles are in radians and run counterclockwise:
+
+#table(
+  columns: (auto, 1fr),
+  [`m.move(g, x, y)`], [Move a group.],
+  [`m.turn(g, w, x, y)`], [Turn a group about the point.],
+  [`m.place(g, ..)`], [Several matrices in a row, the last one first: `m.shift`,
+    `m.rotate`, `m.scale`, `m.skew`.],
+  [`m.fade(g, o)`], [Opacity from 0 to 1. A third argument limits it to one
+    view.],
+  [`m.outline(g, points)`], [A new outline, as a flat list `[x, y, x, y, ..]`.],
+  [`m.dash(g, pattern, offset)`], [Travelling dashes, for belts and flows.],
+  [`m.aim(label, x, y)`], [Where a label points.],
+  [`m.run`, `m.time`, `m.data`], [Your running values, the seconds since the
+    start, and whatever you pass as `data:`.],
+  [`m.points(g)`, `m.length(g)`, `m.has(g)`], [Points and perimeter of a group's
+    first shape, and whether the group exists.],
+)
+
+If one of the functions throws, the console says so once and only that function
+drops out; camera and views carry on.
+
+=== Across slides
+
+If the same model stands on the next slide, it carries on there from where it
+just was, and the camera sets off from that spot. Both need the same `key` for
+this; left out, that is their name. It looks calmest with `transition: "fade"`.
+`m.run` travels as JSON: numbers, strings and lists do, functions do not.
+
+If the box on the second slide is lower, the picture would be cut off at its edge
+while it is still large. `frame` gives it the room:
+`height: 284pt, frame: 345pt`.
+
+=== On paper
+
+There a still of the same shapes stands, in the starting position. `still` says
+what it shows instead: `camera`, `view`, `visible`, and `pose`, a function that
+receives the shapes and returns the ones to draw. A shape may carry `opacity`
+there. The overview shows the same picture. On its own, on a title slide for
+instance, the still is `model-still`.
+
+Under `prefers-reduced-motion` the camera jumps instead of travelling. Whether
+the device stands still as well is up to your `step`, which can ask `m.reduced`.
+
+#warning[
+  The labels in a model are set by the browser, not by Typst. They are plain text
+  in the slide's font, and that font has to be on the machine that presents. With
+  `css` you can pass an `@font-face` rule along.
+]
+
+`examples/energy-converters.typ` is a whole talk built on it: three machines,
+fourteen slides.
+
+== Taking notes: the text box
+
+`textbox` is a box on the slide that is written into during the talk: for a
+brainstorm, the open question at the end, the results of group work. Typst sets
+the box, its size, surface and border come from the source like any other
+content; the writing happens in the browser.
+
+// check: folie
+#show-code[```typ
+#textbox("ideas", height: 1fr, size: 22pt, alt-font: "Courier New")
+#v(14pt) // room for the slide number
+```]
+
+The first argument is the *name* of the text. It is stored under it, and two
+boxes of the same name show the same text.
+
+=== Writing, and getting out
+
+A click opens the box. Without a mouse, reach it with Tab and press Enter.
+While it is open no key goes to the presentation: `o`, `f`, `n`, the space bar
+and the arrows are letters and cursor. It is left by any of these:
+
+#table(
+  columns: (auto, 1fr),
+  [`Esc`], [In full screen the browser leaves full screen on the same key. If
+    that is unwanted, take one of the other ways.],
+  [`Cmd+Enter` or `Ctrl+Enter`], [Leaves the box only.],
+  [A click beside it], [Closes the box and does not page. The next click does.],
+  [The "Done" button], [In the bar above the box.],
+)
+
+A clicker sending Page Up and Page Down pages again once the box is left.
+
+=== The Markdown that counts
+
+Open, the text stands as typed; on leaving, it is set.
+
+#table(
+  columns: (auto, 1fr),
+  [`# `, `## `, `### `], [Three levels of headings.],
+  [`**bold**`, `*italic*`], [Also `__bold__` and `_italic_`; underscores
+    inside a word stay.],
+  [`- ` or `1. `], [Lists. Two spaces in front go one level deeper. Enter
+    carries the list on and ends it on an empty point; Tab and Shift+Tab
+    indent and outdent.],
+  [`\*`], [The asterisk itself.],
+)
+
+Every line stays a line. Everything else is text, HTML included: nothing typed
+is read as markup or script.
+
+=== Size, face, starting text
+
+`size` is the text size and `font` the face (both default to the slide's),
+`alt-font` a second face. Above an open box stands a bar: smaller, larger,
+"Aa" to switch where there are two faces, "Clear" (asks once and restores the
+starting text) and "Done". `default` is the text the box starts from:
+
+// check: folie
+#show-code[````typ
+#textbox("plan", height: 200pt, default: ```md
+## Until Friday
+- Poster
+- Talk
+```)
+````]
+
+The browser sets the text with the fonts *installed* on the computer that shows
+the talk. A face only Typst knows, from `--font-path` for instance, is
+replaced.
+
+`at` and `enter` work as for any element. `fill`, `stroke`, `radius`, `inset`
+and `color` shape the box, `show <ts-textbox>: set block(..)` reaches its
+surface. Text that outgrows the box scrolls.
+
+=== Where the text stays
+
+It survives slide changes and reloads: the browser keeps it (`localStorage`)
+under the path of the HTML file and the name of the box. The file itself does
+not change. Hence:
+
+- On another computer, in another browser, or after renaming or moving the
+  file, the box is empty.
+- The text is still there for the next group that sees the same file. "Clear"
+  resets it.
+- A private window or blocked storage keeps it only until the window closes.
+
+The speaker view writes the same way, and the talk shows the text already set
+while it is typed. The two windows keep each other up to date; while the talk
+is frozen, new text appears on thawing. A press on a box writes there with
+every tool selected; drawing happens beside it.
+
+=== On paper
+
+PDF and handout show the box with the starting text, set by the same rules;
+without `default` it stays empty, to be written on by hand. What was typed in
+the browser is unknown to the PDF. Typst cannot produce fillable PDF form
+fields yet; the name, starting text and size such a field needs are already in
+the call.
+
 = GeoGebra
 
 GeoGebra builds the construction, the slides supply the dramaturgy. A job can
@@ -1774,7 +2010,7 @@ viewport, start a motion.
 the same slide body and produce no output of their own.
 
 #show-code[```typ
-#import "@preview/typstage:0.4.0": *
+#import "@preview/typstage:0.5.1": *
 
 #presentation(
   slide([Remote controlled], {
@@ -2157,7 +2393,7 @@ not for commercial use.
 
 // check: dokument
 #show-code[```typ
-#import "@preview/typstage:0.4.0": *
+#import "@preview/typstage:0.5.1": *
 
 #presentation(
   slide([A parabola], {
@@ -3412,7 +3648,7 @@ The five bundled themes fill those eight roles differently:
     )
   },
   source: ```typ
-  #import "@preview/typstage:0.4.0": themes
+  #import "@preview/typstage:0.5.1": themes
   #themes.night.accent      // the theme's signal colour, as a colour
   ```,
   width: 12cm,
@@ -4054,7 +4290,7 @@ callout, the statement, the title and section slides, the box that stands in
 for a video. An ordinary `show` rule reaches it -- no theme key, no fork.
 
 #show-code[```typ
-#import "@preview/typstage:0.4.0": *
+#import "@preview/typstage:0.5.1": *
 
 #show label("ts-slide-header-band"): set rect(fill: rgb("#4c1d95"))
 #show label("ts-slide-title"): set text(fill: rgb("#fde047"), style: "italic")
@@ -4098,9 +4334,9 @@ and every moving piece.
 
 The `style` hook does *not*. It is wrapped around the slide *body*, and header,
 footer, progress and the two whole-picture slides are built beside it. Measured,
-all 42 rules one by one: from `style` exactly the 13 that stand in the body take
-effect -- `ts-card…`, `ts-callout…`, `ts-statement` and the three `ts-media-…`
-surfaces. The other 29 stay silent, without a warning.
+all 44 rules one by one: from `style` exactly the 15 that stand in the body take
+effect -- `ts-card…`, `ts-callout…`, `ts-statement`, `ts-textbox`,
+`ts-model-still` and the three `ts-media-…` surfaces. The other 29 stay silent, without a warning.
 
 #warning[
   A `show` rule written *after* `#show: presentation` does not reach a tracked
@@ -4294,6 +4530,9 @@ A section slide has no subtitle in typstage, so the list names none.
     given. That one has a surface], [`block`],
   [`ts-media-poster`], [The grey area of a `video` without a `poster:`],
     [`rect`],
+  [`ts-textbox`], [The surface of a `textbox`], [`block`],
+  [`ts-model-still`], [The still of a `model`, on paper and in the overview],
+    [`block`],
   [`ts-handout-frame`], [The framed box of one slide on the handout page],
     [`block`],
   [`ts-handout-lines`], [The writing lines beside or below it], [`line`],
@@ -4975,6 +5214,16 @@ measurements and colours.
 // `fallback-box` is internal; `embed` and `geogebra` use it for paged output.
 #show-module(read("../src/media.typ"), name: "typstage",
              exclude: ("fallback-box",))
+
+== Text box
+
+#show-module(read("../src/textbox.typ"), name: "typstage",
+             only: ("textbox",))
+
+== Models
+
+#show-module(read("../src/model.typ"), name: "typstage",
+             only: ("model", "shape", "model-still"))
 
 == The bridge
 

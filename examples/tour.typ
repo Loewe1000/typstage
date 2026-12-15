@@ -30,7 +30,7 @@
 // white space under it. `#v(1fr)` at both ends centres one; a pure `fr` spacer
 // is passed through untouched even where it stands next to tracked elements.
 
-#import "@preview/typstage:0.4.0": *
+#import "@preview/typstage:0.5.1": *
 
 // Two meaning colours, declared once here and passed in wherever they are
 // needed. This deck's theme keeps none of its own. `live` marks the parts of a
@@ -935,6 +935,65 @@ and the wrong two find each other), the piece gets a name instead.
 )
 
 #v(1fr)
+
+== textbox: write on the slide during the talk
+
+What does the room say? Click into the box and type: headings, *bold*, _italic_
+and lists in plain Markdown. Esc leaves it again.
+
+#textbox("room", height: 1fr, default: ```md
+## Ideas
+- Click here
+- **Type** along
+```)
+#v(14pt)
+
+== model: a device that keeps running
+
+#speaker-note[
+  Step two starts the engine, step three looks into the cylinder. A click on the
+  engine switches the view by hand. The small one on the right is `model-still`,
+  the picture that also stands on paper.
+]
+
+#let disc(x, y, r) = range(48).map(i => (x + r * calc.cos(i * 7.5deg), y + r * calc.sin(i * 7.5deg)))
+#let pen = (paint: luma(20%), thickness: 0.05)
+#let engine = {
+  shape((-5.2, -0.6), (-2.2, -0.6), (-2.2, 0.6), (-5.2, 0.6),
+    paint: ((view: 0, fill: gray, stroke: pen), (view: 1, stroke: pen)))
+  shape((-4.2, -0.55), (-3.8, -0.55), (-3.8, 0.55), (-4.2, 0.55),
+    group: "piston", view: 1, fill: accent)
+  shape(disc(0, 0, 1.6), group: "wheel", fill: accent.lighten(60%), stroke: pen)
+  shape((-1.6, 0), (1.6, 0), group: "wheel", closed: false, stroke: pen)
+  shape((-4, 0), (1, 0), group: "rod", closed: false,
+    stroke: (paint: luma(20%), thickness: 0.16))
+}
+#let motion = ```js
+return {
+  start: s => { m.run = { w: 0 }; },
+  step: (dt, s) => { m.run.w += dt * 2 * s.running; },
+  draw: () => {
+    const w = m.run.w, x = Math.cos(w), y = Math.sin(w);
+    const k = x - Math.sqrt(25 - y * y);
+    m.turn("wheel", w, 0, 0);
+    m.outline("rod", [k, 0, x, y]);
+    m.move("piston", k + 4, 0);
+    m.aim("piston", k, 0.2);
+  }
+};
+```.text
+#side-by-side(split: (2.6fr, 1fr), align: horizon,
+  model("engine", engine, height: 230pt, motion: motion,
+    state: (running: 0),
+    labels: ((name: "piston", text: "piston", at: (120pt, 20pt), target: (-4, 0.2)),),
+    steps: (
+      (2, (running: 1)),
+      (3, (view: 1, camera: (-5.6, -1, -1.4, 1), visible: ("piston",))),
+    )),
+  model-still(engine, view: 1, height: 90pt))
+
+The shapes are Typst, the motion is fifteen lines of JavaScript. Set the same
+model on the next slide and it runs on from where it stood.
 
 == YouTube: control the video from the presenter
 
@@ -1977,7 +2036,7 @@ title.
   split: (1fr, 1fr), align: top,
   card(title: [The whole file])[
     #text(size: 0.68em, raw(lang: "typ",
-      "#import \"@preview/typstage:0.4.0\": *\n#show: presentation.with(\n  theme: themes.default,\n  title: [My talk],\n  handout: 3,\n)\n\n= First section\n== First slide\nOne point."))
+      "#import \"@preview/typstage:0.5.1\": *\n#show: presentation.with(\n  theme: themes.default,\n  title: [My talk],\n  handout: 3,\n)\n\n= First section\n== First slide\nOne point."))
   ],
   card(title: [The three commands])[
     #text(size: 0.68em, raw(lang: "sh",

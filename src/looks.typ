@@ -1,5 +1,5 @@
-// Acht Themes für den Unterricht: klar, atlas, skizze, labor, kontur, leiste,
-// riso und bauhaus.
+// Neun Themes für den Unterricht: klar, atlas, skizze, labor, kontur, leiste,
+// riso, bauhaus und siegel.
 //
 // Sie teilen dieselben Bausteine und zeichnet jedes auf seine Art: die
 // Fachfarbe, die aus dem Klassenkürzel kommt (`class: "MA-07"` gibt das Blau
@@ -138,7 +138,7 @@
 /// Breite des Satzspiegels.
 #let innen(geo) = { let m = margins(geo); geo.width - m.left - m.right }
 
-/// Ein Theme dieser Familie: Vorgaben, die alle acht teilen.
+/// Ein Theme dieser Familie: Vorgaben, die alle neun teilen.
 #let schul-theme(..args) = theme(
   accent: subject-accents.MA,
   surface: white,
@@ -865,12 +865,165 @@
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-//  Die acht
+//  siegel: Pergament, Siegelrot, Chiffrierscheibe, Wachssiegel als Marken
 // ═══════════════════════════════════════════════════════════════════════════
 
-/// Die acht Unterrichts-Themes. Jedes nimmt seine Akzentfarbe aus dem
+// Das Rot gehört zum Bild wie das Pergament: `siegel` nimmt die Fachfarbe aus
+// `class` darum nicht. Ein ausdrückliches `accent:` färbt Siegel und Linien um.
+#let siegel-rot = rgb("#8f1d1d")
+#let siegel-tinte = rgb("#2b2017")
+#let siegel-pergament = rgb("#f4ecd9")
+#let siegel-schrift = "Big Caslon"
+#let siegel-maschine = "American Typewriter"
+#let siegel-abc = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+
+/// Ein Text in Caesar-Verschlüsselung: Großbuchstaben, um `n` verschoben.
+/// Was kein Buchstabe von A bis Z ist (Umlaute, Ziffern, Zeichen), bleibt.
+#let caesar(s, n: 3) = if s == none { none } else {
+  upper(s).clusters().map(c => {
+    let i = siegel-abc.position(c)
+    if i == none { c } else { siegel-abc.at(calc.rem(i + n, 26)) }
+  }).join()
+}
+
+/// Ein Wachssiegel: unregelmäßiger Rand, eingeprägter Ring, die Beschriftung
+/// in Pergament. Die Form ist fest (kein Zufall), damit jede Nummer gleich
+/// aussieht und der Bau gleich bleibt.
+/// Die Ziffern stehen in der Schreibmaschine: die Eins der Big Caslon ist
+/// eine Mediävalziffer und von einem I kaum zu unterscheiden.
+#let wachssiegel(body, t, size: 12pt, font: siegel-maschine) = text(size, box(
+  width: 2.3em, height: 2.3em, {
+    let r = 1.04em
+    let c = 1.15em
+    place(top + left, polygon(fill: t.accent, stroke: none, ..range(40).map(i => {
+      let w = i / 40 * 360deg
+      let f = 1 + 0.05 * calc.sin(i * 2.7) + 0.03 * calc.sin(i * 5.3 + 1.2)
+      (c + r * f * calc.cos(w), c + r * f * calc.sin(w))
+    })))
+    place(center + horizon, circle(radius: 0.8em, fill: t.accent.darken(10%),
+                                   stroke: 0.07em + t.accent.lighten(22%)))
+    place(center + horizon, text(font: font, 0.9em, fill: siegel-pergament,
+      top-edge: "bounds", bottom-edge: "bounds", body))
+  }))
+
+/// Eine Chiffrierscheibe nach Alberti: außen das Klartextalphabet, innen das
+/// Geheimalphabet, um `v` Stellen gedreht (Caesar). `farbe` zeichnet Ringe
+/// und äußere Buchstaben, `innen` die inneren.
+#let chiffrierscheibe(r, k, farbe, innen, v: 3) = box(width: 2 * r, height: 2 * r, {
+  let abc = siegel-abc.clusters()
+  let ring(q, st) = place(center + horizon, circle(radius: r * q, stroke: st))
+  ring(1, 1.1pt * k + farbe)
+  ring(0.83, 0.6pt * k + farbe)
+  ring(0.66, 1.1pt * k + farbe)
+  ring(0.5, 0.6pt * k + farbe)
+  let punkt(q, w) = (r + r * q * calc.cos(w), r + r * q * calc.sin(w))
+  for (i, b) in abc.enumerate() {
+    let w = i / 26 * 360deg - 90deg
+    let g = w + 180deg / 26
+    place(top + left, line(start: punkt(0.66, g), end: punkt(1, g), stroke: 0.5pt * k + farbe))
+    for (q, z, f, s) in ((0.915, b, farbe, 0.115), (0.745, abc.at(calc.rem(i + v, 26)), innen, 0.1)) {
+      let (x, y) = punkt(q, w)
+      place(center + horizon, dx: x - r, dy: y - r, rotate(w + 90deg,
+        text(font: siegel-maschine, r * s, fill: f, top-edge: "bounds", bottom-edge: "bounds", z)))
+    }
+  }
+})
+
+/// Die Linie unter dem Titel: eine Raute in Siegelrot, darauf eine kräftige
+/// und eine feine Linie wie im alten Buchdruck.
+#let siegel-linie(t, k, farbe: auto) = grid(columns: (auto, 1fr), column-gutter: 6pt * k,
+  align: horizon,
+  rotate(45deg, rect(width: 5.5pt * k, height: 5.5pt * k, fill: t.accent)),
+  stack(spacing: 2.2pt * k,
+    line(length: 100%, stroke: 1.1pt * k + if farbe == auto { t.ink } else { farbe }),
+    line(length: 100%, stroke: 0.4pt * k + if farbe == auto { t.ink } else { farbe })))
+
+#let siegel-kopf(t, titel, geo, s) = {
+  let k = geo.scale
+  let m = margins(geo)
+  am-anfang(top, m, dy: kopf-oben * k, block(width: innen(geo), {
+    block(below: 10pt * k, titel)
+    siegel-linie(t, k)
+  }))
+}
+
+#let siegel-fuss(t, d, geo) = {
+  let k = geo.scale
+  am-ende(bottom, margins(geo), dy: -8pt * k,
+    [#wachssiegel(str(d.slide.number), t, size: 14pt * k) <ts-slide-number>])
+}
+
+#let siegel-titel(t, s, geo) = {
+  let k = geo.scale
+  let m = margins(geo)
+  grund(t.paper, "title")
+  // Rechts die Scheibe, in ihrer Mitte das Kürzel als Siegel.
+  let r = 140pt * k
+  place(right + horizon, dx: -m.right + 10pt * k, {
+    chiffrierscheibe(r, k, t.ink.transparentize(62%), t.accent.transparentize(35%))
+    // Ins Siegel passt nur das Fach; die Klasse steht in der Zeile über dem Titel.
+    let fach = parse-class(kuerzel(t)).subject
+    let marke = if fach != none { fach } else { kuerzel(t) }
+    if marke != none {
+      place(center + horizon, wachssiegel(marke, t, size: 27pt * k, font: siegel-schrift))
+    }
+  })
+  let zeile = subject-line(kuerzel(t))
+  let geheim = caesar(klartext(s.title))
+  let teile = ()
+  if zeile != none {
+    teile += (text(font: siegel-maschine, 13pt * k, tracking: 0.12em, fill: t.accent,
+                   upper(zeile)), 16pt * k)
+  }
+  teile += (
+    { set par(leading: 0.4em)
+      text(..font-args(t.title-font), 44pt * k, weight: 700, fill: t.ink,
+           [#s.title <ts-title-slide-title>]) }, 18pt * k,
+    siegel-linie(t, k), 18pt * k,
+    text(21pt * k, style: "italic", fill: t.muted, untertitel(s)),
+  )
+  if geheim != none {
+    teile += (16pt * k, text(font: siegel-maschine, 12pt * k, tracking: 0.3em,
+                             fill: t.muted.transparentize(25%), geheim))
+  }
+  am-anfang(horizon, m, dy: -14pt * k,
+    block(width: innen(geo) - 2 * r - 20pt * k, stapel(..teile)))
+  am-anfang(bottom, m, dy: -m.bottom,
+    text(font: siegel-maschine, 12pt * k, fill: t.muted, unterzeile(s)))
+}
+
+#let siegel-abschnitt(t, s, geo) = {
+  let k = geo.scale
+  let m = margins(geo)
+  grund(siegel-tinte, "section")
+  let hell = siegel-pergament
+  // Die Scheibe ganz leise, zum Teil über den Rand hinaus.
+  let r = 210pt * k
+  place(right + horizon, dx: r * 0.4,
+    chiffrierscheibe(r, k, hell.transparentize(80%), t.accent.lighten(30%).transparentize(45%)))
+  let n = abschnitt-nr(s)
+  let geheim = caesar(klartext(s.title))
+  am-anfang(horizon, m, block(width: innen(geo) - 150pt * k, grid(
+    columns: (auto, 1fr), column-gutter: 24pt * k, row-gutter: 14pt * k, align: horizon,
+    if n != none { wachssiegel(str(n), t, size: 30pt * k) }
+    else { wachssiegel(rotate(45deg, rect(width: 0.42em, height: 0.42em,
+                                           fill: siegel-pergament)), t, size: 30pt * k) },
+    text(..font-args(t.title-font), ebenen-groesse(40pt, s.at("depth", default: 1), k),
+         weight: 700, fill: hell, [#s.title <ts-section-slide-title>]),
+    [], if geheim != none {
+      text(font: siegel-maschine, 13pt * k, tracking: 0.3em, fill: t.accent.lighten(45%), geheim)
+    },
+  )))
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  Die neun
+// ═══════════════════════════════════════════════════════════════════════════
+
+/// Die neun Unterrichts-Themes. Jedes nimmt seine Akzentfarbe aus dem
 /// Klassenkürzel, das `presentation(class: ..)` bekommt, oder aus
-/// `presentation(accent: ..)`.
+/// `presentation(accent: ..)`. Ausnahme ist `siegel`: sein Siegelrot gehört
+/// zum Bild, nur `accent:` ändert es.
 #let schul-themes = (
   // Sparsam und modern: Linien statt Flächen, viel Weißraum, quadratische Marken.
   klar: schul-theme(
@@ -948,7 +1101,18 @@
     title-fill: p => p.ink, footer: bauhaus-fuss,
     title-slide: bauhaus-titel, section: bauhaus-abschnitt,
   ),
+  // Geheimnisvoll: Pergament, Siegelrot, Chiffrierscheibe, Wachssiegel als Nummern.
+  siegel: schul-theme(
+    paper: siegel-pergament, ink: siegel-tinte, strong: siegel-tinte,
+    muted: rgb("#6e5d48"), surface: rgb("#fbf6ea"), border: rgb("#cbb68f"),
+    accent: siegel-rot, subject-accent: false,
+    font: ("Iowan Old Style",), title-font: (siegel-schrift,), size: 21pt,
+    title-size: 29pt, weight: 700,
+    header: siegel-kopf, band-height: 20pt + 29pt * 1.15 + 10pt + 4pt + 18pt,
+    title-fill: p => p.ink, footer: siegel-fuss, box: "label",
+    title-slide: siegel-titel, section: siegel-abschnitt,
+  ),
 )
 
-/// Alle Themes des Pakets: die fünf älteren und die acht für den Unterricht.
+/// Alle Themes des Pakets: die fünf älteren und die neun für den Unterricht.
 #let themes = grund-themes + schul-themes

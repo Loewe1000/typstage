@@ -5,13 +5,13 @@ is the part that is easy to get wrong and hard to guess.
 
 ## Getting a clone to build
 
-Every source in this repository imports `@preview/typstage:0.4.0` — the name
+Every source in this repository imports `@preview/typstage:0.5.1` — the name
 the package carries once published. A clone under the local package path is
 found before the published one, so that import reaches your working tree:
 
 ```bash
 git clone https://github.com/Loewe1000/typstage \
-  ~/Library/Application\ Support/typst/packages/preview/typstage/0.4.0
+  ~/Library/Application\ Support/typst/packages/preview/typstage/0.5.1
 ```
 
 On Linux that path is `~/.local/share/typst/packages/preview/…`, on Windows
@@ -56,6 +56,7 @@ readers who are not in this repository.
 | `pruefe-uhr-ziffern.js` | the digits set the class clock, and a `cue()` slide keeps them |
 | `pruefe-zeiger.js` | the pointer lights a dot in the hall on any slide, embedded frames stay operable, and a mirroring frame takes the dot out rather than leaving it behind (Chrome) |
 | `pruefe-zeiger-ff.js` | the same dot in a real Firefox over WebDriver BiDi: it arrives in the hall at the same fraction of the stage, it goes out, pen and frame stay intact |
+| `pruefe-modell.js` | a `model` runs, looks inside, carries on across a slide change and survives a faulty `motion`; its still shows in the overview and on paper |
 | `pruefe-klang.js` | a key plays a sound, in the hall and not at the desk |
 | `pruefe-video-frist.js` | a video ends on the minute the lesson begins |
 | `pruefe-lesezeichen.py` | the PDF carries an outline, one entry per slide, and none of them empty: a heading that draws but carries no character gets no entry |
@@ -323,7 +324,7 @@ Universe page renders them — and compile a deck against that copy alone:
 
 ```bash
 mkdir -p /tmp/pkg/preview
-cp -R <the assembled 0.4.0 directory> /tmp/pkg/preview/typstage
+cp -R <the assembled 0.5.1 directory> /tmp/pkg/preview/typstage
 typst compile --package-path /tmp/pkg --root . probe.typ probe.pdf
 ```
 

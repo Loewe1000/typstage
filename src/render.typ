@@ -227,6 +227,18 @@
     if s.extra.loop and s.extra.start == 0 and s.extra.end == none { a.insert("loop", "") }
     if s.extra.controls { a.insert("controls", "") }
     html.elem("div", attrs: attrs, html.elem(s.kind, attrs: a, []))
+  } else if s.kind == "textbox" {
+    // Der Kasten kommt gesetzt aus Typst, die Schreibfläche darüber baut die
+    // Laufzeit in `ts-tb`. Der Vorgabetext reist als Attribut und wird dort
+    // nur als Text gelesen, nie als Markup.
+    html.elem("div", attrs: attrs, {
+      counter("typstage-n").update(n)
+      sprite-number.update(n)
+      html.frame(block(..nackt, width: s.width, height: s.height,
+        template(with-style(s, block(..nackt,
+          width: s.region.width, height: s.region.height, s.body)))))
+      html.elem("div", attrs: (class: "ts-tb"), [])
+    })
   } else if s.kind == "embed" {
     let a = (frameborder: "0", sandbox: "allow-scripts allow-same-origin")
     if s.extra.url != none {

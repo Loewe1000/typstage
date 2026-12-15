@@ -34,9 +34,9 @@ const fs = require("fs"), os = require("os"), path = require("path");
 const WURZEL = path.resolve(__dirname, "..", "..");
 const arg = (n, v) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : v; };
 const CHROME = arg("--browser",
-  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome");
+  require("./decklauf/cdp.js").chromePfad());
 
-const MIT_NOTIZ = `#import "@preview/typstage:0.4.0": *
+const MIT_NOTIZ = `#import "@preview/typstage:0.5.1": *
 #show: presentation.with(theme: themes.lesson, title: [Teiler])
 
 == Erste Folie
@@ -51,7 +51,7 @@ Noch ein Satz.
 #speaker-note[Auch hier steht etwas.]
 `;
 
-const OHNE_NOTIZ = `#import "@preview/typstage:0.4.0": *
+const OHNE_NOTIZ = `#import "@preview/typstage:0.5.1": *
 #show: presentation.with(theme: themes.lesson, title: [Ohne])
 
 == Erste Folie
@@ -108,7 +108,7 @@ function bauen(quelle, name, paket) {
   const paket = fs.mkdtempSync(path.join(os.tmpdir(), "typstage-teiler-pkg-"));
   for (const raum of ["schule", "preview"]) {
     fs.mkdirSync(path.join(paket, raum, "typstage"), { recursive: true });
-    fs.symlinkSync(WURZEL, path.join(paket, raum, "typstage", "0.4.0"));
+    fs.symlinkSync(WURZEL, path.join(paket, raum, "typstage", "0.5.1"));
   }
   let mit, ohne;
   try {

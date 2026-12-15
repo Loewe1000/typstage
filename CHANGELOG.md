@@ -4,6 +4,41 @@ All notable changes to this package are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the numbering
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.1] — unreleased
+
+### Added
+
+- **`model(name, shapes, ..)`, a drawing that keeps running on the slide.**
+  Typst sets the shapes (`shape`), the browser draws them on a canvas and moves
+  them: wheels turn, pistons push, water boils while you talk. A model has two
+  views that cross-fade, a camera that travels, labels that follow moving parts
+  and a state of its own, all driven from `steps`; a click switches the view.
+  The same model on the next slide carries on where it stood, and the camera
+  sets off from there. `motion` is a few lines of JavaScript with a small
+  toolbox (`m.turn`, `m.move`, `m.outline`, `m.fade`, `m.dash`, ..); without it
+  the views, camera and labels work alone. On paper and in the overview stands a
+  still of the same shapes, also available by itself as `model-still`.
+  Canvas and not SVG because of Safari: on a deck of fifteen slides an SVG
+  version stood still for 90 to 390 ms per change of slide and ran at 65 to 95
+  frames a second, the canvas runs at 100. The one change of slide that still
+  stutters there, by 90 ms, brings up three models at once.
+  New example: `energy-converters`. New check: `pruefe-modell.js`.
+
+## [0.5.0] — unreleased
+
+### Added
+
+- **`textbox(name, ..)`, a box to write into during the talk.** Typst sets the
+  box; in the browser a click opens it and takes simple Markdown (headings,
+  bold, italic, lists), set on leaving. No key reaches the presentation while
+  it is open; Esc, Cmd/Ctrl+Enter, "Done" or a click beside it leave it, the
+  last without paging. Size steps, an optional second face and "Clear" sit in a
+  bar above the box. The text is kept in `localStorage` per file and name,
+  survives slide changes and reloads, shows in the overview and the preview,
+  and travels between talk and speaker view as it is typed. Nothing typed is
+  parsed as HTML. On paper the box carries `default`; PDF form fields wait for
+  Typst. New check: `pruefe-textfeld.js`.
+
 ## [0.4.0] — unreleased
 
 A minor version because an existing deck's speaker view looks different
@@ -14,6 +49,16 @@ the full view as before.
 
 ### Added
 
+- **A ninth classroom theme, `siegel`**, for lessons that should feel like
+  an old document or an escape room: parchment ground, seal red, headings in
+  Big Caslon, body text in Iowan Old Style, typewriter lines in American
+  Typewriter. The title slide carries a cipher disk with the subject in a wax
+  seal at its centre, the section slide stands on dark ink with the disk
+  faint at the edge, slide and section numbers are wax seals, and title and
+  section title appear once more below, Caesar-shifted by three. Unlike the
+  other eight it does not take the subject colour from `class:`; `accent:`
+  still recolours it. The fonts ship with macOS and are not bundled. Its
+  companion is the `siegel` theme of `@schule/arbeitsblatt` 0.5.0.
 - **A speaker view made of modules.** `next`, `notes`, `elapsed`, `progress`,
   `target`, `clock`, `tools` and `media` can each be shown or hidden; the
   running slide is always there. `,` or the new gear button in the slide tile

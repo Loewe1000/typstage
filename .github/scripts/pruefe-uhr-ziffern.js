@@ -49,9 +49,9 @@ const fs = require("fs"), os = require("os"), path = require("path");
 const WURZEL = path.resolve(__dirname, "..", "..");
 const arg = (n, v) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : v; };
 const CHROME = arg("--browser",
-  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome");
+  require("./decklauf/cdp.js").chromePfad());
 
-const kopf = (raum) => `#import "@preview/typstage:0.4.0": *
+const kopf = (raum) => `#import "@preview/typstage:0.5.1": *
 #show: presentation.with(theme: themes.lesson, title: [Ziffern]${raum})
 `;
 
@@ -115,7 +115,7 @@ function bauen(quelle, name, paket) {
   const paket = fs.mkdtempSync(path.join(os.tmpdir(), "typstage-ziffern-pkg-"));
   for (const raum of ["schule", "preview"]) {
     fs.mkdirSync(path.join(paket, raum, "typstage"), { recursive: true });
-    fs.symlinkSync(WURZEL, path.join(paket, raum, "typstage", "0.4.0"));
+    fs.symlinkSync(WURZEL, path.join(paket, raum, "typstage", "0.5.1"));
   }
   let schlicht, mitCue, gerastert, ohneZiffern;
   try {
