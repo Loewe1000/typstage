@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Den Mac per Bonjour wiederfinden, wenn sich seine Adresse geändert hat. -->
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_typstage._tcp</string>
+	</array>
+	<!-- typstage://pair?url=http://…  koppelt direkt (Link oder Kurzbefehl). -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>de.schule.typstage.remote</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>typstage</string>
+			</array>
+		</dict>
+	</array>
+	<!-- Nur http/ws im lokalen Netz, keine eigene Verschlüsselung: erspart die Rückfrage bei TestFlight. -->
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+	<!-- Der Mac-Server spricht http/ws im lokalen Netz. -->
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+		<key>NSAllowsArbitraryLoadsInWebContent</key>
+		<true/>
+	</dict>
+</dict>
+</plist>

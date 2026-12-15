@@ -1,0 +1,79 @@
+name: Typstage fürs iPad
+
+# Baut die iPad-App und lädt sie zu TestFlight hoch: bei jeder Änderung und einmal
+# im Monat, weil TestFlight-Builds nach 90 Tagen ablaufen. GitHub schaltet Zeitpläne
+# ab, wenn im Repo 60 Tage nichts passiert; dann hier „Run workflow“ drücken.
+# Einrichtung und Secrets: app/VERTEILUNG.md
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "app/iPad/**"
+      - ".github/workflows/typstage-ipad.yml"
+  pull_request:
+    paths:
+      - "app/iPad/**"
+      - ".github/workflows/typstage-ipad.yml"
+  schedule:
+    - cron: "17 4 1 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: typstage-ipad-${{ github.ref }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    working-directory: app/iPad
+
+jobs:
+  app:
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      # Ohne Signatur archivieren; signiert wird erst beim Hochladen, mit dem
+      # Zertifikat, das Apple für den API-Schlüssel verwaltet.
+      - name: Archivieren
+        run: |
+          xcodebuild archive -project TypstageRemote.xcodeproj -scheme TypstageRemote \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/ipad.xcarchive" \
+            MARKETING_VERSION="0.2.$GITHUB_RUN_NUMBER" \
+            CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT" \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Zu TestFlight hochladen
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          KEY: ${{ secrets.ASC_KEY_P8 }}
+          KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+          TEAM: ${{ vars.APPLE_TEAM_ID }}
+        run: |
+          if [[ -z "$KEY" || -z "$TEAM" ]]; then
+            echo "::notice::Nicht hochgeladen: ASC_KEY_P8 oder APPLE_TEAM_ID fehlt (siehe VERTEILUNG.md)."
+            exit 0
+          fi
+          printf '%s' "$KEY" > "$RUNNER_TEMP/key.p8"
+          OPT="$RUNNER_TEMP/export.plist"
+          plutil -create xml1 "$OPT"
+          plutil -insert method -string app-store-connect "$OPT"
+          plutil -insert destination -string upload "$OPT"
+          plutil -insert signingStyle -string automatic "$OPT"
+          plutil -insert teamID -string "$TEAM" "$OPT"
+          plutil -insert manageAppVersionAndBuildNumber -bool false "$OPT"
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/ipad.xcarchive" \
+            -exportOptionsPlist "$OPT" -exportPath "$RUNNER_TEMP/export" -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/key.p8" -authenticationKeyID "$KEY_ID" \
+            -authenticationKeyIssuerID "$ISSUER"
+
+      - name: Schlüssel entfernen
+        if: always()
+        run: rm -f "$RUNNER_TEMP/key.p8"
