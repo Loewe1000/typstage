@@ -33,7 +33,7 @@ const arg = (n, v) => process.argv.indexOf(n) >= 0
   ? process.argv[process.argv.indexOf(n) + 1] : v;
 const KEY = arg("--key", "dcb31709b452b1cf9dc26972add0fda6");
 const CHROME = arg("--chrome",
-  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome");
+  require("./decklauf/cdp.js").chromePfad());
 
 // Das Deck steht als eigene Datei daneben, damit es nicht nur diese Probe
 // gibt: wer der Brücke zusehen will, übersetzt es von Hand und öffnet es.
@@ -60,7 +60,7 @@ function a_wert(liste) {
   const paket = fs.mkdtempSync(path.join(os.tmpdir(), "typstage-desmos-pkg-"));
   for (const raum of ["schule", "preview"]) {
     fs.mkdirSync(path.join(paket, raum, "typstage"), { recursive: true });
-    fs.symlinkSync(WURZEL, path.join(paket, raum, "typstage", "0.4.0"));
+    fs.symlinkSync(WURZEL, path.join(paket, raum, "typstage", "0.5.1"));
   }
   fs.writeFileSync(path.join(tmp, "deck.typ"), DECK);
   execFileSync("typst", ["compile", "--format", "html", "--features", "html",

@@ -33,7 +33,7 @@ const fs = require("fs"), os = require("os"), path = require("path");
 const WURZEL = path.resolve(__dirname, "..", "..");
 const arg = (n, v) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : v; };
 const CHROME = arg("--browser",
-  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome");
+  require("./decklauf/cdp.js").chromePfad());
 
 const RUMPF = `
 
@@ -50,7 +50,7 @@ Text.
 == Und noch eine
 Text.
 `;
-const KOPF = `#import "@preview/typstage:0.4.0": *
+const KOPF = `#import "@preview/typstage:0.5.1": *
 #show: presentation.with(theme: themes.night, title: [Inhalt]`;
 const DECK = KOPF + ")" + RUMPF;
 // Die Funktionsform, weil sie am meisten zusagt: sie bekommt `location` und
@@ -73,7 +73,7 @@ const klick = h => `(function(){
   const paket = fs.mkdtempSync(path.join(os.tmpdir(), "typstage-inhalt-pkg-"));
   for (const raum of ["schule", "preview"]) {
     fs.mkdirSync(path.join(paket, raum, "typstage"), { recursive: true });
-    fs.symlinkSync(WURZEL, path.join(paket, raum, "typstage", "0.4.0"));
+    fs.symlinkSync(WURZEL, path.join(paket, raum, "typstage", "0.5.1"));
   }
   const uebersetze = (name, quelle) => {
     fs.writeFileSync(path.join(tmp, name + ".typ"), quelle);

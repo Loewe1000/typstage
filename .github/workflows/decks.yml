@@ -22,7 +22,7 @@ permissions:
 
 jobs:
   decks:
-    name: Neunzehn Beispiele und das Prüfdeck
+    name: Zweiundzwanzig Beispiele und das Prüfdeck
     runs-on: ubuntu-latest
 
     steps:
@@ -59,6 +59,7 @@ jobs:
       # erst bauen. Weicht die eingebaute Laufzeit von `assets/` ab, sagt der
       # Lauf das eigens.
       - name: Seite bauen
+        id: seite
         env:
           AGGREGAT: ${{ github.workspace }}/.aggregat
         run: bash .github/scripts/build-site.sh
@@ -67,18 +68,21 @@ jobs:
       # bringt `fetch` und `WebSocket` selbst mit; mehr braucht
       # `.github/scripts/decklauf/cdp.js` nicht.
       - name: Decks durchfahren
+        if: ${{ !cancelled() && steps.seite.outcome == 'success' }}
         run: node .github/scripts/pruefe-decks.js --bericht bericht.json
 
       # Zwei echte Fenster. Der Lauf darüber prüft alles, was ein Fenster für
       # sich tut; drei Fehler der Fernsteuerung sind genau durch diese Lücke
       # gekommen, weil sie erst zwischen zwei Fenstern sichtbar werden.
       - name: Die Fernsteuerung mit zwei Fenstern
+        if: ${{ !cancelled() && steps.seite.outcome == 'success' }}
         run: node .github/scripts/decklauf/zwei-fenster.js
 
       # Was während einer Bewegung übereinander liegt. Der Lauf darüber misst
       # Decks im Ruhezustand -- er wartet nach jedem Schritt, bis nichts mehr
       # läuft. Die Höhe eines fliegenden Elements sieht er nie.
       - name: Was während eines Fluges übereinander liegt
+        if: ${{ !cancelled() && steps.seite.outcome == 'success' }}
         run: node .github/scripts/decklauf/flug-hoehe.js
 
       # Und was ein Sprung hinterlässt, der mitten in eine laufende Bewegung
@@ -86,6 +90,7 @@ jobs:
       # läuft bei einem `instant` nicht: die alte Animation lief mit
       # `fill: "both"` weiter, über die Folie hinweg, auf die gesprungen wurde.
       - name: Ein Sprung mitten in einem Übergang
+        if: ${{ !cancelled() && steps.seite.outcome == 'success' }}
         run: node .github/scripts/decklauf/sprung.js
 
       # Ob der Rundgang sein eigenes Versprechen noch hält. Ohne Browser und in
@@ -94,6 +99,7 @@ jobs:
       # Schlüssel ohne eigene Ausfuhr -- `room` und seine Einträge,
       # `section-back`, `ends-at` --, jeder dort, wo er wirkt.
       - name: Der Rundgang zeigt jede Ausfuhr und jeden neuen Schlüssel
+        if: ${{ !cancelled() && steps.seite.outcome == 'success' }}
         run: python3 .github/scripts/pruefe-rundgang.py
 
       # Ragt in einem Beispieldeck etwas aus seiner Folie? Der Melder des
@@ -104,6 +110,7 @@ jobs:
       # Folien des Rundgangs zum Vorschein, die niemand gesehen hatte, weil
       # der Browser wegschneidet, was übersteht.
       - name: Kein Deck ragt aus seiner Folie
+        if: ${{ !cancelled() && steps.seite.outcome == 'success' }}
         run: python3 .github/scripts/pruefe-ueberlauf.py
 
       # Reicht `bleed` bis an die Kante, und fehlt dort das Chrome? Hat eine
@@ -112,12 +119,14 @@ jobs:
       # `themes.lesson` mit Bruchzahl und Leiste. Farben statt Glyphen: jedes
       # Stück Chrome trägt über sein Label eine eigene.
       - name: bleed und Folien ohne Titel auf Papier
+        if: ${{ !cancelled() && steps.seite.outcome == 'success' }}
         run: python3 .github/scripts/pruefe-vollbild.py
 
       # Dasselbe Deck im Browser: sitzen die Sprites im Bild auf der Leinwand,
       # fliegen die Morphs hinein und hinaus, geht die Leiste und kommt sie
       # wieder, und trägt die Druckansicht kein Chrome?
       - name: bleed im Browser
+        if: ${{ !cancelled() && steps.seite.outcome == 'success' }}
         run: node .github/scripts/pruefe-vollbild.js
 
       # Steht die Zier im Browser, wo sie im PDF steht? Gemeldet in Issue #16:
@@ -128,12 +137,14 @@ jobs:
       # erreichte sie nur auf einer Seite. Dreizehn kleine Decks, jedes als
       # Seite aus Typst und als Bildschirmfoto aus Chrome, Tinte gegen Tinte.
       - name: Die Zier steht im Browser wie im PDF
+        if: ${{ !cancelled() && steps.seite.outcome == 'success' }}
         run: node .github/scripts/pruefe-zier.js
 
       # Eine halbe Sekunde Aufdeckung, eine Sekunde Flug, eine knappe halbe
       # Folienwechsel: Wer zügig vorführt, blättert mitten hinein. Drei Decks,
       # Bild für Bild gemessen -- springt das Bild, oder läuft es weiter?
       - name: Bewegungen lassen sich unterbrechen und umkehren
+        if: ${{ !cancelled() && steps.seite.outcome == 'success' }}
         run: node .github/scripts/pruefe-unterbrechen.js
 
       # Eine Rechnung, die über die Folie hinausläuft, und ein `place` neben
@@ -141,17 +152,20 @@ jobs:
       # aufgedeckten Schritt, bleibt der Kopf stehen -- und kommt auf Papier
       # alles auf die Seite?
       - name: Die Folie wächst mit ihrem Inhalt
+        if: ${{ !cancelled() && steps.seite.outcome == 'success' }}
         run: node .github/scripts/pruefe-leinwand.js
 
       # Und ob ein Link auf einen Teilschritt ihn trifft -- auch dann noch,
       # wenn vorne eine Folie eingeschoben wurde.
       - name: Die Adresse nennt Folie und Schritt
+        if: ${{ !cancelled() && steps.seite.outcome == 'success' }}
         run: node .github/scripts/pruefe-tiefenlink.js
 
       # Ein `pin` ist die ausdrückliche Ansage, dass zwei Stücke dasselbe sind.
       # Vier Decks: fasst er alle seine Zeichen, reisen sie gemeinsam, reist er
       # auch über der Glyphengrenze, und kommt die eigene Grenze an?
       - name: Ein Name reist, als Gruppe und über der Grenze
+        if: ${{ !cancelled() && steps.seite.outcome == 'success' }}
         run: node .github/scripts/pruefe-morph-pin.js
 
       # Springt das Inhaltsverzeichnis wirklich? Typst schreibt interne Ziele
@@ -160,6 +174,7 @@ jobs:
       # Prüfung von Hand scheitert: steht man schon auf der Inhaltsfolie,
       # bewegt sich nichts, und der Verweis sieht kaputt aus, obwohl er stimmt.
       - name: Das Inhaltsverzeichnis springt hin und zurück
+        if: ${{ !cancelled() && steps.seite.outcome == 'success' }}
         run: node .github/scripts/pruefe-inhalt.js
 
       # Nimmt eine cue-Gruppe den Vorwärtspfeil erst, wenn sie an der Reihe
@@ -169,6 +184,7 @@ jobs:
       # unterscheiden -- gemeldet wurde er aus einem echten Deck, in dem ein
       # Pfeil von Schritt 1 auf 4 sprang und zwei Halte verschluckte.
       - name: Eine cue-Gruppe greift erst, wenn sie dran ist
+        if: ${{ !cancelled() && steps.seite.outcome == 'success' }}
         run: node .github/scripts/pruefe-cue-pfeil.js
 
       # Eine Fußnote in einer Aufdeckkette: erscheint ihre Anmerkung mit ihrer
@@ -176,6 +192,7 @@ jobs:
       # steht die Anmerkung als Glyphenpfad, und ob sie zu sehen ist, sagt
       # allein die Deckkraft ihres Elements.
       - name: Eine Anmerkung erscheint mit ihrer Marke
+        if: ${{ !cancelled() && steps.seite.outcome == 'success' }}
         run: node .github/scripts/pruefe-fussnoten.js
 
       # Der Griff zwischen Folie und Notiz am Pult. Die Aufteilung entsteht
@@ -185,6 +202,7 @@ jobs:
       # eine Richtung kennt, haelt auch die verkehrte für richtig, und genau
       # das ist hier einmal passiert.
       - name: Die Folie lässt sich am Pult kleiner ziehen
+        if: ${{ !cancelled() && steps.seite.outcome == 'success' }}
         run: node .github/scripts/pruefe-pult-teiler.js
 
       # Was das Pult zeigt, und was der Browser sich davon merkt. Die
@@ -195,6 +213,7 @@ jobs:
       # Stundenzähler kommt über die Bühne zurück, wenn das Pult mit `n` neu
       # aufgeht; dafür braucht es zwei echte Fenster.
       - name: Das Pult zeigt, was gewählt ist, und merkt es sich
+        if: ${{ !cancelled() && steps.seite.outcome == 'success' }}
         run: node .github/scripts/pruefe-pult-module.js
 
       # Die Zifferntasten stellen die Klassenuhr -- außer auf einer Folie mit
@@ -205,6 +224,7 @@ jobs:
       # zählt. Ohne Browser ist davon nichts zu sehen: die Uhr zählt in
       # Bühnenzeit, und wie sie liest, entsteht erst im DOM.
       - name: Die Ziffern stellen die Klassenuhr
+        if: ${{ !cancelled() && steps.seite.outcome == 'success' }}
         run: node .github/scripts/pruefe-uhr-ziffern.js
 
       # Der Zeiger zeigt -- auf jeder Folie und nicht nur auf denen mit einem
@@ -215,6 +235,7 @@ jobs:
       # lassen. Dazu die ältere Fähigkeit desselben Modus: ein Klick geht
       # weiterhin in den Rahmen, ein bloßes Schweben nicht.
       - name: Der Zeiger setzt einen Punkt im Saal
+        if: ${{ !cancelled() && steps.seite.outcome == 'success' }}
         run: node .github/scripts/pruefe-zeiger.js
 
       # Und dasselbe in Firefox, Punkt für Punkt dasselbe. Gemeldet war der
@@ -237,6 +258,7 @@ jobs:
       # kaputt ist, sondern der Läufer leer. Auf einem GitHub-Läufer ist das
       # hier nicht erprobt -- gemessen ist der Abbruch, nicht der `apt-get`.
       - name: Der Zeiger setzt einen Punkt im Saal -- auch in Firefox
+        if: ${{ !cancelled() && steps.seite.outcome == 'success' }}
         run: |
           firefox --version >/dev/null 2>&1 || sudo apt-get install -y firefox
           node .github/scripts/pruefe-zeiger-ff.js
@@ -247,6 +269,7 @@ jobs:
       # mit zwei Fenstern -- im Zustandskanal gongte es bei jedem
       # Wiederanmelden.
       - name: Eine Taste spielt einen Klang im Saal
+        if: ${{ !cancelled() && steps.seite.outcome == 'success' }}
         run: node .github/scripts/pruefe-klang.js
 
       # Ein Video, das zur Glocke endet. Die Probe braucht ein Video von
@@ -254,6 +277,7 @@ jobs:
       # festgenagelt, sonst hinge jede Messung daran, wie spät es beim Lauf
       # gerade ist.
       - name: Ein Video endet zur vollen Minute
+        if: ${{ !cancelled() && steps.seite.outcome == 'success' }}
         run: |
           ffmpeg -version >/dev/null 2>&1 || sudo apt-get install -y ffmpeg
           node .github/scripts/pruefe-video-frist.js
@@ -263,6 +287,7 @@ jobs:
       # qpdf -- Lesezeichen sind eine Eigenschaft des PDF und keine der
       # Anzeige, und ein Browser sieht davon nichts.
       - name: Das PDF trägt Lesezeichen
+        if: ${{ !cancelled() && steps.seite.outcome == 'success' }}
         run: |
           qpdf --version >/dev/null 2>&1 || sudo apt-get install -y qpdf
           python3 .github/scripts/pruefe-lesezeichen.py
@@ -272,13 +297,30 @@ jobs:
       # Fehler, keine Meldung, und in der französischen Ansicht steht plötzlich
       # ein englisches Wort. Kostet nichts und braucht keinen Browser.
       - name: Das Wörterbuch ist in allen drei Sprachen vollständig
+        if: ${{ !cancelled() && steps.seite.outcome == 'success' }}
         run: python3 .github/scripts/pruefe-woerter.py
 
       # Und bleibt sie auf ihrer Folie? Zwei gleichnamige Gruppen auf zwei
       # Folien sind zwei Gruppen, jede mit ihrer eigenen 1. Diese Probe fehlte,
       # als die Trennung einmal am Folienpräfix im Schlüssel hing und dieser
       # Präfix entfernt wurde -- sie prüft die Zusicherung, nicht das Mittel.
+      # Ob eine Taste beim Tippen blättert und ob der Text zwischen Saal und
+      # Pult wandert, sagt nur ein Browser mit zwei Fenstern.
+      - name: In ein Textfeld wird geschrieben
+        if: ${{ !cancelled() && steps.seite.outcome == 'success' }}
+        run: node .github/scripts/pruefe-textfeld.js
+
+      # Ein `model()` zeichnet auf einer Leinwand, und ob es das richtig tut,
+      # steht in keinem Attribut: die Probe liest Bildpunkte und den Stand der
+      # Mechanik, auch ueber einen Folienwechsel hinweg.
+      - name: Ein Modell laeuft, auch ueber die Foliengrenze
+        if: ${{ !cancelled() && steps.seite.outcome == 'success' }}
+        run: |
+          pdftotext -v >/dev/null 2>&1 || sudo apt-get install -y poppler-utils
+          node .github/scripts/pruefe-modell.js
+
       - name: Eine cue-Gruppe bleibt auf ihrer Folie
+        if: ${{ !cancelled() && steps.seite.outcome == 'success' }}
         run: node .github/scripts/pruefe-cue-folien.js
 
       # Konvergiert das Deck? Typst läuft die Auszeichnung bis zu fünfmal und
@@ -288,12 +330,14 @@ jobs:
       # berechnet und hereingereicht wird, dazu etwas außerhalb des Flusses
       # im Körper.
       - name: Die Aufdeckketten konvergieren
+        if: ${{ !cancelled() && steps.seite.outcome == 'success' }}
         run: python3 .github/scripts/pruefe-konvergenz.py
 
       # Deckt `pages: "step"` das PDF Schritt für Schritt auf, und bleibt die
       # Vorgabe eine Seite je Folie? Gezählt über die PNG-Ausgabe, damit kein
       # PDF-Werkzeug auf dem Prüfrechner vorausgesetzt wird.
       - name: Das PDF kann Schritt für Schritt
+        if: ${{ !cancelled() && steps.seite.outcome == 'success' }}
         run: python3 .github/scripts/pruefe-schrittseiten.py
 
       # Steht auf jeder Seite, was das Handbuch verspricht? Gelesen wird der
@@ -301,6 +345,7 @@ jobs:
       # gedimmten Staffelung nur den letzten Punkt, mit der richtigen
       # Seitenzahl und ohne jede Meldung.
       - name: Auf Papier steht, was versprochen ist
+        if: ${{ !cancelled() && steps.seite.outcome == 'success' }}
         run: |
           pdftotext -v >/dev/null 2>&1 || sudo apt-get install -y poppler-utils
           python3 .github/scripts/pruefe-papierregel.py
@@ -309,36 +354,45 @@ jobs:
       # steht? Das Prüfdeck prüft sich selbst: eine Renderfunktion, die
       # abbricht, sobald ein `when` nicht stimmt.
       - name: Das Verzeichnis kennt Ebenen und Stand
+        if: ${{ !cancelled() && steps.seite.outcome == 'success' }}
         run: python3 .github/scripts/pruefe-verzeichnis.py
 
       # Das Kontrastgatter der Sprecherpalette. Ohne Browser und in einer
       # Sekunde: `contrast()` im Paket bewacht die Folienpaletten, die zwanzig
       # Farben der Sprecheransicht standen unter keiner Aufsicht.
       - name: Die Farben der Sprecheransicht
+        if: ${{ !cancelled() && steps.seite.outcome == 'success' }}
         run: python3 .github/scripts/pruefe-palette.py
 
       # Und was die Ansicht im Browser wirklich tut: nichts ragt hinaus, die
       # vier Zahlen stehen auf einer Grundlinie, die Regeln greifen, Auswahl
       # und Fokus sind zu sehen. Beides in hell und dunkel.
       - name: Die Sprecheransicht in beiden Erscheinungsbildern
+        if: ${{ !cancelled() && steps.seite.outcome == 'success' }}
         run: node .github/scripts/decklauf/pult.js
 
       - name: Presenter-Bedienung und automatische Aufdeckschritte
+        if: ${{ !cancelled() && steps.seite.outcome == 'success' }}
         run: node .github/scripts/pruefe-presenter-bedienung.js
 
       - name: YouTube im Presenter steuern
+        if: ${{ !cancelled() && steps.seite.outcome == 'success' }}
         run: node .github/scripts/pruefe-youtube.js
 
       - name: Audio and timer signals
+        if: ${{ !cancelled() && steps.seite.outcome == 'success' }}
         run: node .github/scripts/pruefe-audio-timer.js
 
       - name: GeoGebra captions and construction steps
+        if: ${{ !cancelled() && steps.seite.outcome == 'success' }}
         run: node .github/scripts/pruefe-geogebra-schritte.js
 
       - name: Vortragen cards with default and fallback fonts
+        if: ${{ !cancelled() && steps.seite.outcome == 'success' }}
         run: node .github/scripts/pruefe-vortragen-karten.js
 
       - name: Audio, video and YouTube clips
+        if: ${{ !cancelled() && steps.seite.outcome == 'success' }}
         run: node .github/scripts/pruefe-medien-ausschnitt.js
 
       - name: Bericht aufheben

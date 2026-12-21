@@ -2159,6 +2159,7 @@
           ))
         + ",\"words\":" + json.encode((
             noNote: worte.no-note,
+            textbox: worte.textbox,
             help: worte.help,
             helpSpeaker: worte.help-speaker,
             helpSpeakerShort: worte.help-speaker-short,

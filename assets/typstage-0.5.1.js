@@ -634,6 +634,9 @@
         var r = karte[+el.dataset.n];
         if (!r) { rest.push(el); return; }
         setzen(el, r);
+        if (el.classList.contains("ts-textbox")) {
+          tbBreite(el, r.w * (lw0 ? lw0.w : CFG.width));
+        }
         // Gestellt ist es jetzt -- aber wenn das Rechteck in einer Richtung
         // nichts misst, ist "gestellt" nur ein Wort.
         if (!r.w || !r.h) {
@@ -3999,6 +4002,7 @@
     sichtSenden();
     sende("gehe", { n: current });
     if (TINTE_AN) sende("tintestand", { liste: tinteAbschrift() });
+    tbAlleSenden();
   }
 
   addEventListener("message", function (e) {
@@ -4046,6 +4050,7 @@
       // two would keep pushing the same strokes back and forth at the pace
       // of the heartbeat.
       if (d.frisch && TINTE_AN) sende("tintestand", { liste: tinteAbschrift() });
+      if (d.frisch) tbAlleSenden();
       // Und der Zeigepunkt geht: er gehoerte der Hand des Pults von vorher,
       // und `weg` schickt niemand mehr. Gemessen ohne diese Zeile: im Saal
       // stand er nach 70 s noch -- die Wache sah einen lebenden Partner.
@@ -4588,6 +4593,7 @@
   }
   function auftauen() {
     FROST = 0;
+    tbAlle().forEach(function (el) { tbMalen(el.dataset.tbName, true); });
     // On thawing, the talk catches up on what it missed.
     if (FROST_ZIEL != null) { var z = FROST_ZIEL; FROST_ZIEL = null; fernGoto(z, false); }
   }
@@ -4850,6 +4856,9 @@
       // cloned video would play sound a second time. Neither belongs in a
       // still image.
       k.querySelectorAll("iframe,video,audio").forEach(function (x) { x.remove(); });
+      // Und die Schreibfläche samt Leiste: im Standbild steht der gesetzte
+      // Text, nicht das offene Feld.
+      tbStandbild(k);
       // Und die Ziffern einer adaptiven Gruppe. Sie stehen als Geschwister
       // neben ihren Punkten und werden deshalb mitgeklont -- in der Vorschau
       // schweben sie dann ohne den Text, zu dem sie gehoeren. Waehlen kann man
@@ -7589,6 +7598,7 @@
     // weil ein Pin in einem Sprite erst zaehlt, wenn dieses seinen Platz hat.
     kameraStellen(dst.slide, dst.step, instant || changed);
 
+    tbStellen(dst.slide, dst.step);
     mediaOn(dst.slide);
     youtubeTick();
     drive(dst.slide, dst.step, back || changed);
@@ -8593,6 +8603,380 @@
     return n === "input" || n === "textarea" || n === "select" || !!t.isContentEditable;
   }
 
+  // ── Text boxes ─────────────────────────────────────────────────────────────
+  //
+  // A box typeset by Typst, with a writing surface over it. What is typed is
+  // simple Markdown; it is rendered by building DOM nodes and filling them
+  // with text nodes only. Nothing a person types is ever parsed as HTML, and
+  // there is deliberately no `innerHTML` anywhere in this section.
+  //
+  // The rules of the Markdown stand twice, here and in `src/textbox.typ` for
+  // paper. Whoever changes one changes both.
+  //
+  // The state per name is `{t, z, f}`: the text (`null` while it is still the
+  // default from the source), the size steps and the chosen face. It lives in
+  // `localStorage` under the file's path and the name, and it crosses to the
+  // other window on the same channel as the ink. Where the storage refuses, it
+  // lives in this object until the window closes.
+  var TB = Object.create(null);
+  var TB_OFFEN = null;     // the box element being written in
+  var TB_SCHLUCK = false;  // the press that closed a box pages nothing
+  var TB_WORTE = (CFG.words || {}).textbox || {};
+  var TB_ZEICHEN = new RegExp(
+    "\\*\\*\\*(\\S|\\S.*?\\S)\\*\\*\\*"
+    + "|\\*\\*(\\S|\\S.*?\\S)\\*\\*"
+    + "|\\*(\\S|\\S.*?\\S)\\*"
+    + "|(^|[^\\p{L}\\p{N}_])(?:__(\\S|\\S.*?\\S)__|_(\\S|\\S.*?\\S)_)(?![\\p{L}\\p{N}_])",
+    "u");
+
+  function tbSchluckt() { return TB_SCHLUCK; }
+
+  function tbInline(s, ziel) {
+    // `\*` and `\_` mean the character itself.
+    s = s.replace(/\\\*/g, "").replace(/\\_/g, "");
+    tbStueck(s, ziel);
+  }
+  function tbStueck(s, ziel) {
+    var m = TB_ZEICHEN.exec(s);
+    if (!m) {
+      if (s) ziel.appendChild(document.createTextNode(
+        s.replace(//g, "*").replace(//g, "_")));
+      return;
+    }
+    var vor = m[4] || "";    // the character in front of an underscore
+    tbStueck(s.slice(0, m.index) + vor, ziel);
+    var fett = m[1] != null || m[2] != null || m[5] != null;
+    var schraeg = m[1] != null || m[3] != null || m[6] != null;
+    var innen = [m[1], m[2], m[3], m[5], m[6]].filter(function (x) {
+      return x != null;
+    })[0];
+    var knoten = ziel;
+    if (fett) knoten = knoten.appendChild(document.createElement("strong"));
+    if (schraeg) knoten = knoten.appendChild(document.createElement("em"));
+    tbStueck(innen, knoten);
+    tbStueck(s.slice(m.index + m[0].length), ziel);
+  }
+
+  function tbZeile(wohin, klasse) {
+    var d = wohin.appendChild(document.createElement("div"));
+    d.className = klasse;
+    return d;
+  }
+  function tbMarkdown(quelle, wohin) {
+    wohin.textContent = "";
+    quelle.replace(/\r/g, "").replace(/\t/g, "    ").split("\n").forEach(function (z) {
+      var kopf = /^(#{1,3})\s+(.*)$/.exec(z);
+      var punkt = /^( *)([-*+]|[0-9]{1,3}[.)])\s+(.*)$/.exec(z);
+      if (!z.trim()) tbZeile(wohin, "ts-tb-leer");
+      else if (kopf) tbInline(kopf[2], tbZeile(wohin, "ts-tb-h" + kopf[1].length));
+      else if (punkt) {
+        var li = tbZeile(wohin, "ts-tb-li");
+        li.style.marginLeft = (Math.min(3, punkt[1].length >> 1) * 1.2) + "em";
+        li.appendChild(document.createElement("span")).textContent =
+          punkt[2].length > 1 ? punkt[2] : "•";
+        tbInline(punkt[3], li.appendChild(document.createElement("span")));
+      } else tbInline(z.replace(/^\s+/, ""), tbZeile(wohin, "ts-tb-p"));
+    });
+  }
+
+  function tbSchluessel(name) {
+    return "typstage:text:" + location.pathname + ":" + name;
+  }
+  function tbPruefen(o) {
+    o = o && typeof o === "object" ? o : {};
+    return { t: typeof o.t === "string" ? o.t : null,
+             z: Math.max(-6, Math.min(10, Math.round(+o.z) || 0)),
+             f: o.f ? 1 : 0 };
+  }
+  function tbStand(name) {
+    if (TB[name]) return TB[name];
+    var o = null;
+    try { o = JSON.parse(localStorage.getItem(tbSchluessel(name))); } catch (x) {}
+    return (TB[name] = tbPruefen(o));
+  }
+  function tbMerken(name) {
+    var s = TB[name];
+    try {
+      if (s.t === null && !s.z && !s.f) localStorage.removeItem(tbSchluessel(name));
+      else localStorage.setItem(tbSchluessel(name), JSON.stringify(s));
+    } catch (x) {}
+  }
+  function tbText(el) {
+    var s = tbStand(el.dataset.tbName);
+    return s.t === null ? (el.dataset.tbDefault || "") : s.t;
+  }
+
+  // Every box of this name, the still images in the overview and the preview
+  // included. `unten` scrolls to the end, where somebody else is writing.
+  function tbMalen(name, unten) {
+    document.querySelectorAll(".ts-textbox").forEach(function (el) {
+      if (el.dataset.tbName !== name) return;
+      var s = tbStand(name), a = el.querySelector(".ts-tb-ansicht");
+      if (!a) return;
+      el.style.setProperty("--tb-zoom", Math.pow(1.1, s.z));
+      el.style.fontFamily = (s.f && el.dataset.tbAlt) || el.dataset.tbFont || "";
+      tbMarkdown(tbText(el), a);
+      if (unten) a.scrollTop = a.scrollHeight;
+    });
+  }
+
+  function tbSenden(name) {
+    var s = tbStand(name);
+    sende("textbox", { name: name, t: s.t, z: s.z, f: s.f });
+  }
+  function tbAlleSenden() {
+    var schon = Object.create(null);
+    tbAlle().forEach(function (el) {
+      var n = el.dataset.tbName;
+      if (!schon[n]) { schon[n] = 1; tbSenden(n); }
+    });
+  }
+  function tbAlle() {
+    var liste = [];
+    SLIDES.forEach(function (f) {
+      liste.push.apply(liste, f.querySelectorAll(".ts-textbox"));
+    });
+    return liste;
+  }
+  function tbAendern(el, felder) {
+    var name = el.dataset.tbName, s = tbStand(name);
+    for (var k in felder) s[k] = felder[k];
+    if (s.t === (el.dataset.tbDefault || "")) s.t = null;
+    TB[name] = tbPruefen(s);
+    tbMerken(name);
+    tbMalen(name);
+    tbSenden(name);
+  }
+  horch("textbox", function (d) {
+    if (typeof d.name !== "string") return;
+    TB[d.name] = tbPruefen(d);
+    tbMerken(d.name);
+    // A frozen hall shows nothing new; `auftauen` paints it.
+    if (FROST && ROLLE !== "speaker") return;
+    tbMalen(d.name, true);
+    if (TB_OFFEN && TB_OFFEN.dataset.tbName === d.name) {
+      var feld = TB_OFFEN.querySelector(".ts-tb-feld"), neu = tbText(TB_OFFEN);
+      if (feld && feld.value !== neu) feld.value = neu;
+    }
+  });
+
+  // Typing through the browser's own command keeps its undo history.
+  function tbEinsetzen(feld, von, bis, text) {
+    feld.setSelectionRange(von, bis);
+    var ging = false;
+    try {
+      ging = text ? document.execCommand("insertText", false, text)
+                  : (von === bis || document.execCommand("delete"));
+    } catch (x) {}
+    if (!ging) {
+      feld.setRangeText(text, von, bis, "end");
+      feld.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+  }
+  function tbTaste(e, el, feld) {
+    // Nothing typed here is a command to the presentation.
+    e.stopPropagation();
+    if (e.isComposing) return;
+    if (e.key === "Escape" || (e.key === "Enter" && (e.metaKey || e.ctrlKey))) {
+      e.preventDefault();
+      tbZu();
+      return;
+    }
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    var a = feld.selectionStart, b = feld.selectionEnd, v = feld.value;
+    var anfang = v.lastIndexOf("\n", a - 1) + 1;
+    if (e.key === "Tab") {
+      // Two spaces in or out: one list level.
+      e.preventDefault();
+      if (!e.shiftKey) {
+        tbEinsetzen(feld, anfang, anfang, "  ");
+        feld.setSelectionRange(a + 2, b + 2);
+      } else {
+        var weg = /^ {0,2}/.exec(v.slice(anfang))[0].length;
+        if (!weg) return;
+        tbEinsetzen(feld, anfang, anfang + weg, "");
+        feld.setSelectionRange(Math.max(anfang, a - weg), Math.max(anfang, b - weg));
+      }
+      return;
+    }
+    if (e.key === "Enter" && !e.shiftKey && a === b) {
+      // A list carries on; Enter on an empty point ends it.
+      var m = /^( *)([-*+]|([0-9]{1,3})([.)]))( +)(.*)$/.exec(v.slice(anfang, a));
+      if (!m) return;
+      e.preventDefault();
+      if (!m[6].trim() && (a === v.length || v[a] === "\n")) {
+        tbEinsetzen(feld, anfang, a, "");
+        return;
+      }
+      var marke = m[3] ? (+m[3] + 1) + m[4] : m[2];
+      tbEinsetzen(feld, a, a, "\n" + m[1] + marke + " ");
+    }
+  }
+
+  function tbKnopf(leiste, schild, name, tun) {
+    var k = leiste.appendChild(document.createElement("button"));
+    k.type = "button";
+    k.textContent = schild;
+    if (name) { k.title = name; k.setAttribute("aria-label", name); }
+    k.addEventListener("click", function () { tun(k); });
+    return k;
+  }
+
+  function tbAuf(el) {
+    if (TB_OFFEN === el) return;
+    tbZu();
+    TB_OFFEN = el;
+    el.dataset.offen = "1";
+    var wirt = el.querySelector(".ts-tb");
+    var feld = document.createElement("textarea");
+    feld.className = "ts-tb-feld";
+    feld.setAttribute("aria-label", TB_WORTE.label || "Text");
+    feld.spellcheck = false;
+    feld.value = tbText(el);
+    feld.addEventListener("input", function () { tbAendern(el, { t: feld.value }); });
+    feld.addEventListener("keydown", function (e) { tbTaste(e, el, feld); });
+    // The focus moved elsewhere in this page. A window that merely lost the
+    // focus to another one keeps its box open.
+    feld.addEventListener("blur", function () {
+      setTimeout(function () {
+        if (TB_OFFEN === el && document.activeElement !== feld) tbZu();
+      }, 0);
+    });
+    wirt.appendChild(feld);
+
+    var leiste = wirt.appendChild(document.createElement("div"));
+    leiste.className = "ts-tb-leiste";
+    // Pressing a button must not take the focus out of the text.
+    leiste.addEventListener("mousedown", function (e) { e.preventDefault(); });
+    function zoom(um) { tbAendern(el, { z: tbStand(el.dataset.tbName).z + um }); }
+    tbKnopf(leiste, "A−", TB_WORTE.smaller, function () { zoom(-1); });
+    tbKnopf(leiste, "A+", TB_WORTE.bigger, function () { zoom(1); });
+    if (el.dataset.tbAlt) {
+      tbKnopf(leiste, "Aa", TB_WORTE.font, function () {
+        tbAendern(el, { f: tbStand(el.dataset.tbName).f ? 0 : 1 });
+      });
+    }
+    // Two presses: the first only asks.
+    var sicher = 0;
+    tbKnopf(leiste, TB_WORTE.clear || "Clear", "", function (k) {
+      if (!sicher) {
+        k.textContent = TB_WORTE.confirm || "Really clear?";
+        sicher = setTimeout(function () {
+          sicher = 0; k.textContent = TB_WORTE.clear || "Clear";
+        }, 3000);
+        return;
+      }
+      clearTimeout(sicher); sicher = 0;
+      k.textContent = TB_WORTE.clear || "Clear";
+      feld.value = el.dataset.tbDefault || "";
+      tbAendern(el, { t: null });
+    });
+    tbKnopf(leiste, TB_WORTE.done || "Done", "Esc", tbZu);
+
+    feld.focus({ preventScroll: true });
+    feld.setSelectionRange(feld.value.length, feld.value.length);
+    feld.scrollTop = feld.scrollHeight;
+  }
+
+  function tbZu() {
+    var el = TB_OFFEN;
+    if (!el) return;
+    TB_OFFEN = null;   // first: removing the field raises a blur of its own
+    var feld = el.querySelector(".ts-tb-feld");
+    var oben = feld ? feld.scrollTop : 0;
+    el.querySelectorAll(".ts-tb-feld,.ts-tb-leiste").forEach(function (x) { x.remove(); });
+    delete el.dataset.offen;
+    if (document.activeElement && el.contains(document.activeElement)) {
+      document.activeElement.blur();
+    }
+    var a = el.querySelector(".ts-tb-ansicht");
+    if (a) a.scrollTop = oben;
+  }
+
+  function tbBauen() {
+    if (CFG.accent) {
+      document.documentElement.style.setProperty("--ts-tb-akzent", CFG.accent);
+    }
+    tbAlle().forEach(function (el) {
+      var wirt = el.querySelector(".ts-tb");
+      if (!wirt) return;
+      wirt.appendChild(document.createElement("div")).className = "ts-tb-ansicht";
+      el.style.setProperty("--tb-groesse", el.dataset.tbSize);
+      el.style.setProperty("--tb-rand", el.dataset.tbInset);
+      el.style.setProperty("--tb-ecke", el.dataset.tbRadius);
+      if (el.dataset.tbColor) el.style.color = el.dataset.tbColor;
+      el.setAttribute("role", "group");
+      el.setAttribute("aria-label", (TB_WORTE.label || "Text box") + ": " + el.dataset.tbName);
+      el.title = TB_WORTE.hint || "";
+      el.addEventListener("click", function (e) {
+        e.stopPropagation();
+        if (el.dataset.bedienbar) tbAuf(el);
+      });
+      // In the speaker view the stage is a drawing surface. A press on a box
+      // is meant for the box.
+      el.addEventListener("pointerdown", function (e) { e.stopPropagation(); });
+      el.addEventListener("wheel", function (e) { e.stopPropagation(); }, { passive: true });
+      el.addEventListener("keydown", function (e) {
+        if (e.target !== el) return;
+        if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); tbAuf(el); }
+      });
+      tbMalen(el.dataset.tbName);
+    });
+  }
+
+  // The width of the box in points of the slide: the style sheet sizes the
+  // text from it, in the stage and in every still image alike.
+  function tbBreite(el, w) {
+    if (w > 0) el.style.setProperty("--tb-breite", w);
+  }
+
+  // A box takes the pointer only while it is there to be seen.
+  function tbStellen(si, schritt) {
+    tbAlle().forEach(function (el) {
+      var da = SLIDES[si].contains(el) && zustand(el, schritt) > 0;
+      if (da) { el.dataset.bedienbar = "1"; el.tabIndex = 0; }
+      else {
+        delete el.dataset.bedienbar;
+        el.removeAttribute("tabindex");
+        if (TB_OFFEN === el) tbZu();
+        else if (document.activeElement === el) el.blur();
+      }
+    });
+  }
+
+  function tbStandbild(wurzel) {
+    wurzel.querySelectorAll(".ts-tb-feld,.ts-tb-leiste").forEach(function (x) { x.remove(); });
+    wurzel.querySelectorAll(".ts-textbox").forEach(function (el) {
+      delete el.dataset.offen;
+      delete el.dataset.bedienbar;
+      el.removeAttribute("tabindex");
+      el.removeAttribute("title");
+    });
+  }
+
+  // A press outside an open box closes it, and that is all it does: it must
+  // not page on at the same time. In the speaker view only the stage swallows
+  // it, so that a button beside it works at the first press.
+  addEventListener("pointerdown", function (e) {
+    TB_SCHLUCK = false;
+    if (!TB_OFFEN || TB_OFFEN.contains(e.target)) return;
+    var t = e.target;
+    var anderes = t.closest && t.closest(".ts-textbox");
+    var aufBuehne = ROLLE !== "speaker" || B.contains(t);
+    tbZu();
+    if (!anderes && aufBuehne) {
+      TB_SCHLUCK = true;
+      e.stopPropagation();
+      e.preventDefault();
+    }
+  }, true);
+  addEventListener("click", function (e) {
+    if (!TB_SCHLUCK) return;
+    TB_SCHLUCK = false;
+    e.stopImmediatePropagation();
+    e.preventDefault();
+  }, true);
+
   // ── Adaptive groups ────────────────────────────────────────────────────────
   //
   // Points a class calls out in whatever order they come. Every member of a
@@ -8964,7 +9348,7 @@
     // forward on the side.
     if (ROLLE === "speaker") return;
     if (OVERVIEW.dataset.on) return;
-    if (e.target.closest && e.target.closest(".ts-embed")) return;
+    if (e.target.closest && e.target.closest(".ts-embed, .ts-textbox")) return;
     // A click on a link follows the link. Paging as well would leave the
     // talk on a different slide than the one the speaker pointed at.
     if (e.target.closest && e.target.closest("a")) return;
@@ -8989,6 +9373,9 @@
     if (OVERVIEW.dataset.on) return false;
     if (!z || !z.closest) return true;
     if (z.closest(".ts-embed")) return false;
+    // Ein Tipp auf ein Textfeld schreibt, und einer, der ein offenes Feld
+    // gerade geschlossen hat, hat damit seine Arbeit getan.
+    if (z.closest(".ts-textbox") || tbSchluckt()) return false;
     if (ROLLE === "speaker" && z.closest("#ts-stage")) return false;
     // Der Teiler zieht senkrecht, und ein senkrechter Zug ist keine
     // Wischgeste. Die Schwelle weiter unten faengt ihn zwar meistens ab
@@ -9059,6 +9446,7 @@
   // Before the first `goto`, because the very first step already has to know
   // whether a point of an adaptive group has been called out yet -- none has,
   // so all of them stand aside until a digit says otherwise.
+  tbBauen();
   adSammeln();
   // Die Klangtasten gehoeren dem Saal und nicht dem Minutenfeld: steht es
   // offen, schliesst die Taste es und spielt danach. Die Ziffern stehen hier

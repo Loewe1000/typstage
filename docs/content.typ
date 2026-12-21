@@ -337,7 +337,7 @@ dieses Dokument eine Präsentation ist.
 
 // check: dokument
 #show-code[```typ
-#import "@preview/typstage:0.4.0": *
+#import "@preview/typstage:0.5.1": *
 #show: presentation.with(title: [Wie hoch ist der Turm?])
 ```]
 
@@ -519,7 +519,7 @@ blättert um wie der Vortrag.
 
 // check: dokument
 #show-code[```typ
-#import "@preview/typstage:0.4.0": *
+#import "@preview/typstage:0.5.1": *
 #show: presentation.with(
   title: [Wie hoch ist der Turm?],
   pages: "step",
@@ -571,7 +571,7 @@ je Seite, die Notiz daneben, und wo keine steht, Linien.
 
 // check: dokument
 #show-code[```typ
-#import "@preview/typstage:0.4.0": *
+#import "@preview/typstage:0.5.1": *
 #show: presentation.with(
   title: [Wie hoch ist der Turm?],
   handout: 3,
@@ -587,7 +587,7 @@ Fünfundvierzig Zeilen, und nichts darin, das nicht oben erklärt wurde.
 
 // check: dokument
 #show-code[```typ
-#import "@preview/typstage:0.4.0": *
+#import "@preview/typstage:0.5.1": *
 
 #show: presentation.with(
   title: [Wie hoch ist der Turm?],
@@ -1904,7 +1904,7 @@ nicht bewegen kann -- eine Konstruktion, ein Video, eine gezeichnete Bewegung.
 die Konstruktion, rechts die Stichpunkte, darunter die Befehle.
 
 #show-code[```typ
-#import "@preview/typstage:0.4.0": *
+#import "@preview/typstage:0.5.1": *
 
 #show: presentation.with(theme: themes.lesson)
 
@@ -2164,6 +2164,112 @@ Ein `video(ends-at: auto)` nimmt die Zeit dann von dort.
   auch das nächste.
 ]
 
+== Mitschreiben: das Textfeld
+
+`textbox` ist ein Kasten auf der Folie, in den während des Vortrags
+geschrieben wird: für das Brainstorming, die offene Frage am Ende, die
+Ergebnisse einer Gruppenarbeit. Typst setzt den Kasten, Maß, Grund und Rand
+kommen wie bei jedem Inhalt aus dem Quelltext; geschrieben wird im Browser.
+
+// check: folie
+#show-code[```typ
+#textbox("ideen", height: 1fr, size: 22pt, alt-font: "Courier New")
+#v(14pt) // Platz für die Foliennummer
+```]
+
+Das erste Argument ist der *Name* des Textes. Unter ihm wird er gespeichert,
+und zwei Felder gleichen Namens zeigen denselben Text: wer am Ende noch einmal
+auf die Sammlung vom Anfang schauen will, setzt das Feld ein zweites Mal.
+
+=== Schreiben und verlassen
+
+Ein Klick in das Feld öffnet es. Wer ohne Maus arbeitet, holt es mit der
+Tabulatortaste heran und drückt die Eingabetaste. Solange es offen ist, geht
+keine Taste an die Präsentation: `o`, `f`, `n`, die Leertaste und die Pfeile
+sind Buchstaben und Schreibmarke. Verlassen wird es auf jedem dieser Wege:
+
+#table(
+  columns: (auto, 1fr),
+  [`Esc`], [Im Vollbild verlässt der Browser mit derselben Taste auch das
+    Vollbild. Wer das nicht will, nimmt einen der anderen Wege.],
+  [`Cmd+Enter` oder `Strg+Enter`], [Verlässt nur das Feld.],
+  [Klick daneben], [Schließt das Feld und blättert nicht. Erst der nächste
+    Klick blättert.],
+  [Knopf „Fertig“], [In der Leiste über dem Feld.],
+)
+
+Ein Presenter, der Bild auf und Bild ab sendet, blättert erst wieder, wenn das
+Feld verlassen ist.
+
+=== Was an Markdown gilt
+
+Offen steht der Text, wie er getippt ist; beim Verlassen steht er gesetzt da.
+
+#table(
+  columns: (auto, 1fr),
+  [`# `, `## `, `### `], [Drei Stufen von Überschriften.],
+  [`**fett**`, `*kursiv*`], [Auch `__fett__` und `_kursiv_`; Unterstriche
+    mitten im Wort bleiben stehen.],
+  [`- ` oder `1. `], [Listen. Zwei Leerzeichen davor rücken eine Ebene ein.
+    Die Eingabetaste führt die Liste weiter, auf einem leeren Punkt beendet
+    sie sie; Tab und Umschalt+Tab rücken ein und aus.],
+  [`\*`], [Der Stern selbst.],
+)
+
+Jede Zeile bleibt eine Zeile. Alles andere ist Text, auch HTML: nichts
+Getipptes wird als Markup oder Skript gelesen.
+
+=== Größe, Schrift, Vorgabetext
+
+`size` ist die Schriftgröße (Vorgabe: die der Folie), `font` die Schrift
+(Vorgabe: die der Folie), `alt-font` eine zweite. Über dem offenen Feld steht
+eine Leiste: kleiner, größer, bei zwei Schriften „Aa“ zum Wechseln, „Leeren“
+(fragt einmal nach und stellt den Vorgabetext wieder her) und „Fertig“.
+`default` ist der Text, mit dem das Feld beginnt:
+
+// check: folie
+#show-code[````typ
+#textbox("plan", height: 200pt, default: ```md
+## Bis Freitag
+- Plakat
+- Vortrag
+```)
+````]
+
+Der Browser setzt mit den Schriften, die auf dem Rechner *installiert* sind,
+der den Vortrag zeigt. Eine Schrift, die nur Typst kennt, etwa aus
+`--font-path`, ersetzt er.
+
+`at` und `enter` wirken wie bei jedem Element. `fill`, `stroke`, `radius`,
+`inset` und `color` gestalten den Kasten, `show <ts-textbox>: set block(..)`
+erreicht seine Fläche. Läuft der Text über das Feld hinaus, rollt er.
+
+=== Wo der Text bleibt
+
+Er übersteht Folienwechsel und Neuladen: gespeichert wird er im Browser
+(`localStorage`) unter dem Pfad der HTML-Datei und dem Namen des Feldes. Die
+Datei selbst ändert sich nicht. Daraus folgt:
+
+- Auf einem anderen Rechner, in einem anderen Browser oder nach dem
+  Umbenennen oder Verschieben der Datei ist das Feld leer.
+- Der Text bleibt auch für die nächste Klasse stehen, die dieselbe Datei
+  sieht. „Leeren“ setzt ihn zurück.
+- Ein privates Fenster oder gesperrter Speicher behält ihn nur, bis das
+  Fenster schließt.
+
+In der Sprecheransicht lässt sich genauso schreiben, und der Saal zeigt den
+Text dabei schon gesetzt. Beide Fenster gleichen sich ab; ist der Saal
+eingefroren, erscheint das Geschriebene beim Auftauen. Ein Druck auf ein Feld
+schreibt dort in jeder Werkzeugstellung, gezeichnet wird daneben.
+
+=== Auf Papier
+
+PDF und Handout zeigen den Kasten mit dem Vorgabetext, nach denselben Regeln
+gesetzt; ohne `default` bleibt er leer, zum Beschreiben mit dem Stift. Was im
+Browser getippt wurde, kennt das PDF nicht. Ausfüllbare PDF-Formularfelder
+kann Typst noch nicht erzeugen; Name, Vorgabe und Maß, die ein solches Feld
+braucht, stehen schon im Aufruf.
+
 == Daumenkino
 
 Bei `flipbook` zeichnet Typst jedes Einzelbild: `render` bekommt `t` von 0.0 bis
@@ -2206,6 +2312,147 @@ das Daumenkino gar nicht erst los.
   SVG-Bäume in der Datei. Bei aufwendigen Zeichnungen wächst beides schnell.
 ]
 
+== Ein Modell, das läuft
+
+Ein `flipbook` spielt fertige Bilder ab, `scene` bewegt eine Zeichnung von Halt
+zu Halt. `model` ist für das Dritte: ein Gerät, das *von selbst weiterläuft*,
+während du sprichst, und in das man hineinschauen kann. Typst setzt die Formen,
+der Browser zeichnet sie auf eine Leinwand und bewegt sie.
+
+// check: folie
+#show-code[````typ
+#let disc(x, y, r) = range(48).map(i => (x + r * calc.cos(i * 7.5deg), y + r * calc.sin(i * 7.5deg)))
+#let pen = (paint: luma(20%), thickness: 0.05)
+#let engine = {
+  shape((-5.2, -0.6), (-2.2, -0.6), (-2.2, 0.6), (-5.2, 0.6),
+    paint: ((view: 0, fill: gray, stroke: pen), (view: 1, stroke: pen)))
+  shape((-4.2, -0.55), (-3.8, -0.55), (-3.8, 0.55), (-4.2, 0.55),
+    group: "piston", view: 1, fill: accent)
+  shape(disc(0, 0, 1.6), group: "wheel", fill: accent.lighten(60%), stroke: pen)
+  shape((-1.6, 0), (1.6, 0), group: "wheel", closed: false, stroke: pen)
+  shape((-4, 0), (1, 0), group: "rod", closed: false,
+    stroke: (paint: luma(20%), thickness: 0.16))
+}
+#let motion = ```js
+return {
+  start: s => { m.run = { w: 0 }; },
+  step: (dt, s) => { m.run.w += dt * 2 * s.running; },
+  draw: () => {
+    const w = m.run.w, x = Math.cos(w), y = Math.sin(w);
+    const k = x - Math.sqrt(25 - y * y);
+    m.turn("wheel", w, 0, 0);
+    m.outline("rod", [k, 0, x, y]);
+    m.move("piston", k + 4, 0);
+    m.aim("piston", k, 0.2);
+  }
+};
+```.text
+#model("engine", engine, height: 190pt, motion: motion,
+  state: (running: 0),
+  labels: ((name: "piston", text: "Kolben", at: (120pt, 20pt), target: (-4, 0.2)),),
+  steps: (
+    (2, (running: 1)),
+    (3, (view: 1, camera: (-5.6, -1, -1.4, 1), visible: ("piston",))),
+  ),
+)
+````]
+
+Auf Schritt zwei läuft die Maschine an. Auf Schritt drei fährt die Kamera an
+den Zylinder, das Gehäuse wird durchsichtig, und das Schild folgt dem Kolben.
+
+=== Formen
+
+`shape` beschreibt eine Form durch ihre Punkte, in Einheiten deiner Wahl und mit
+`y` *nach oben*. Wie groß eine Einheit wird, entscheidet `camera`:
+`(links, unten, rechts, oben)` ist der Ausschnitt, der in den Kasten passt. Ohne
+Angabe ist alles zu sehen. Kurven gibt es nicht, sie werden als Punktfolge
+geschrieben.
+
+- `group` gibt der Form einen Namen, unter dem sie sich bewegt. Mehrere Formen
+  dürfen denselben tragen.
+- `view` sagt, in welcher der beiden Ansichten sie steht: `0`, `1` oder `auto`
+  für beide.
+- `paint` streicht denselben Umriss mehrmals, etwa für jede Ansicht anders.
+- Die Strichstärke ist eine Zahl in denselben Einheiten wie die Punkte und
+  wächst mit der Kamera.
+
+=== Zustand und Schritte
+
+Drei Schlüssel versteht `model` selbst: `camera`, `view` und `visible`, die
+Namen der sichtbaren Schilder oder `"all"`. Alles andere erfindest du in
+`state`. `steps` nennt zu einem Schritt, was sich ändert; wohin die Kamera fährt
+und wie übergeblendet wird, macht das Paket. Ein Klick auf das Modell schaltet
+die Ansicht von Hand um, `toggle: false` stellt das ab.
+
+=== Bewegung
+
+`motion` ist JavaScript, am besten in einer eigenen Datei und mit `read`
+gelesen. Es gibt bis zu vier Funktionen zurück:
+
+#table(
+  columns: (auto, 1fr),
+  [`start(s)`], [Anfangswerte in `m.run` legen. `s` ist der Zustand.],
+  [`step(dt, s)`], [`dt` Sekunden sind vergangen.],
+  [`draw(s)`], [Formen an ihren Platz stellen.],
+  [`change(s, alt)`], [Ein Schritt hat den eigenen Zustand geändert.],
+)
+
+Und es arbeitet mit `m`. Winkel stehen im Bogenmaß und laufen gegen den
+Uhrzeigersinn:
+
+#table(
+  columns: (auto, 1fr),
+  [`m.move(g, x, y)`], [Gruppe verschieben.],
+  [`m.turn(g, w, x, y)`], [Gruppe um den Punkt drehen.],
+  [`m.place(g, ..)`], [Mehrere Matrizen nacheinander, die letzte zuerst:
+    `m.shift`, `m.rotate`, `m.scale`, `m.skew`.],
+  [`m.fade(g, o)`], [Deckkraft von 0 bis 1. Ein drittes Argument beschränkt sie
+    auf eine Ansicht.],
+  [`m.outline(g, punkte)`], [Neuer Umriss, als flache Liste `[x, y, x, y, ..]`.],
+  [`m.dash(g, muster, versatz)`], [Wandernde Striche, für Riemen und
+    Strömungen.],
+  [`m.aim(schild, x, y)`], [Wohin ein Schild zeigt.],
+  [`m.run`, `m.time`, `m.data`], [Deine Laufgrößen, die Sekunden seit Beginn,
+    und was du als `data:` mitgibst.],
+  [`m.points(g)`, `m.length(g)`, `m.has(g)`], [Punkte und Umfang der ersten Form
+    einer Gruppe, und ob es die Gruppe gibt.],
+)
+
+Wirft eine der Funktionen einen Fehler, steht er einmal in der Konsole und nur
+sie fällt aus; Kamera und Ansichten laufen weiter.
+
+=== Über mehrere Folien
+
+Steht dasselbe Modell auf der nächsten Folie, läuft es dort weiter, wo es eben
+stand, und die Kamera fährt von dort los. Dafür müssen beide denselben `key`
+tragen; ohne Angabe ist das ihr Name. Am ruhigsten sieht das mit
+`transition: "fade"` aus. `m.run` reist dabei als JSON mit: Zahlen, Texte und
+Listen ja, Funktionen nein.
+
+Ist der Kasten auf der zweiten Folie niedriger, würde das Bild am Rand
+abgeschnitten, solange es noch groß ist. `frame` gibt ihm dafür Platz:
+`height: 284pt, frame: 345pt`.
+
+=== Auf Papier
+
+Dort steht ein Standbild aus denselben Formen, in der Ausgangslage. Mit `still`
+sagst du, was es statt dessen zeigt: `camera`, `view`, `visible` und `pose`, eine
+Funktion, die die Formen bekommt und die zu zeichnenden zurückgibt. Eine Form
+darf dabei `opacity` tragen. Dasselbe Bild zeigt die Übersicht. Für sich allein,
+etwa auf der Titelfolie, gibt es das Standbild als `model-still`.
+
+Unter `prefers-reduced-motion` springt die Kamera, statt zu fahren. Ob auch das
+Gerät stillsteht, entscheidet dein `step` an `m.reduced`.
+
+#warning[
+  Beschriftungen im Modell setzt der Browser, nicht Typst. Sie sind reiner Text
+  in der Schrift der Folie, und die muss auf dem Rechner liegen, der vorführt.
+  Mit `css` gibst du eine `@font-face`-Regel mit.
+]
+
+`examples/energy-converters.typ` ist ein ganzer Vortrag damit: drei Maschinen,
+vierzehn Folien.
+
 = GeoGebra
 
 Die Konstruktion baut GeoGebra, die Dramaturgie kommt aus den Folien. Auf jedem
@@ -2218,7 +2465,7 @@ Farben ändern, den Ausschnitt verschieben, eine Bewegung anstoßen.
 Folienrumpf und geben selbst nichts aus.
 
 #show-code[```typ
-#import "@preview/typstage:0.4.0": *
+#import "@preview/typstage:0.5.1": *
 
 #presentation(
   slide([Ferngesteuert], {
@@ -2579,7 +2826,7 @@ not for commercial use.
 
 // check: dokument
 #show-code[```typ
-#import "@preview/typstage:0.4.0": *
+#import "@preview/typstage:0.5.1": *
 
 #presentation(
   slide([Eine Parabel], {
@@ -3883,8 +4130,8 @@ Laufzeitumgebung, die die Bewegung ausführt. Wo sie herkommen, sagt `assets`:
   [`"inline"`], [Beide Dateien stehen im HTML. Eine einzige Datei, die sich
     verschicken, auf einen Stick legen und ohne Netz öffnen lässt. Vorgabe --
     und für den Unterricht meist die richtige Wahl.],
-  [`"split"`], [Das HTML verweist auf `typstage-0.4.0.css` und
-    `typstage-0.4.0.js` daneben. Angebracht, wo mehrere Vorträge in einem
+  [`"split"`], [Das HTML verweist auf `typstage-0.5.1.css` und
+    `typstage-0.5.1.js` daneben. Angebracht, wo mehrere Vorträge in einem
     Ordner liegen: Der Browser lädt die Laufzeit einmal für alle.],
   [`(cdn: …)`], [Dieselben Namen unter der angegebenen Adresse. Für eine
     Website, die viele Vorträge trägt.],
@@ -3902,7 +4149,7 @@ Bündel-Export gibt sie im selben Lauf aus:
 
 // check: ganz ziel=bundle
 #show-code[```typ
-#import "@preview/typstage:0.4.0": *
+#import "@preview/typstage:0.5.1": *
 
 #document("vortrag.html", title: "Der Satz des Pythagoras")[
   #show: presentation.with(title: [Der Satz des Pythagoras], assets: "split")
@@ -4091,7 +4338,7 @@ verschieden:
     )
   },
   source: ```typ
-  #import "@preview/typstage:0.4.0": themes
+  #import "@preview/typstage:0.5.1": themes
   #themes.night.accent      // die Signalfarbe des Themes, als Farbe
   ```,
   width: 12cm,
@@ -4749,7 +4996,7 @@ Abschnittsfolie, Ersatzfläche eines Videos --, trägt ein festes Typst-Label.
 Eine gewöhnliche `show`-Regel genügt dann, kein Theme-Schlüssel, kein Fork.
 
 #show-code[```typ
-#import "@preview/typstage:0.4.0": *
+#import "@preview/typstage:0.5.1": *
 
 #show label("ts-slide-header-band"): set rect(fill: rgb("#4c1d95"))
 #show label("ts-slide-title"): set text(fill: rgb("#fde047"), style: "italic")
@@ -4790,9 +5037,9 @@ Element.
 
 `style` erreicht das nicht: der Haken liegt um den *Folienrumpf*, und Kopf,
 Fuß, Fortschritt sowie Titel- und Abschnittsfolie entstehen daneben. Gemessen,
-jede der 42 Regeln einzeln: aus `style` heraus wirken genau die 13, die im
-Folienrumpf stehen -- `ts-card…`, `ts-callout…`, `ts-statement` und die drei
-`ts-media-…`. Die übrigen 29 bleiben dort stumm, ohne Warnung.
+jede der 44 Regeln einzeln: aus `style` heraus wirken genau die 15, die im
+Folienrumpf stehen -- `ts-card…`, `ts-callout…`, `ts-statement`, `ts-textbox`,
+`ts-model-still` und die drei `ts-media-…`. Die übrigen 29 bleiben dort stumm, ohne Warnung.
 
 #warning[
   Eine `show`-Regel *hinter* `#show: presentation` erreicht ein getracktes
@@ -4962,6 +5209,9 @@ tut nichts.
     angegeben ist], [`block`],
   [`ts-media-poster`], [die graue Fläche eines `video` ohne `poster:`],
     [`rect`],
+  [`ts-textbox`], [die Fläche eines `textbox`], [`block`],
+  [`ts-model-still`], [das Standbild eines `model`, auf Papier und in der
+    Übersicht], [`block`],
   [`ts-handout-frame`], [der gerahmte Kasten einer Folie auf der
     Handout-Seite], [`block`],
   [`ts-handout-lines`], [die Schreiblinien daneben oder darunter], [`line`],
@@ -5564,6 +5814,16 @@ Medien und Brücke, zuletzt die Maße und Farben.
 // von innen, wenn im Seitensatz kein Applet steht.
 #show-module(read("../src/media.typ"), name: "typstage",
              exclude: ("fallback-box",))
+
+== Textfeld
+
+#show-module(read("../src/textbox.typ"), name: "typstage",
+             only: ("textbox",))
+
+== Modelle
+
+#show-module(read("../src/model.typ"), name: "typstage",
+             only: ("model", "shape", "model-still"))
 
 == Die Brücke
 

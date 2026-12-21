@@ -63,10 +63,10 @@ const fs = require("fs"), os = require("os"), path = require("path");
 const WURZEL = path.resolve(__dirname, "..", "..");
 const arg = (n, v) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : v; };
 const CHROME = arg("--browser",
-  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome");
+  require("./decklauf/cdp.js").chromePfad());
 const LAUT = process.argv.indexOf("--laut") > 0;
 
-const KOPF = `#import "@preview/typstage:0.4.0": *\n`;
+const KOPF = `#import "@preview/typstage:0.5.1": *\n`;
 
 // Langsam genug, dass ein Tastendruck wirklich mitten hinein fällt: Eine
 // halbe Sekunde ist zu kurz, um sicher in ihrer Mitte zu landen.
@@ -174,7 +174,7 @@ function groesster(werte, sichtbar) {
   for (const raum of ["preview", "schule"]) {
     const ziel = path.join(paket, raum, "typstage");
     fs.mkdirSync(ziel, { recursive: true });
-    fs.symlinkSync(WURZEL, path.join(ziel, "0.4.0"));
+    fs.symlinkSync(WURZEL, path.join(ziel, "0.5.1"));
   }
   const weg = {};
   try {

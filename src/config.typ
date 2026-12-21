@@ -4,7 +4,7 @@
 
 /// Version of the runtime. It goes into the asset file names so a CDN can hold
 /// several releases side by side and no browser serves a stale one from cache.
-#let runtime-version = "0.4.0"
+#let runtime-version = "0.5.1"
 
 /// Default slide geometry. 16:9 on an A4-width canvas, so a slide and a
 /// handout page carry text at the same physical size. `presentation` takes
@@ -115,6 +115,7 @@
          help: "← → blättern · 1–9 Uhr · 0 Uhr aus · o Übersicht · f Vollbild · n Sprecheransicht",
          help-speaker-short: "← → blättern · b schwarz · e einfrieren · t Klassenuhr · m Stift/Zeiger · ⇧L hell/dunkel · ? alle Tasten",
          help-speaker: "Blättern: ← →|Folie · ↑ ↓|Notiz rollen · Pos1|zum Anfang · Ende|zum Schluss · o|Übersicht § Saal: b|schwarz · e|einfrieren · n|Vortrag nach vorn § Zeit: 1–9|Minuten als Uhr · 0|Uhr aus · t|Klassenuhr · ⇧t|Uhr auf der Folie · ⇧← ⇧→|eine Minute · d|Zieldauer · r|Stundenzähler zurück § Zeichnen: m|Stift/Zeiger · c|Farbe · z|Strich zurück · x|Folie löschen § Ansicht: ,|Ansicht anpassen · ⇧L|hell/dunkel · h|Tastenleiste · k|Medienpause · j/l|−/+ 10 s · + −|Notizgröße · f|Vollbild · ?|alle Tasten",
+         textbox: (label: "Textfeld", hint: "Zum Schreiben anklicken", smaller: "Schrift kleiner", bigger: "Schrift größer", font: "Schriftart wechseln", clear: "Leeren", confirm: "Wirklich leeren?", done: "Fertig"),
          sp: (clock: "Uhrzeit",
               youtubeLoading: "YouTube wird geladen…",
               youtubeLoad: "YouTube konnte nicht geladen werden (Netzwerk / Einbettungsrechte).",
@@ -174,6 +175,7 @@
          help: "← → page · 1–9 clock · 0 clock off · o overview · f full screen · n speaker view",
          help-speaker-short: "← → page · b black · e freeze · t class clock · m pen/pointer · ⇧L light/dark · ? all keys",
          help-speaker: "Paging: ← →|slide · ↑ ↓|scroll note · Home|to start · End|to finish · o|overview § Room: b|black · e|freeze · n|raise talk § Time: 1–9|minutes as a clock · 0|clock off · t|class clock · ⇧t|clock on the slide · ⇧← ⇧→|one minute · d|target · r|reset elapsed § Drawing: m|pen/pointer · c|colour · z|undo stroke · x|clear slide § View: ,|customize view · ⇧L|light/dark · h|shortcut bar · k|pause media · j/l|−/+ 10 s · + −|note size · f|full screen · ?|all keys",
+         textbox: (label: "Text box", hint: "Click to write", smaller: "smaller text", bigger: "larger text", font: "change font", clear: "Clear", confirm: "Really clear?", done: "Done"),
          sp: (clock: "clock",
               youtubeLoading: "Loading YouTube…",
               youtubeLoad: "YouTube could not load (network / embedding permissions).",
@@ -221,6 +223,7 @@
          help: "← → naviguer · 1–9 minuterie · 0 arrêter · o aperçu · f plein écran · n vue présentateur",
          help-speaker-short: "← → naviguer · b noir · e figer · t minuterie · m stylo/pointeur · ⇧L clair/sombre · ? toutes les touches",
          help-speaker: "Naviguer: ← →|diapo · ↑ ↓|défiler la note · Origine|au début · Fin|à la fin · o|aperçu § Salle: b|noir · e|figer · n|ramener l'exposé § Temps: 1–9|minutes en minuterie · 0|arrêter · t|minuterie · ⇧t|minuterie sur la diapo · ⇧← ⇧→|une minute · d|durée visée · r|remettre à zéro § Dessin: m|stylo/pointeur · c|couleur · z|annuler le trait · x|effacer la diapo § Vue: ,|personnaliser la vue · ⇧L|clair/sombre · h|raccourcis · k|pause média · j/l|−/+ 10 s · + −|taille de la note · f|plein écran · ?|toutes les touches",
+         textbox: (label: "Zone de texte", hint: "Cliquer pour écrire", smaller: "texte plus petit", bigger: "texte plus grand", font: "changer de police", clear: "Effacer", confirm: "Vraiment effacer ?", done: "Terminé"),
          sp: (clock: "heure",
               youtubeLoading: "Chargement de YouTube…",
               youtubeLoad: "Impossible de charger YouTube (réseau / autorisation).",
