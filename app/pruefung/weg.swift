@@ -25,7 +25,7 @@ func zug(_ y: Double, _ n: Int = 9) -> String {
     """
     (function(){var b=document.getElementById('ts-stage'),r=b.getBoundingClientRect();
     function z(art,j){b.dispatchEvent(new PointerEvent('pointer'+art,{pointerId:1,pointerType:'mouse',button:art==='move'?-1:0,
-      buttons:art==='up'?0:1,bubbles:true,cancelable:true,clientX:r.left+(.1+.8*j/\(n))*r.width,clientY:r.top+(\(y)+(j%2?.08:0))*r.height}))}
+      buttons:art==='up'?0:1,bubbles:true,cancelable:true,clientX:r.left+(.1+.8*j/\(n))*r.width,clientY:r.top+(\(y)+(j%2?\(y > 0.5 ? -0.35 : 0.35):0))*r.height}))}
     z('down',0);for(var j=1;j<\(n);j++)z('move',j);z('up',\(n)-1);return 1})()
     """
 }

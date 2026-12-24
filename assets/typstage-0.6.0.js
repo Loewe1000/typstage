@@ -90,7 +90,7 @@
     return b(t, y1, y2);
   }
   var SPRECHERBOX = document.getElementById("ts-speaker");
-  var INK = document.getElementById("ts-ink");
+  var INK = document.getElementById("ts-ink"), MARK = document.getElementById("ts-marker");
 
   // ── Links that point outside ──────────────────────────────────────────────
   //
@@ -558,7 +558,7 @@
     ArrowRight: 1, ArrowLeft: 1, ArrowUp: 1, ArrowDown: 1,
     PageDown: 1, PageUp: 1, " ": 1, Home: 1, End: 1, Escape: 1,
     o: 1, f: 1, n: 1, "?": 1,
-    b: 1, B: 1, ".": 1, e: 1, t: 1, r: 1, m: 1, c: 1, z: 1, x: 1,
+    b: 1, B: 1, ".": 1, e: 1, t: 1, r: 1, m: 1, M: 1, c: 1, z: 1, x: 1,
     j: 1, k: 1, K: 1, l: 1, L: 1, h: 1,
     "+": 1, "=": 1, "-": 1, "_": 1
   };
@@ -3150,7 +3150,8 @@
         duration: isFinite(clip.end) ? clip.end : 0, paused: v.paused,
         status: empty ? "Empty media clip: start is at or beyond the end." : v.tsYouTube ? v.tsYouTube.error || v.tsYouTube.notice || (!v.tsYouTube.ready ? wort("youtubeLoading", "Loading YouTube…") : "") : "",
         failed: empty || !!(v.tsYouTube && v.tsYouTube.error),
-        title: v.getAttribute("aria-label") || v.dataset.key || (v.tsYouTube ? "YouTube" : v.tagName.toLowerCase()) };
+        warnt: empty || !!(v.tsYouTube && (v.tsYouTube.error || v.tsYouTube.notice)),
+        title: v.getAttribute("aria-label") || v.dataset.key || (v.tsYouTube ? "YouTube" : pw(v.tagName === "AUDIO" ? "sound" : "film")) };
     }).filter(Boolean);
   }
   function medienAnwenden(d) {
@@ -3208,30 +3209,28 @@
     });
     return true;
   }
+  // Alle Regler stehen im Blatt "Medien", solange es offen ist (`MEDIEN_ZEILE`).
+  // Die Bildzeile traegt die drei Griffe, die man im Stehen braucht.
   function medienZeigen() {
+    leisteMalen();
     if (!MEDIEN_ZEILE) return;
     var items = medienHier(), key = items.map(function (m) { return m.id; }).join(",");
-    // Die Zeile erscheint nur auf Folien mit Medien -- und nur, wenn das
-    // Pult sie zeigen darf (Modul `media`). Gebaut wird sie trotzdem: die
-    // Tasten `j k l` steuern weiter, und ihre Knoepfe schreiben hinein.
-    var sichtbar = items.length > 0 && modulZeigt("media"),
-        wechsel = MEDIEN_ZEILE.hidden === sichtbar || key !== MEDIEN_KEY;
-    MEDIEN_ZEILE.hidden = !sichtbar;
+    if (!items.length) { blattZu(); return; }
     if (key !== MEDIEN_KEY) {
       MEDIEN_KEY = key; MEDIEN_ZEILE.textContent = "";
       items.forEach(function (m) {
-        var row = bau("div", "ts-sp-wzgruppe ts-sp-medium", MEDIEN_ZEILE);
+        var row = bau("div", "ts-sp-medium", MEDIEN_ZEILE);
         row.dataset.mediaId = m.id;
-        bau("span", "ts-sp-wzgruppe-name", row).textContent = m.title;
-        var button = bau("button", "ts-sp-tat", row);
-        button.type = "button";
-        button.addEventListener("click", function () {
+        bau("span", "", row).textContent = m.title;
+        var button = knopfBauen(row, "spiel", "", function () {
+          MEDIUM = m.id;
           var state = medienHier().find(function (x) { return x.id === m.id; });
           if (state) medienBefehl({ id: m.id, action: "toggle" });
-        });
+        }, "ts-sp-taste");
+        button.dataset.oft = "1";
         var slider = bau("input", "", row);
         slider.type = "range"; slider.min = "0"; slider.step = "0.1";
-        slider.setAttribute("aria-label", m.title + " position");
+        slider.setAttribute("aria-label", m.title);
         var output = bau("output", "", row), seekTimer = 0;
         function preview() {
           var t = +slider.value, duration = +slider.max, start = +slider.min;
@@ -3303,8 +3302,11 @@
       var button = row.querySelector("button"), slider = row.querySelector("input");
       row.dataset.status = m.status ? "1" : "0";
       button.disabled = !!m.failed;
-      button.textContent = m.paused ? "▶" : "Ⅱ";
-      button.setAttribute("aria-label", m.paused ? "Play" : "Pause");
+      if (button.dataset.zeichen !== String(m.paused)) {
+        button.dataset.zeichen = String(m.paused);
+        button.replaceChild(wzBild(null, m.paused ? "spiel" : "pause"), button.firstChild);
+      }
+      button.setAttribute("aria-label", pw(m.paused ? "play" : "pause"));
       var pending = slider.tsSeek;
       if (pending && pending.sentAt !== null && !slider.tsDragging
           && (Math.abs(m.time - pending.time) < 1 || Date.now() - pending.sentAt > 5000)) {
@@ -3316,7 +3318,6 @@
       if (!slider.tsDragging) slider.value = String(shownTime);
       row.querySelector("output").textContent = m.status || (zeitText(shownTime) + " / " + zeitText(m.duration));
     });
-    if (wechsel) { objektZeigen(); fit(); }
   }
   function zeitText(t) { return Math.floor(t / 60) + ":" + ("0" + Math.floor(t % 60)).slice(-2); }
   function audioTick() {
@@ -3952,7 +3953,6 @@
     var s = f.querySelector("script.ts-bridge");
     return s ? JSON.parse(s.textContent) : [];
   });
-  var bridgeReady = {};
 
   // Two applets on one slide sharing a name would both receive every job. That
   // happens when the second one is left unnamed and falls back to the default.
@@ -4500,24 +4500,25 @@
   // As long as no one has drawn, `TINTE_AN` is null and this whole section
   // does not touch anything: a deck without a speaker window notices
   // nothing of it.
-  var TINTE_AN = 0, TINTE_SVG = null, TINTE_FOLIE = "";
+  var TINTE_AN = 0, TINTE_SVG = [], TINTE_FOLIE = "";
   var RADIERT = 0;         // haelt der Radiergummi gerade gedrueckt?
-  // Die Farben des Stifts: die des Decks (`pen.colors`), sonst je Folie vier, die
-  // auf ihrem Grund zu lesen sind, und dahinter die eigene, wenn es eine gibt. Ein
-  // Strich behaelt, womit er gezogen wurde.
+  // Der Textmarker: vier feste Farben, rein gespeichert. Abgedunkelt wird erst beim
+  // Malen. Staerken in Punkt der Buehne: fein, mittel, breit.
+  var MARKER = ["#ffe600", "#8dff7a", "#ff9ad5", "#7be3ff"];
+  var STAERKE = { stift: [1.8, 3.2, 5.5], marker: [12, 20, 32] };
+  // Was das Geraet sich merkt; `rad` ist "stelle" oder leer.
+  var WERK = { stift: 1, marker: 1, rad: "" };
   function farben(si, grund) {
-    var c = SPV.pen && SPV.pen.colors, l = c && c.length ? c : null;
-    if (l && !EIGEN.f) return l;
-    var g = grundArt(stiftGrund(si, grund));
+    var c = SPV.pen && SPV.pen.colors, l = c && c.length ? c : null, g = grundArt(stiftGrund(si, grund));
     l = l || [["#1c1d20", "#e5482d", "#1b63c4", "#1f8a4c"], ["#ffffff", "#ff8272", "#74b4ff", "#62cf8e"],
               ["#ffffff", "#ffc9c1", "#c3deff", "#b4f0cb"]][g];
-    return EIGEN.f ? l.concat(farbeAuf(EIGEN.f, g)) : l;
+    // Vier Plaetze am Pult; die eigene Farbe steht auf dem letzten.
+    return l.slice(0, EIGEN.f ? 3 : 4).concat(EIGEN.f ? farbeAuf(EIGEN.f, g) : []);
   }
   function stiftGrund(si, grund) {
     var f = SLIDES[si == null ? tinteFolie() : si];
     if (!grund && si == null && TAFEL) grund = TAFEL_EL.dataset.papier;
-    if (f && !f.tsGrund) f.tsGrund = folienGrund(f);
-    return /^#[0-9a-f]{6}/i.test(grund) ? grund : f ? f.tsGrund : "#ffffff";
+    return /^#[0-9a-f]{6}/i.test(grund) ? grund : f ? folienGrund(f) : "#ffffff";
   }
   // 0 hell, 1 dunkel, 2 dazwischen, ein kraeftiges Blau etwa: Dort reichen die
   // Farben fuer dunklen Grund nicht.
@@ -4572,7 +4573,7 @@
     var alt = EIGEN.f;
     EIGEN = n;
     eigenMerken();
-    if (ROLLE === "speaker" && alt !== n.f) eigenZeigen();
+    if (ROLLE === "speaker" && alt !== n.f && ELN.k) farbeSetzen(FARBE);
   }
   horch("stift", eigenHoeren);
   if (ROLLE === "speaker") horch("schritt", function (d) { if (d.sf) eigenHoeren(d.sf); });
@@ -4584,9 +4585,9 @@
     if (el.dataset.flGrund || !/^#[0-9a-f]{6}/i.test(s) || !f) return el.dataset.flGrund;
     return kontrast(s, folienGrund(f)) < 2 ? (kontrast(s, "#ffffff") < kontrast(s, "#1c1d20") ? "#1c1d20" : "#ffffff") : "";
   }
-  var STRICH_PT = 3.2;    // stroke width in points of the stage, scaled with it
+  var STRICH_PT = 3.2;    // so breit ist ein Strich, der es nicht sagt
   var STRICH_MAX = 2000;  // Punkte je Strich, danach beginnt ein neuer
-  var STRICH_FEIN = 0.25; // so viele Punkt darf das Verdichten abweichen
+  var STRICH_FEIN = 0.2;  // so viele Punkt darf das Verdichten abweichen
   var TOTE_MAX = 2000;    // so viele geloeschte Kennungen merkt sich ein Dokument
   var TB_MAX = 50000;     // Zeichen je Textfeld
 
@@ -4621,13 +4622,16 @@
   // ohne, "?" solange gefragt wird, `null` bevor etwas feststeht. Gepackt wird
   // erst beim Senden und Ablegen (`dokAbschrift`).
   //
-  // Der Korb haelt je Traeger, was `x` geraeumt hat; `z` auf einer leeren Folie
-  // holt es zurueck. Er steht in allen Fenstern gleich, denn alle fuehren
-  // dieselben Ereignisse aus.
+  // Der Korb haelt die Striche, wie sie vor einem Griff von `x` oder dem Radierer
+  // waren; `z` holt den juengsten Griff zurueck. Er steht in allen Fenstern gleich,
+  // denn alle fuehren dieselben Ereignisse aus. Ein Eintrag traegt dazu
+  //   gr  den Griff,  kn  seine Nummer, dahinter die Reihenfolge darin,
+  //   nl  den letzten Strich, der danach auf Folie oder Tafel stand, auch einen
+  //       gerade verdeckten,  po  seinen Platz, wenn er ganz ging.
   var ST = null;
   function standAus(k, dok, korb) {
     var st = { k: k, dok: dok, liste: [], nach: Object.create(null),
-               tot: Object.create(null), korb: Object.create(null),
+               tot: Object.create(null), korb: [],
                tb: Object.create(null), sicht: null, neu: 0 };
     dok.geloescht.forEach(function (i) { st.tot[i] = 1; });
     dok.striche.forEach(function (q) {
@@ -4644,42 +4648,139 @@
     return st;
   }
 
+  // Ein Strich im Speicher. `m` ist der Textmarker, `r` zaehlt, wie oft an ihm
+  // radiert wurde, und `neu` an einem Punkt heisst: hier beginnt ein neues Stueck.
   function strichAus(q) {
-    var s = { i: q.i, n: q.i, an: q.an, farbe: q.f, w: q.w, s: q.s, k: q.k,
+    var s = { i: q.i, n: q.i, an: q.an, farbe: q.f, w: q.w, s: q.s, k: q.k, m: q.m,
               punkte: auspacken(q.p, traegerMass(q.an)), fertig: !q.o,
               // Ein fertiger Strich geht so weiter, wie er kam: mit Feldern, die
               // diese Fassung nicht kennt, und ohne ein zweites Runden.
               roh: q.o ? null : q, knoten: null };
+    (q.ab || []).forEach(function (n) { s.punkte[n].neu = 1; });
     return s;
   }
-  function strichDazu(st, s) {
-    st.liste.push(s); st.nach[s.i] = s;
-    if (st.sicht && st.sicht[s.an]) st.sicht[s.an].push(s);
+  function strichDazu(st, s, po) {
+    st.liste.splice(po >= 0 ? po : st.liste.length, 0, s); st.nach[s.i] = s;
+    if (po >= 0) st.sicht = null;
+    else if (st.sicht && st.sicht[s.an]) st.sicht[s.an].push(s);
     TINTE_AN = 1;
+  }
+  // Eine andere Fassung an denselben Platz, als neues Objekt: Der eingefrorene
+  // Saal haelt das alte fest.
+  function strichTausch(st, alt, q) {
+    var s = strichAus(q);
+    s.knoten = alt.knoten;
+    st.liste[st.liste.indexOf(alt)] = st.nach[q.i] = s;
+    st.sicht = null;
+    return s;
   }
   function strichDraht(s) {
     if (s.roh) return s.roh;
     var q = { i: s.i, an: s.an, f: s.farbe, w: s.w, p: packen(s.punkte, traegerMass(s.an)), o: 1 };
     if (s.s) q.s = s.s;
     if (s.k) q.k = s.k;
+    if (s.m) q.m = 1;
     return q;
   }
-  function korbDazu(st, q) {
-    // Schon wieder zurueckgeholt: dann liegt er nicht mehr im Korb.
-    var n = strichNachfolger(q.i);
-    if (st.nach[n] || st.tot[n]) return;
-    var l = st.korb[q.an] || (st.korb[q.an] = []);
-    if (!l.some(function (x) { return x.i === q.i; })) l.push(q);
+  // Gilt `q` vor `h`? Zuletzt entscheidet der Text: Zwei Pulte schneiden denselben
+  // Strich zugleich, und ueberall muss dieselbe Fassung stehen bleiben.
+  function strichNeuer(q, h) {
+    var a = q.r || 0, b = h.r || 0;
+    return a !== b ? a > b : !!q.o !== !!h.o ? !q.o
+      : q.p.length !== h.p.length ? q.p.length > h.p.length : q.p.join() > h.p.join();
   }
-  function korbAbschrift(st) {
-    var aus = [];
-    for (var an in st.korb) aus = aus.concat(st.korb[an]);
-    return aus;
+  function stamm(i) { return String(i || "").replace(/\.[0-9]+$/, ""); }
+  // Ein Eintrag aus einem anderen Fenster. Was schon wieder zurueckgeholt ist,
+  // liegt nicht mehr darin.
+  function korbDazu(st, q) {
+    var n = strichNachfolger(q.i), t = stamm(q.i);
+    if (st.tot[n] || st.liste.some(function (s) {
+      return stamm(s.i) === t && (q.po >= 0 || strichDraht(s).p.join() === q.p.join());
+    })) return;
+    var da = st.korb.filter(function (x) { return x.i === q.i && x.gr === q.gr; })[0];
+    if (!da) st.korb.push(q);
+    else if (q.kn > da.kn) Object.assign(da, q);
+  }
+  // Was der Griff `gr` an einem Strich aendert: je Strich einmal, wie er vorher war.
+  // Ging er ganz, kommt sein Platz dazu. Mehr als 20 Griffe oder 200 Striche
+  // behaelt der Korb nicht, der juengste Griff aber bleibt immer ganz.
+  function korbTun(st, s, gr, po) {
+    var kn = 0, hier = 0, q;
+    st.korb.forEach(function (x) {
+      kn = Math.max(kn, Math.floor(x.kn || 0));
+      if (x.gr === gr) { hier = Math.max(hier, x.kn); if (stamm(x.i) === stamm(s.i)) q = x; }
+    });
+    kn = hier ? hier + 1e-5 : kn + 1;
+    if (!q) { st.korb.push(q = kopie(strichDraht(s))); delete q.o; q.gr = gr; q.kn = kn; }
+    if (po >= 0) { q.po = po; q.kn = kn; }
+    while (st.korb.length > 200 || kn - st.korb[0].kn > 20) {
+      var alt = st.korb[0].gr;
+      if (alt === gr) break;
+      st.korb = st.korb.filter(function (x) { return x.gr !== alt; });
+    }
   }
   // Die Striche eines Traegers, in Zeichenreihenfolge. Nur zum Lesen.
   function sicht(an) {
     if (!ST.sicht) ST.sicht = Object.create(null);
     return ST.sicht[an] || (ST.sicht[an] = ST.liste.filter(function (s) { return s.an === an; }));
+  }
+
+  // Aus Stuecken wird ein Strich: `p` alle Punkte, `ab`, wo ein Stueck beginnt. Sind
+  // es zu viele, wird groeber verdichtet, bis es passt.
+  function strichPacken(q, stuecke, mass, e) {
+    var l, n;
+    do {
+      l = e ? stuecke.map(function (t) { return verdichten(t, mass, e); }) : stuecke;
+      n = 0; q.ab = [];
+      l.forEach(function (t) { if (n) q.ab.push(n); n += t.length; });
+      e = 2 * e || STRICH_FEIN;
+    } while (n > STRICH_MAX && e < 99);
+    if (!q.ab.length) delete q.ab;
+    q.p = packen([].concat.apply([], l), mass);
+    return q;
+  }
+  function stuecke(punkte) {
+    var aus = [];
+    punkte.forEach(function (p, i) { if (!i || p.neu) aus.push([]); aus[aus.length - 1].push(p); });
+    return aus;
+  }
+  // Eine Kurve durch alle Punkte, in kurze Geraden zerlegt: Liefert der Browser
+  // wenige Punkte, saehe man sonst jedem Kreis seine Ecken an. Ein Knick ab 60 Grad
+  // bleibt einer. An jedem Punkt gilt die Tangente des Kreises durch ihn und seine
+  // Nachbarn; ein Griff ist hoechstens halb so lang wie die kuerzere Nachbarstrecke.
+  function strichKurve(punkte, mass) {
+    if (punkte.length < 3) return punkte;
+    var p = punkte.map(function (q) { return [q.x * mass[0], q.y * mass[1]]; }), n = p.length;
+    var T = p.map(function (b, i) {
+      if (!i || i === n - 1) return null;
+      var a = p[i - 1], d = p[i + 1], ux = b[0] - a[0], uy = b[1] - a[1], vx = d[0] - b[0], vy = d[1] - b[1];
+      var l1 = Math.hypot(ux, uy) || 1e-9, l2 = Math.hypot(vx, vy) || 1e-9;
+      if (ux * vx + uy * vy < .5 * l1 * l2) return null;
+      var tx = ux / l1 * l2 + vx / l2 * l1, ty = uy / l1 * l2 + vy / l2 * l1, l = Math.hypot(tx, ty) || 1;
+      return [tx / l, ty / l, Math.min(l1, l2)];
+    }), aus = [punkte[0]];
+    for (var i = 0; i < n - 1; i++) {
+      var a = p[i], b = p[i + 1], s = Math.hypot(b[0] - a[0], b[1] - a[1]), A = T[i], C = T[i + 1];
+      if (!A && !C || s < 1e-6) { aus.push(punkte[i + 1]); continue; }
+      var ex = (b[0] - a[0]) / s, ey = (b[1] - a[1]) / s;
+      // Ein freies Ende laeuft im Bogen aus, an einer Ecke gerade.
+      var ende = function (t, frei) {
+        var k = 2 * (t[0] * ex + t[1] * ey);
+        return frei ? [k * ex - t[0], k * ey - t[1], 1e9] : [ex, ey, 1e9];
+      };
+      if (!A) A = ende(C, !i);
+      if (!C) C = ende(A, i === n - 2);
+      var griff = function (t) { return Math.min(s / (1.5 * (1 + Math.max(.3, t[0] * ex + t[1] * ey))), .5 * t[2]); };
+      var h = griff(A), g = griff(C), x1 = a[0] + A[0] * h, y1 = a[1] + A[1] * h, x2 = b[0] - C[0] * g, y2 = b[1] - C[1] * g;
+      var weit = Math.max(Math.hypot(a[0] - 2 * x1 + x2, a[1] - 2 * y1 + y2), Math.hypot(x1 - 2 * x2 + b[0], y1 - 2 * y2 + b[1]));
+      for (var k = 1, m = Math.min(24, Math.ceil(Math.sqrt(weit / .16))); k < m; k++) {
+        var t = k / m, u = 1 - t, f = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t];
+        aus.push({ x: (f[0] * a[0] + f[1] * x1 + f[2] * x2 + f[3] * b[0]) / mass[0],
+                   y: (f[0] * a[1] + f[1] * y1 + f[2] * y2 + f[3] * b[1]) / mass[1] });
+      }
+      aus.push(punkte[i + 1]);
+    }
+    return aus;
   }
 
   // Zehntelpunkt, das erste Paar ab links oben, danach Differenzen.
@@ -4725,20 +4826,21 @@
     var m = /^(.*?)(?:\.([0-9]+))?$/.exec(i);
     return m[1] + "." + ((+m[2] || 0) + 1);
   }
-  function strichPunkt(i, farbe, x, y, an) {
-    return { i: i, an: an || traegerHier(), x: x, y: y, f: farbHex(farbe), w: STRICH_PT,
-             s: STEPS[current] ? STEPS[current].step : 1 };
+  function strichPunkt(i, farbe, x, y, an, werk) {
+    var p = { i: i, an: an || traegerHier(), x: x, y: y, f: farbHex(farbe),
+              w: werk ? STAERKE[werk][WERK[werk]] : STRICH_PT, s: STEPS[current] ? STEPS[current].step : 1 };
+    if (werk === "marker") p.m = 1;
+    return p;
   }
-  // Der Strich ist zu Ende. Er geht ganz und verdichtet hinueber und ersetzt in
-  // jedem Fenster, was dort unter seiner Kennung steht. Das heilt jeden Punkt,
-  // der durch ein Neuladen, einen Wechsel oder eine tote Leitung fehlt.
+  // Der Strich ist zu Ende. Er geht ganz, gerundet und verdichtet hinueber und
+  // ersetzt in jedem Fenster, was dort unter seiner Kennung steht. Das heilt jeden
+  // Punkt, der durch ein Neuladen, einen Wechsel oder eine tote Leitung fehlt.
   function strichEnde(i) {
     var s = ST.nach[i];
     if (!s || s.fertig) return;
     var mass = traegerMass(s.an), q = strichDraht(s);
     delete q.o;
-    q.p = packen(verdichten(s.punkte, mass, STRICH_FEIN), mass);
-    tinteSenden({ b: "ende", strich: q });
+    tinteSenden({ b: "ende", strich: strichPacken(q, [strichKurve(s.punkte, mass)], mass, STRICH_FEIN) });
   }
   // Der Ausschnitt der Kamera in Bruchteilen der Buehne, `undefined` in Ruhe.
   // Faehrt sie gerade, gilt ihr Ziel.
@@ -4753,35 +4855,39 @@
     return k.every(isFinite) && k.join() !== "0,0,1,1" ? k : undefined;
   }
 
-  // `z`: auf einer geraeumten Folie die Zeichnung zurueck, sonst den letzten
-  // Strich weg. Immer mit Kennungen, damit jedes Fenster dasselbe trifft.
-  // Gemeint ist alles, was gerade zu beschreiben ist: die Tafel, oder die Folie
-  // samt ihren Flaechen und verdeckten Luecken, in der Reihenfolge des Zeichnens.
+  // `z`: Kam seit dem letzten Griff von Radierer oder `x` kein Strich dazu, holt es
+  // dessen Striche zurueck, sonst geht der letzte Strich. Dazugekommen ist, was in der
+  // Liste hinter `nl` steht: Eine Luecke, die sich inzwischen zudeckte, zaehlt nicht. Immer mit Kennungen,
+  // damit jedes Fenster dasselbe trifft. Gemeint ist alles, was gerade zu
+  // beschreiben ist: die Tafel, oder die Folie samt ihren Flaechen und verdeckten
+  // Luecken, in der Reihenfolge des Zeichnens.
   function tinteZurueck() {
-    var m = strichMenge(), l = m.l, korb = korbLetzter(ST, m.an);
-    if (l.length) { tinteSenden({ b: "radier", i: l[l.length - 1].i }); return; }
-    if (korb.length) tinteSenden({ b: "zurueck", striche: nachfolger(korb) });
+    var m = strichMenge(), l = m.l[m.l.length - 1], korb = korbLetzter(ST, m.an);
+    function platz(i) { return ST.liste.findIndex(function (s) { return stamm(s.i) === stamm(i); }); }
+    if (korb.length && (!l || platz(l.i) <= platz(korb[0].nl))) {
+      var aus = [];
+      korb.forEach(function (q) {
+        var da = ST.liste.filter(function (s) { return stamm(s.i) === stamm(q.i); })[0], n = kopie(q);
+        delete n.kn; delete n.gr; delete n.nl;
+        // Ein Strich, der noch da ist, bekommt seine alten Punkte zurueck. Einer,
+        // der ganz ging, ist ein neuer: seine alte Kennung nimmt niemand mehr an.
+        if (da) { n.i = da.i; n.r = (strichDraht(da).r || 0) + 1; delete n.po; }
+        else if (q.po >= 0) n.i = freieKennung(q.i, ST.nach, ST.tot);
+        else return;
+        aus.push(n);
+      });
+      tinteSenden({ b: "zurueck", striche: aus, gr: korb[0].gr });
+    } else if (l) tinteSenden({ b: "radier", i: l.i });
   }
-  // Was `x` zuletzt aus diesen Traegern raeumte. `kn` zaehlt die Raeumungen und
-  // darin die Striche; es gehoert nur in den Korb.
+  // Der juengste Griff in diesen Traegern, das zuletzt Entfernte zuerst.
   function korbLetzter(st, an) {
-    var l = [], n = 0;
-    for (var a in st.korb) if (an[a]) l = l.concat(st.korb[a]);
-    l.forEach(function (q) { n = Math.max(n, Math.floor(q.kn || 0)); });
-    return l.filter(function (q) { return Math.floor(q.kn || 0) === n; })
-      .sort(function (a, b) { return (a.kn || 0) - (b.kn || 0); });
-  }
-  function nachfolger(korb) {
-    return korb.map(function (q) {
-      var n = kopie(q);
-      n.i = strichNachfolger(q.i);
-      delete n.kn;
-      return n;
-    });
+    var j = null;
+    st.korb.forEach(function (q) { if (an[q.an] && !(j && j.kn > q.kn)) j = q; });
+    return !j ? [] : st.korb.filter(function (q) { return q.gr === j.gr; }).sort(function (a, b) { return b.kn - a.kn; });
   }
   function tinteLeeren() {
     var ids = strichMenge().l.map(function (s) { return s.i; });
-    if (ids.length) tinteSenden({ b: "loesch", ids: ids });
+    if (ids.length) tinteSenden({ b: "loesch", ids: ids, gr: strichKennung(), nl: strichZuletzt(ids) });
   }
   // `sprecher.malen` von aussen: `{n, s, f, x, y}` mit eigener Strichnummer,
   // dazu `radier`, `loesch` und `weg` fuer die laufende oder die genannte
@@ -4815,50 +4921,66 @@
   // An SVG sized to the stage. The viewBox is the slide format itself, so
   // aspect ratio and stroke width work out without further calculation, and
   // the fractions are simply multiplied by width and height.
-  function tinteLeer() {
+  // Der Textmarker bekommt sein eigenes SVG unter dem des Stifts (`m`). Es mischt
+  // sich mit der Folie: So bleibt Schrift darunter lesbar, als laege er dahinter.
+  // Das Mischen steht am SVG und nie am Strich, sonst dunkelten zwei uebereinander
+  // nach. Auf dunklem Grund hellt er auf, mit abgedunkelter Farbe (`tsDunkel`).
+  function tinteLeer(m, an) {
     var svg = document.createElementNS(NS, "svg");
     svg.setAttribute("viewBox", "0 0 " + CFG.width + " " + CFG.height);
+    if (m) {
+      svg.dataset.marker = "";
+      svg.toggleAttribute("data-dunkel", svg.tsDunkel = grundArt(grundUnter(an)) > 0);
+    }
     return svg;
   }
-  function tinteEbene() {
-    if (TINTE_SVG && TINTE_SVG.parentNode === INK) return TINTE_SVG;
-    while (INK.firstChild) INK.removeChild(INK.firstChild);
-    TINTE_SVG = tinteLeer();
-    INK.appendChild(TINTE_SVG);
-    return TINTE_SVG;
+  // Der Grund unter einem Traeger, gleich auf welcher Folie er liegt.
+  function grundUnter(an) {
+    var n = an.slice(an.indexOf(":") + 1), el = /^flaeche:/.test(an) && (FL_NACH[n] || [])[0];
+    if (/^tafel:/.test(an)) return TAFEL_EL ? TAFEL_EL.dataset.papier : "#ffffff";
+    if (el && el.dataset.flGrund) return el.dataset.flGrund;
+    var f = el ? el.closest(".ts-slide") : SLIDES[SCHLUESSEL.indexOf(n)];
+    return f ? folienGrund(f) : "#ffffff";
+  }
+  // Die Ebene der Folie, 0 der Stift, 1 der Marker. Dessen bleibt leer, bis einer da ist.
+  function tinteEbene(m) {
+    var wo = m ? MARK : INK, svg = TINTE_SVG[m];
+    if (svg && svg.parentNode === wo) return svg;
+    wo.textContent = "";
+    wo.appendChild(svg = TINTE_SVG[m] = tinteLeer(m, tinteHier()));
+    if (m) wo.toggleAttribute("data-dunkel", svg.tsDunkel);
+    return svg;
   }
 
-  // `k` rechnet auf Papier zurueck: dort steht die Folie ganz da, auch wenn beim
+  // Malt einen Strich in seinen Knoten `n`; fehlt der, entsteht er. Je Buendel
+  // aendern sich nur Attribute. Ein zerschnittener ist ein `path`, jeder andere eine
+  // `polyline`. Ein laufender zeigt schon die Kurve, die beim Loslassen bleibt. `k`
+  // rechnet auf Papier zurueck: dort steht die Folie ganz da, auch wenn beim
   // Zeichnen die Kamera herangefahren war.
-  function tintePunkte(s, k) {
-    var out = [], m = traegerMass(s.an);
-    k = k || [0, 0, 1, 1];
-    for (var i = 0; i < s.punkte.length; i++) {
-      out.push(((k[0] + s.punkte[i].x * k[2]) * m[0]).toFixed(1) + "," +
-               ((k[1] + s.punkte[i].y * k[3]) * m[1]).toFixed(1));
+  function tinteStrich(s, svg, n, k) {
+    var mass = traegerMass(s.an), v = k || [0, 0, 1, 1];
+    var wege = stuecke(s.fertig ? s.punkte : strichKurve(s.punkte, mass)).map(function (t) {
+      var l = t.map(function (p) {
+        return ((v[0] + p.x * v[2]) * mass[0]).toFixed(1) + "," + ((v[1] + p.y * v[3]) * mass[1]).toFixed(1);
+      });
+      // Ein einzelner Punkt ist ein Tupfer: Erst mit einem zweiten an derselben
+      // Stelle malen ihn die runden Enden.
+      return (l[1] ? l : l.concat(l)).join(" ");
+    }), art = wege.length > 1 ? "path" : "polyline";
+    if (!n || n.parentNode !== svg || n.localName !== art) {
+      var alt = n && n.parentNode === svg && n;
+      n = document.createElementNS(NS, art);
+      n.setAttribute("fill", "none");
+      n.setAttribute("stroke-linecap", "round");
+      n.setAttribute("stroke-linejoin", "round");
+      if (alt) svg.replaceChild(n, alt); else svg.appendChild(n);
     }
-    // Ein einzelner Punkt ist ein Tupfer: Erst mit einem zweiten an derselben
-    // Stelle malen ihn die runden Enden.
-    if (out.length === 1) out.push(out[0]);
-    return out.join(" ");
-  }
-
-  function tinteStrich(s, svg) {
-    var n = document.createElementNS(NS, "polyline");
-    n.setAttribute("fill", "none");
-    n.setAttribute("stroke", s.farbe);
-    n.setAttribute("stroke-width", s.w);
-    n.setAttribute("stroke-linecap", "round");
-    n.setAttribute("stroke-linejoin", "round");
-    svg.appendChild(n);
+    n.setAttribute("stroke-width", s.w * v[2]);
+    n.setAttribute("stroke", !svg.tsDunkel ? s.farbe : "#" + s.farbe.slice(1, 7).replace(/../g, function (h) {
+      return ("0" + Math.round(parseInt(h, 16) * .34).toString(16)).slice(-2);
+    }));
+    if (art === "path") n.setAttribute("d", "M" + wege.join("M")); else n.setAttribute("points", wege[0]);
     return n;
-  }
-  // A stroke gets its line element once and keeps it. Exactly one attribute
-  // gets updated per bundle. Creating a new element per point on the
-  // receiving side would undo the bundling done at the sender.
-  function tinteLinie(s, svg) {
-    if (s.knoten && s.knoten.parentNode === svg) return s.knoten;
-    return (s.knoten = tinteStrich(s, svg));
   }
 
   // The strokes of the running slide into the layer, everything else out.
@@ -4866,14 +4988,13 @@
   function tinteStand() {
     if (!TINTE_AN || !INK || current < 0 || !STEPS[current]) return;
     var an = tinteHier();
-    if (an === TINTE_FOLIE && TINTE_SVG && TINTE_SVG.parentNode === INK) return;
+    if (an === TINTE_FOLIE && TINTE_SVG[0] && TINTE_SVG[0].parentNode === INK) return;
     TINTE_FOLIE = an;
-    TINTE_SVG = null;
-    var svg = tinteEbene();
-    (tafelHier() ? flStriche(an) : sicht(an)).forEach(function (s) {
-      s.knoten = null;
-      tinteLinie(s, svg).setAttribute("points", tintePunkte(s));
-    });
+    TINTE_SVG = [];
+    MARK.textContent = "";
+    MARK.removeAttribute("data-dunkel");
+    tinteEbene(0);
+    (tafelHier() ? flStriche(an) : sicht(an)).forEach(function (s) { s.knoten = tinteStrich(s, tinteEbene(s.m ? 1 : 0)); });
   }
   function tinteNeu() { TINTE_FOLIE = ""; tinteStand(); }
   // Was die Ebene zeigt: eingefroren nicht das, worauf inzwischen geschrieben wird.
@@ -4882,23 +5003,23 @@
     return tafelHier() ? "tafel:" + tafelHier() : traeger(tinteFolie());
   }
 
-  // Die Striche einer Folie als eigenes SVG, fuer Standbilder: Vorschau,
-  // Uebersicht, Druck. `null`, wenn dort keine sind -- ein Deck ohne Striche
+  // Die Striche einer Folie fuer Standbilder: Vorschau, Uebersicht, Druck. Zurueck
+  // kommen kein, ein oder zwei SVG, das des Markers zuerst -- ein Deck ohne Striche
   // bekommt keinen Knoten mehr als bisher. Mit `papier`, im Druck, zaehlt auch der
   // Ausschnitt der Kamera.
   function tinteSvg(an, klasse, papier, l) {
+    var aus = [];
     l = l || sicht(an);
-    if (!l.length) return null;
-    var svg = tinteLeer();
-    svg.tsK = Object.create(null);
-    svg.setAttribute("class", klasse);
-    l.forEach(function (s) {
-      var k = papier && s.k, w = k ? s.w * k[2] : s.w;
-      var n = tinteStrich({ farbe: s.farbe, w: w }, svg);
-      n.setAttribute("points", tintePunkte(s, k));
-      svg.tsK[s.i] = n;
+    [1, 0].forEach(function (m) {
+      var hier = l.filter(function (s) { return !!s.m === !!m; });
+      if (!hier.length) return;
+      var svg = tinteLeer(m, an);
+      svg.tsK = Object.create(null);
+      svg.setAttribute("class", klasse);
+      hier.forEach(function (s) { svg.tsK[s.i] = tinteStrich(s, svg, null, papier && s.k); });
+      aus.push(svg);
     });
-    return svg;
+    return aus;
   }
   function kontrast(a, b) {
     var h = [a, b].map(function (f) {
@@ -4911,14 +5032,14 @@
   }
   // Die Farbe unter den Strichen: Typst malt zuerst den Grund der Folie.
   function folienGrund(f) {
+    if (f.tsGrund) return f.tsGrund;
     var g = f.querySelector(".ts-bg svg [fill]:not([fill=none])");
     g = g && g.getAttribute("fill");
-    return /^#[0-9a-f]{6}/i.test(g) ? g : "#ffffff";
+    return (f.tsGrund = /^#[0-9a-f]{6}/i.test(g) ? g : "#ffffff");
   }
   function tinteAufBild(m, i) {
-    var alt = m.querySelector(".ts-tinte"), neu = tinteSvg(traeger(i), "ts-tinte");
-    if (alt) alt.remove();
-    if (neu) m.appendChild(neu);
+    m.querySelectorAll(".ts-tinte").forEach(function (x) { x.remove(); });
+    tinteSvg(traeger(i), "ts-tinte").forEach(function (x) { m.appendChild(x); });
     lueckenStellen(m, m.tsSchritt);
     daStellen(m);
   }
@@ -4953,52 +5074,52 @@
         if (st.nach[i]) weg.push(st.nach[i]);
       });
       if (!weg.length) return false;
-      if (ev.b === "loesch") weg.forEach(function (s) { delete st.korb[s.an]; });
-      var mal = 0;
-      for (var an in st.korb) st.korb[an].forEach(function (q) { mal = Math.max(mal, Math.floor(q.kn || 0)); });
-      weg.forEach(function (s, i) {
+      var gr = ev.b === "loesch" ? String(ev.gr || ids[0]) : ev.gr;
+      weg.forEach(function (s) {
+        var po = st.liste.indexOf(s);
+        if (gr) korbTun(st, s, gr, po);
+        st.liste.splice(po, 1);
         delete st.nach[s.i];
-        if (ev.b === "loesch") {
-          var q = kopie(strichDraht(s));
-          delete q.o;
-          q.kn = mal + 1 + i / 1e5;
-          korbDazu(st, q);
-        }
       });
-      st.liste = st.liste.filter(function (s) { return st.nach[s.i]; });
+      korbNach(st, gr, ev.nl);
       st.sicht = null;
       return true;
     }
     if (ev.b === "zurueck") {
       var da = false;
       (Array.isArray(ev.striche) ? ev.striche : []).forEach(function (q) {
-        q = strichPruefen(q);
-        if (!q || st.tot[q.i] || st.nach[q.i]) return;
-        delete q.o; delete q.kn;
-        strichDazu(st, strichAus(q));
-        delete st.korb[q.an];
+        // Eine Abschrift: Das Ereignis selbst geht noch hinueber.
+        q = strichPruefen(q && kopie(q));
+        if (!q || st.tot[q.i]) return;
+        var po = q.po, s = st.nach[q.i];
+        delete q.o; delete q.po;
+        if (!s) strichDazu(st, strichAus(q), po);
+        else if (strichNeuer(q, strichDraht(s))) strichTausch(st, s, q);
+        else return;
         da = true;
       });
+      st.korb = st.korb.filter(function (q) { return !ev.gr || q.gr !== ev.gr; });
       return da;
     }
     if (ev.b === "ende") {
       var q = strichPruefen(ev.strich), s = q && st.nach[q.i];
       if (!q || st.tot[q.i]) return false;
       delete q.o;
-      if (!s) { s = strichAus(q); strichDazu(st, s); schmutz.push(s); return true; }
-      var war = s.fertig, knoten = s.knoten;
-      if (s.an !== q.an) st.sicht = null;
-      Object.assign(s, strichAus(q));
-      s.knoten = knoten;
+      if (!s) strichDazu(st, s = strichAus(q));
+      else if (!strichNeuer(q, strichDraht(s))) return false;
+      else {
+        if (ev.gr) { korbTun(st, s, ev.gr); korbNach(st, ev.gr, ev.nl); }
+        s = strichTausch(st, s, q);
+      }
       schmutz.push(s);
-      return !war;
+      return true;
     }
     if (ev.b || typeof ev.x !== "number" || typeof ev.y !== "number"
         || !STRICH_MUSTER.test(ev.i) || !traegerGut(ev.an) || st.tot[ev.i]) return false;
     var l = st.nach[ev.i];
     if (!l) {
       l = strichAus({ i: ev.i, an: ev.an, f: farbHex(ev.f), w: breiteGut(ev.w),
-                      s: ev.s, p: [], o: 1 });
+                      s: ev.s, m: ev.m === 1 ? 1 : undefined, p: [], o: 1 });
       strichDazu(st, l);
     }
     // Ein Nachzuegler hinter seinem eigenen `ende` hat nichts mehr beizutragen.
@@ -5007,6 +5128,10 @@
     PUNKT_ZULETZT = Date.now();
     schmutz.push(l);
     return false;
+  }
+  // Was nach dem Griff `gr` als letzter Strich dasteht, gilt fuer den ganzen Griff.
+  function korbNach(st, gr, nl) {
+    if (gr) st.korb.forEach(function (q) { if (q.gr === gr) q.nl = String(nl || ""); });
   }
   var PUNKT_ZULETZT = 0;   // wann zuletzt jemand zeichnete
 
@@ -5022,21 +5147,19 @@
     }
     if (umbau) { tinteNeu(); if (STEPS[current]) lueckenStellen(SLIDES[STEPS[current].slide], STEPS[current].step); }
     else tinteStand();
-    var svg = tinteEbene(), hier = FL_FROST && tafelHier() ? "" : tinteHier();
+    var hier = FL_FROST && tafelHier() ? "" : tinteHier();
     schmutz.forEach(function (s, i) {
       if (/^tafel:/.test(s.an)) tafeln[s.an.slice(6)] = 1;
       if (/^flaeche:/.test(s.an) && st.nach[s.i] === s && schmutz.indexOf(s) === i) flLinie(s);
       if (s.an === hier && st.nach[s.i] === s && schmutz.indexOf(s) === i) {
-        var n = tinteLinie(s, svg);
-        n.setAttribute("points", tintePunkte(s));
-        n.setAttribute("stroke", s.farbe);
+        s.knoten = tinteStrich(s, tinteEbene(s.m ? 1 : 0), s.knoten);
       }
     });
     // Ein anderes Pult schloss die Tafel, bevor dieser Strich ankam: Sie bleibt.
     if (ROLLE !== "speaker") for (var t in tafeln) {
       if (!ST.dok.tafeln[t] || ST.dok.tafeln[t].weg) eintragSetzen("tafeln", t, { weg: false });
     }
-    if (neu) { bilderTinte(); objektStand(); }
+    if (neu) { bilderTinte(); leisteMalen(); }
   }
   horch("tinte", function (d) { if (Array.isArray(d.punkte)) tinteBuendel(d.punkte); });
 
@@ -5073,6 +5196,11 @@
         || q.p.length > 2 * STRICH_MAX || !q.p.every(Number.isFinite)) return null;
     q.f = farbHex(q.f); q.w = breiteGut(q.w); q.p = q.p.map(Math.round);
     if (!Array.isArray(q.k) || q.k.length !== 4 || !q.k.every(Number.isFinite)) delete q.k;
+    if (q.m !== 1) delete q.m;
+    if (!(Number.isInteger(q.r) && q.r > 0)) delete q.r;
+    if (!Array.isArray(q.ab) || !q.ab.length || !q.ab.every(function (n, i) {
+      return Number.isInteger(n) && n > (i && q.ab[i - 1]) && n < q.p.length / 2;
+    })) delete q.ab;
     return q;
   }
   // Ein Verzeichnis aus fremder Hand: nur brauchbare Namen, und keiner davon
@@ -5190,8 +5318,8 @@
   // steht. Danach erkennt man sie wieder, wenn das Deck sich geaendert hat; was
   // schon dasteht, bleibt darum stehen.
   function gleiche(k) {
-    function stamm(x) { return x.replace(/~[0-9]+$/, ""); }
-    return SCHLUESSEL.filter(function (x) { return stamm(x) === stamm(k); }).length;
+    function ohne(x) { return x.replace(/~[0-9]+$/, ""); }
+    return SCHLUESSEL.filter(function (x) { return ohne(x) === ohne(k); }).length;
   }
   // Die Folie, nach der eine Luecke oder Flaeche ohne eigenen Namen heisst.
   function folieImNamen(n) { return (/^(.*)\/[la][0-9]+$/.exec(n) || [])[1] || ""; }
@@ -5240,7 +5368,7 @@
       if (tot[q.i]) return;
       var i = nach[q.i], h = d.striche[i];
       if (!h) { nach[q.i] = d.striche.push(q) - 1; neu = true; return; }
-      if (!!h.o === !!q.o ? q.p.length > h.p.length : h.o) { d.striche[i] = q; neu = true; }
+      if (strichNeuer(q, h)) { d.striche[i] = q; neu = true; }
     });
     d.verworfen = a.verworfen.concat(b.verworfen.filter(function (x) {
       return a.verworfen.indexOf(x) < 0 && (neu = true);
@@ -5797,7 +5925,7 @@
 
   // Ein anderes Dokument in einen bestehenden Stand.
   function dokNehmen(st, dok, korb) {
-    var n = standAus(st.k, dok, korb || korbAbschrift(st));
+    var n = standAus(st.k, dok, korb || st.korb);
     for (var f in n) if (f !== "neu") st[f] = n[f];
     if (st.k === "") for (var t in st.tb) if (st.tb[t].r) tbAblegen(t, st);
   }
@@ -5843,10 +5971,10 @@
   }
   function standSenden(fuer) {
     sende("stand", { fuer: fuer || null, sitzung: SITZUNG, kl: klKopf(), tf: TAFEL, doc: dokAbschrift(ST, 1),
-                     korb: korbAbschrift(ST) });
+                     korb: ST.korb });
   }
   function angebotSenden() {
-    sende("angebot", { doc: dokAbschrift(ST, 1), korb: korbAbschrift(ST), tag: ST.tag });
+    sende("angebot", { doc: dokAbschrift(ST, 1), korb: ST.korb, tag: ST.tag });
   }
 
   // Was in diesem Deck keinen Platz (mehr) hat oder vielleicht falsch liegt. Es
@@ -6665,7 +6793,7 @@
       var v = vereinige(dokAbschrift(ST, 1), p.dok);
       if (!v.neu && !korb.length && !fremd) { standSenden(d.wer); return; }
       if (fremd) v.dok.ep = p.dok.ep;
-      dokNehmen(ST, v.dok, korbAbschrift(ST).concat(korb));
+      dokNehmen(ST, v.dok, ST.korb.concat(korb));
       if (v.neu) { ST.neu = 1; dokSchreibenBald(); }
       klMerken();
       // Im Frost wird Buch gefuehrt, gemalt wird beim Auftauen (`tbMalen` nimmt
@@ -6891,8 +7019,7 @@
           });
         });
       });
-      var svg = tinteSvg(traeger(i), "ts-drucktinte", true);
-      if (svg) dazu(f, svg);
+      tinteSvg(traeger(i), "ts-drucktinte", true).forEach(function (svg) { dazu(f, svg); });
       lueckenStellen(f, letzter, true);
       daStellen(f, true);
       druckTafeln(tafelnZu(i), f);
@@ -6906,7 +7033,7 @@
         var s = document.createElement("section");
         s.className = "ts-slide ts-drucktafel";
         tafelGrund(id, "", s);
-        s.appendChild(tinteSvg("tafel:" + id, "ts-drucktinte", true));
+        tinteSvg("tafel:" + id, "ts-drucktinte", true).forEach(function (svg) { s.appendChild(svg); });
         hinter.parentNode.insertBefore(s, hinter.nextSibling);
         spaeter(function () { s.remove(); });
         seiten.push(s); hinter = s;
@@ -6990,7 +7117,7 @@
         seiten.push(s);
       }
       neu();
-      if (r.svg) { s.appendChild(r.svg); return; }
+      if (r.svg) { r.svg.forEach(function (svg) { s.appendChild(svg); }); return; }
       r.text.split("\n").forEach(function (z) {
         do { stuecke.push(z.slice(0, 1200)); z = z.slice(1200); } while (z);
       });
@@ -7036,7 +7163,9 @@
   // origin, and there `postMessage` is the only way in; the embedded
   // document has to answer it itself. That is what `data-spiegel` is for
   // further down.
-  var MODUS = "stift";
+  // `zeiger`, `stift`, `marker` oder `radier`; `MALWERK` ist, womit zuletzt
+  // geschrieben wurde. Seine Farben zeigt die Leiste.
+  var MODUS = "stift", MALWERK = "stift", MFARBE = 0;
   var ZIEL_FERN = null;    // what took the press, so a drag stays with it
 
   // ── Der Zeigepunkt ────────────────────────────────────────────────────
@@ -7327,7 +7456,7 @@
   }
   if (ROLLE === "speaker") horch("saal", function (d) {
     SCHWARZ = d.schwarz ? 1 : 0;
-    lageZeigen();
+    uhrZeigen();
   });
   function auftauen() {
     FROST = 0;
@@ -7968,21 +8097,18 @@
   var NW = {
     de: { orphan: "# ohne Folie", orphans: "Nicht zugeordnet: #. Unter \u201eKlasse\u201c zuordnen.",
           resume: "Weiter bei Folie #", hidden: "#: Werte nicht gezeigt, im PDF leer", board: "Beamer zeigt die Tafel", cut: "Kein Mac \u00b7 Geschriebenes kommt nach",
-          minutes: "Minuten", pens: ["Schwarz", "Rot", "Blau", "Gr\u00fcn"] },
+          minutes: "Minuten", less: "weniger", more: "mehr", pens: ["Schwarz", "Rot", "Blau", "Gr\u00fcn"], markers: ["Gelb", "Gr\u00fcn", "Rosa", "Blau"] },
     fr: { orphan: "# sans diapo", orphans: "Non attribu\u00e9s : #. \u00c0 attribuer sous \u00ab Classe \u00bb.",
           resume: "Reprendre \u00e0 la diapo #", hidden: "# : valeurs non montr\u00e9es, vides dans le PDF", board: "Projecteur : tableau", cut: "Pas de Mac \u00b7 les \u00e9crits suivront",
-          minutes: "Minutes", pens: ["Noir", "Rouge", "Bleu", "Vert"] }
+          minutes: "Minutes", less: "moins", more: "plus", pens: ["Noir", "Rouge", "Bleu", "Vert"], markers: ["Jaune", "Vert", "Rose", "Bleu"] }
   }[document.documentElement.lang.slice(0, 2)]
     || { orphan: "# without slide", orphans: "Not assigned: #. Assign them under \u201cClass\u201d.",
          resume: "Continue at slide #", hidden: "#: values not shown, empty in the PDF", board: "Projector shows the board", cut: "No Mac \u00b7 what you write will follow",
-         minutes: "Minutes", pens: ["Black", "Red", "Blue", "Green"] };
+         minutes: "Minutes", less: "less", more: "more", pens: ["Black", "Red", "Blue", "Green"], markers: ["Yellow", "Green", "Pink", "Blue"] };
+  // Die Woerter der festen Plaetze und der Blaetter; `{}` fuellt die Laufzeit.
+  function pw(k, a, b) { return String((SPW.pult || {})[k] || k).replace("{}", a).replace("{}", b); }
   function nw(k, was) { return NW[k].replace("#", function () { return was; }); }
   function kw(k, was) { return String(KW[k] || k).replace("#", function () { return was; }); }
-
-  // So breit darf die Notizspalte hoechstens werden. Rund 34 Zeichen mal
-  // sechzehn Pixel: eine Zeile, die laenger ist, findet man nach dem
-  // Umbruch nicht wieder.
-  var NOTIZ_BREIT = 544;
 
   var PLATZ = null;        // the box in the frame the stage moves to
   var LEIB = null;         // its grid, whose columns depend on the window
@@ -7991,41 +8117,13 @@
   var UHR_START = 0;       // since when counting runs, 0 = not started yet
   var ZIEL_MIN = 0;        // planned duration in minutes, 0 = no plan
 
-  // Wie viel von `uebrig` die Folienkachel bekommt -- 0 heisst "niemand hat
-  // gezogen", und dann rechnet `sprecherSpalten` Zeichen fuer Zeichen wie
-  // bisher.
-  //
-  // Gemerkt wird ein Bruch und keine Pixelhoehe, und das ist gemessen und
-  // nicht vermutet: dieselbe Vorgabe von 72 Prozent ergibt 484 px bei
-  // 1400x900, 611 bei 1920x1080 und 167 bei 1440x500. Die 334 px, auf die
-  // ein Zug von 150 px bei 1400x900 fuehrt, waeren auf 1920x1080 noch 39
-  // Prozent des Topfes, auf 1440x500 aber 116 und auf 640x480 288 -- eine
-  // gemerkte Hoehe liegt auf dem Beamer nicht ungenau, sie liegt ausserhalb.
-  //
-  // Der Nenner ist `uebrig` und nicht die Fenster- oder die Leibhoehe: nur
-  // diese eine Hoehe teilen sich die beiden Kacheln. Zahlenzeile und
-  // Werkzeugband haben eine eigene, springende Hoehe -- gemessen `natur` 75
-  // bis 243 px, `band` 66 bis 218 px ueber die geprueften Groessen -- und
-  // sie springen, wenn das Band umbricht, also aus Gruenden, die mit der
-  // Aufteilung nichts zu tun haben. Ein Bruch der Leibhoehe liesse die
-  // Folie mitspringen; `uebrig` ist der Topf, den der Griff verteilt.
-  //
-  // Und darum ist "nichts gewaehlt" die 0 und nicht 0,72: der Vorgabeanteil
-  // ist selbst fensterabhaengig -- gemessen 0,720 bei 1400x900, aber 0,580
-  // bei 1440x500 und 0,592 bei 900x600, denn er folgt dem Seitenmass der
-  // Folie. Wer den heutigen Wert als Zahl wegschriebe, fror eine Groesse
-  // ein, die keine ist.
-  var ANTEIL = 0, NOTIZ_ANTEIL = 0.65;
-  // Wo die Notiz steht: "side" rechts neben der Folie oder "below" darunter.
-  // Der Anteil der Folie an der Fensterbreite gilt nur rechts, 0 = Vorgabe; er
-  // steht neben den beiden alten Anteilen und deutet sie nicht um. Ebenso
-  // `LUPE_DELTA` neben `NOTIZ_DELTA`: Rechts sucht sich die Schrift ihre Groesse
-  // selbst, und `+`/`-` verschieben sie von dort.
-  var NOTIZ_ORT = "side", SEITE_ANTEIL = 0, LUPE_DELTA = 0;
-  // Die Tastenleiste unten kostet Hoehe und steht nur da, wenn das Deck sie
-  // verlangt (`shortcuts: true`). Alle Tasten zeigt sonst die Tafel hinter `?`.
-  // Ein `help` im Speicher stammt aus der Zeit der Taste `h` und zaehlt nicht mehr.
-  var HILFE_AN = SPV.shortcuts === true;
+  // Was die Lehrkraft am Teiler gezogen hat, 0 = Vorgabe aus `plan`. `side`: Anteil
+  // der Folie an der Breite (.45 bis .7), wo die Notiz daneben steht. `high`: Anteil
+  // an ihrer vorgesehenen Hoehe (.6 bis 1), wo die Notiz darunter steht.
+  var TEIL = { side: 0, high: 0 };
+  // Wo die Notiz im Querformat steht, und um wie viel `+` und `-` ihre Schrift
+  // verschieben. Von selbst wechselt sie den Platz nie.
+  var NOTIZ_ORT = "side", LUPE_DELTA = 0;
 
   // ── Was das Pult zeigt: Module und Voreinstellungen ──────────────────────
   //
@@ -8035,10 +8133,10 @@
   // hart, samt Tasten, und steht in `modulDa`. *Sichtbar* ist, was die
   // Lehrkraft am Pult davon sehen will -- das ist weich: ausgeblendet heisst
   // nur nicht gezeigt, die Tasten wirken weiter. `r` setzt die Stunde auch
-  // dann zurueck, wenn die Kachel dafuer gerade nicht dasteht.
+  // dann zurueck, wenn die Anzeige dafuer gerade nicht dasteht.
   //
   // Die Kennungen sind englisch und oeffentlich: dieselben Woerter stehen
-  // in Typst, im Speicher, in `data-modul` und in `typstage.pult`. Eine
+  // in Typst, im Speicher und in `typstage.pult`. Eine
   // Uebersetzung dazwischen waere eine Stelle mehr, an der zwei Namen fuer
   // dieselbe Sache auseinanderlaufen.
   //
@@ -8063,40 +8161,12 @@
   var SICHTBAR = {};
   PULT_VOR.full.forEach(function (m) { SICHTBAR[m] = 1; });
   var PULT_PRESET = "full";
-  // Die Klassenuhr ist ausgeblendet, aber gerade gebraucht: das Minutenfeld
-  // steht offen oder eine Saaluhr laeuft. Dann steht die Kachel trotzdem da
-  // (siehe `uhrVoruebergehend`).
-  var UHR_VORUEBER = 0;
-  // Dasselbe fuer die Zieldauer: `d` springt in ihr Feld, und das nimmt in
-  // einer ausgeblendeten Kachel keinen Fokus an. Die Ziffern danach liefen
-  // sonst nicht ins Feld, sondern an die Klassenuhr -- im Saal startete
-  // eine Pause, die niemand wollte. Also steht die Kachel da, solange das
-  // Feld den Fokus hat (siehe `zielVoruebergehend`).
-  var ZIEL_VORUEBER = 0;
-  // Rechts stehen verstrichene Zeit und Zieldauer nicht als Kacheln da, sondern
-  // erst auf "Vortragszeiten" (`d`) im Kopf. Wer sie im Deck einzeln nennt,
-  // bekommt sie gleich.
-  function zeitenVorgabe() {
-    return Array.isArray(SPV.modules)
-      && (SPV.modules.indexOf("elapsed") >= 0 || SPV.modules.indexOf("target") >= 0);
-  }
-  var ZEITEN = zeitenVorgabe();
   // Malt der Finger? `null`: ja, bis ein Stift aufgesetzt hat (`PEN_DA`). Danach
-  // schreibt der Stift, und der Finger zeigt.
+  // schreibt der Stift, und der Finger zeigt, bis ein Finger ein Werkzeug waehlt.
   var FINGER = null, PEN_DA = false;
   function fingerMalt() { return FINGER == null ? !PEN_DA : FINGER; }
   // Die ausgelieferte App fuer das iPad bringt eine eigene Leiste mit Pfeilen mit.
   var FORM_APP = /\bTypstageRemote\/1\b/.test(navigator.userAgent);
-  // Die Waehrung des letzten Laufs von `sprecherSpalten`, in Pixeln: der
-  // Topf, die Folienhoehe darin und die beiden harten Grenzen. Der Zug
-  // rechnet damit und misst nichts nach -- nachgemessen stimmt es hochkant
-  // naemlich nicht: bei 500x900 stehen Folie 289 und Notiz 152 (zusammen
-  // 441), waehrend das nachtraeglich gemessene `uebrig` 354 ergibt. Die
-  // Summe der Anteile waere 1,25, und der Griff liefe dem Finger nicht
-  // nach. Grund ist die Rueckkopplung, vor der die Kommentare in
-  // `sprecherSpalten` schon warnen: `natur` und `band` werden *vor* dem
-  // Setzen der Zeilen gemessen und aendern sich danach.
-  var TEIL_TOPF = 0, TEIL_FOLIE = 0, TEIL_MIN = 0, TEIL_MAX = 0;
 
   // Was das Pult sich merkt, und wo. Drei Lebensdauern, drei Orte:
   //
@@ -8125,21 +8195,17 @@
   var STUNDE_GESENDET = -1;   // was zuletzt an die Buehne ging
   function vier(x) { return Math.round(x * 1e4) / 1e4; }
   function pultFelder() {
-    var aus = [];
-    PULT_MODULE.forEach(function (m) {
-      if (m !== "slide" && !SICHTBAR[m]) aus.push(m);
-    });
-    var teilung = { slide: vier(ANTEIL), notes: vier(NOTIZ_ANTEIL) };
-    if (SEITE_ANTEIL > 0) teilung.side = vier(SEITE_ANTEIL);
+    // Nur, was von der Vorgabe abweicht.
+    var werk;
+    for (var w in WERK) if (WERK[w] !== (w === "rad" ? "" : 1)) (werk = werk || {})[w] = WERK[w];
     return {
       preset: PULT_PRESET,
-      hidden: aus,
-      split: teilung,
+      hidden: PULT_MODULE.filter(function (m) { return !SICHTBAR[m]; }),
+      split: { side: vier(TEIL.side), high: vier(TEIL.high) },
       notesAt: NOTIZ_ORT,
       lupeDelta: LUPE_DELTA || undefined,
-      times: ZEITEN,
       finger: FINGER == null ? undefined : FINGER,
-      noteDelta: NOTIZ_DELTA == null ? undefined : NOTIZ_DELTA
+      werk: werk
     };
   }
   // Die Stunde steht im Pult unter zwei Schluesseln: `ts-pult:` liest das
@@ -8171,7 +8237,7 @@
     if (!gleich("preset") || !gleich("hidden")) {
       neu.preset = jetzt.preset; neu.hidden = jetzt.hidden; was = 1;
     }
-    ["split", "noteDelta", "notesAt", "lupeDelta", "times", "finger"].forEach(function (k) {
+    ["split", "notesAt", "lupeDelta", "finger", "werk"].forEach(function (k) {
       if (!gleich(k)) { neu[k] = jetzt[k]; was = 1; }
     });
     if (!was) return;
@@ -8218,44 +8284,24 @@
     liste.forEach(function (m) { if (PULT_MODULE.indexOf(m) >= 0) SICHTBAR[m] = 1; });
     SICHTBAR.slide = 1;
   }
-  // Die Rangfolge, einmal von unten nach oben: eingebaute Vorgabe (`full`)
-  // < Typst (`speaker-view.preset`, `speaker-view.modules`) < Speicher.
-  // Der Speicher gewinnt feldweise -- wer nur die Aufteilung gezogen hat,
-  // bekommt die Module weiter aus Typst. Die Verfuegbarkeit steht ueber
-  // allem und wird hier gar nicht gefragt: sie greift in `modulZeigt`.
-  //
-  // `gemerkt` ist `false` beim Zuruecksetzen: dann zaehlt nur Typst.
   function pultVorgaben(gemerkt) {
     auswahlRoh(PULT_VOR.full);
     if (Array.isArray(SPV.modules)) auswahlRoh(SPV.modules);
     else if (PULT_VOR.hasOwnProperty(SPV.preset)) auswahlRoh(PULT_VOR[SPV.preset]);
-    ANTEIL = 0; NOTIZ_ANTEIL = 0.65; SEITE_ANTEIL = 0;
-    NOTIZ_DELTA = null; LUPE_DELTA = 0;
-    var s = gemerkt ? pultLesen() : {};
+    var s = gemerkt ? pultLesen() : {}, t = s.split && typeof s.split === "object" ? s.split : {};
     NOTIZ_ORT = s.notesAt === "below" ? "below" : "side";
-    ZEITEN = typeof s.times === "boolean" ? s.times : zeitenVorgabe();
     FINGER = typeof s.finger === "boolean" ? s.finger : null;
-    // Gespeichert ist die Liste der *abgewaehlten* Module: ein Modul, das
-    // eine spaetere Fassung dazubringt, steht damit von selbst da, statt
-    // in jeder gespeicherten Auswahl zu fehlen.
+    var w = s.werk || {};
+    WERK = { stift: STAERKE.stift[w.stift] ? +w.stift : 1, marker: STAERKE.marker[w.marker] ? +w.marker : 1,
+             rad: w.rad === "stelle" ? w.rad : "" };
     if (Array.isArray(s.hidden)) {
       auswahlRoh(PULT_MODULE.filter(function (m) { return s.hidden.indexOf(m) < 0; }));
     } else if (PULT_VOR.hasOwnProperty(s.preset)) {
       auswahlRoh(PULT_VOR[s.preset]);
     }
     PULT_PRESET = voreinstellungJetzt();
-    if (s.split && typeof s.split === "object") {
-      var a = +s.split.slide, n = +s.split.notes;
-      if (a > 0 && a < 1) ANTEIL = a;
-      if (n > 0 && n < 1) NOTIZ_ANTEIL = n;
-      if (+s.split.side > 0 && +s.split.side < 1) SEITE_ANTEIL = +s.split.side;
-    }
-    if (typeof s.lupeDelta === "number" && isFinite(s.lupeDelta)) {
-      LUPE_DELTA = Math.max(-10, Math.min(30, Math.round(s.lupeDelta)));
-    }
-    if (typeof s.noteDelta === "number" && isFinite(s.noteDelta)) {
-      NOTIZ_DELTA = Math.max(-60, Math.min(60, Math.round(s.noteDelta)));
-    }
+    TEIL = { side: t.side >= .45 && t.side <= .7 ? +t.side : 0, high: t.high >= .6 && t.high < 1 ? +t.high : 0 };
+    LUPE_DELTA = Math.max(-10, Math.min(30, Math.round(+s.lupeDelta) || 0));
     PULT_BASIS = pultFelder();
   }
 
@@ -8302,7 +8348,6 @@
   var NOTIZ_PX = 21;
   var SCHWARZ = 0, EIS = 0;
   var VORSCHAU = "";
-  var NOTIZ_FOLIE = -1;    // wessen Notiz gerade dasteht
   var STAND_FOLIE = -1;    // fuer welche Folie das Pult zuletzt nachzog
   // Zaehlt die Striche dieses Fensters. Mit `FENSTER` davor ist die Kennung
   // auch nach einem Neuladen neu.
@@ -8346,16 +8391,13 @@
     blanko: { d: ["M5 5h14v14h-14z"] },
     dunkel: { f: 0, d: ["M5 4.500h14a2 2 0 0 1 2 2v8.500a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-8.500a2 2 0 0 1 2 -2z", "M9 20.500h6"] },
     mehr:   { dick: 1, d: ["M5.500 12h.01M12 12h.01M18.500 12h.01"] },
-    uhr:    { d: ["M12 6a7.500 7.500 0 1 0 0 15a7.500 7.500 0 1 0 0 -15z", "M12 9.500v4l2.500 1.500M10 2.800h4"] },
     haken:  { d: ["M5 12.500l4.500 4.500L19 7"] },
     eis:    { d: ["M12 2.500v19M3.800 7.200l16.400 9.600M20.200 7.200L3.800 16.800",
                   "M9.500 4.300L12 6.500l2.500-2.200M9.500 19.700l2.500-2.200 2.500 2.200"] },
     folien: { d: ["M3.500 4.500h7v6h-7zM13.500 4.500h7v6h-7zM3.500 13.500h7v6h-7zM13.500 13.500h7v6h-7z"] },
-    medien: { d: ["M5 4.500h14a2 2 0 0 1 2 2v11a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2z", "M10 8.800v6.400l5.200-3.200z"] },
     leer:   { d: ["M4.500 6.500h15M9 6.500V4h6v2.500M6.500 6.500l.900 13.500h9.200l.900-13.500M10 10.500v5.500M14 10.500v5.500"] },
     finger: { d: ["M9 12.500V5.200a1.500 1.500 0 0 1 3 0v5.600l5 1c1.300 .300 2 1.200 1.800 2.500l-.800 6.200h-7.500l-4.700-6a1.400 1.400 0 0 1 2-1.900z"] },
     licht:  { f: 1, d: ["M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0 -16z", "M12 4a8 8 0 0 1 0 16z"] },
-    lage:   { d: ["M5 4.500h14a2 2 0 0 1 2 2v11a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2z", "M3 13.500h18M6.500 16.500h7"] },
     zeit:   { d: ["M12 3.500a8.500 8.500 0 1 0 0 17a8.500 8.500 0 1 0 0 -17z", "M12 7v5l3.500 2"] },
     tasten: { d: ["M4.500 6h15a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-15a2 2 0 0 1 -2 -2v-8a2 2 0 0 1 2 -2z",
                   "M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14.300h8"] },
@@ -8363,11 +8405,24 @@
     schloss: { d: ["M7 10.5h10a2 2 0 0 1 2 2v5.5a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-5.500a2 2 0 0 1 2 -2z",
                           "M8 10.500V7.800a4 4 0 0 1 8 0v2.700"] },
     tablet:  { d: ["M7.500 3h9a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-9a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2z", "M10.500 18h3"] },
+    marker:  { d: ["M8.500 13.200L15.800 4.300l4.200 3.500-7.500 8.700z", "M8.500 13.200l-2 3.300 2.200 1.900 3.800-1.900M3.500 20.500h9"] },
+    luecke:  { d: ["M4 7v10M4 17h16M20 7v10M9 12h6"] },
+    tab:     { d: ["M4 5h16v14H4zM4 10h16M10 5v14"] },
+    spiel:   { d: ["M8 5v14l11-7z"] },
+    pause:   { d: ["M8.500 5v14M15.500 5v14"] },
+    vor:     { d: ["M5 6v12l8-6zM13 6v12l8-6z"] },
+    rueck:   { d: ["M19 6v12l-8-6zM11 6v12l-8-6z"] },
+    am:      { d: ["M4 18L9 6l5 12M5.700 14h6.600M17 12h4"] },
+    ap:      { d: ["M4 18L9 6l5 12M5.700 14h6.600M17 12h4M19 10v4"] },
+    schrift: { d: ["M3 18L8 6l5 12M4.700 14h6.600M21 18v-6.500M21 14.700a3 3.300 0 1 1 0-.1"] },
     zu:      { d: ["M6 6l12 12M18 6L6 18"] },
     unten:   { d: ["M6 9.500l6 6 6-6"] },
     warn:    { d: ["M12 4.200L3 19.500h18zM12 10v4.500M12 17h.01"] },
     leute:   { d: ["M9 5.300a3.200 3.200 0 1 0 0 6.400a3.200 3.200 0 1 0 0 -6.400z",
                    "M3 19.500c0-3.600 2.600-5.700 6-5.700s6 2.100 6 5.700M15.500 5.600a3.200 3.200 0 0 1 0 5.800M17.300 14.300c2.300 .700 3.700 2.500 3.700 5.200"] },
+    qr:      { d: ["M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2.500v2.500M20 14v2.500M14 20h2.500M20 20h-.01"] },
+    tippen:  { d: ["M5 4h14v16H5zM9 8.500h.01M12 8.500h.01M15 8.500h.01M9 12h.01M12 12h.01M15 12h.01M9 15.500h6"] },
+    weg:     { d: ["M8 6h12v12H8l-5-6zM11 9.500l5 5M16 9.500l-5 5"] },
     pdf:     { d: ["M13.500 3H6v18h12V7.500zM13.500 3v4.500H18M12 11v6.500M9.300 15l2.700 2.700 2.700-2.700"] },
     auge:    { d: ["M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z",
                           "M12 9.200a2.800 2.800 0 1 0 0 5.600a2.800 2.800 0 1 0 0 -5.600z", "M4 20L20 4"] },
@@ -8397,47 +8452,6 @@
     return s;
   }
 
-  // Eine Kachel: Flaeche, Rand, Marke. Der Baustein, aus dem diese Ansicht
-  // besteht. Was hineinkommt, entscheidet der Aufrufer -- eine Kachel weiss
-  // nichts ueber ihren Inhalt, und deshalb sehen alle gleich aus.
-  function kachel(wohin, klasse, name) {
-    var d = bau("div", "ts-sp-kachel" + (klasse ? " " + klasse : ""), wohin);
-    bau("div", "ts-sp-marke", d).textContent = name;
-    return d;
-  }
-  // Die grosse Zahl einer Kachel. Sie traegt die Rangordnung, damit nicht
-  // vier gleich laute Zahlen nebeneinander stehen und das Auge sich seinen
-  // Anker selbst suchen muss.
-  function haupt(k) { return bau("div", "ts-sp-gross", k); }
-  // Dieselbe Zahl, aber als Knopf. Die Trefferflaeche ist die Zahl und nicht
-  // die Kachel: am Pult mit zwei Fenstern ist der haeufigste Mausweg
-  // ueberhaupt der Klick ins Sprecherfenster, damit die Tastatur wieder dort
-  // ankommt. Gemessen lagen darauf zwei Kacheln von 239x187 Pixeln, zusammen
-  // 6,2 % des Fensters, und beide taten stumm etwas Unwiederbringliches.
-  // Ein Knopf sagt ausserdem, dass er einer ist: Zeiger, Umriss beim
-  // Ueberfahren, Fokus, Tabreihenfolge, und hinterher ein Wort im Balken.
-  function hauptKnopf(k, was, tun) {
-    var b = bau("button", "ts-sp-gross ts-sp-knopf", k);
-    b.type = "button";
-    b.title = was;
-    b.addEventListener("click", function (ev) {
-      ev.stopPropagation();
-      var sagen = tun();
-      if (sagen) hint(sagen);
-    });
-    return b;
-  }
-  // Ein Balken am Fuss einer Kachel. Er sagt ohne Wort, wo man steht, und
-  // ist damit das zweite Mittel der Rangordnung neben der Schriftgroesse.
-  function balken(k) { return bau("i", "", bau("div", "ts-sp-balken", k)); }
-  // A quiet value: number first, word small behind it. Read side by side
-  // in one line like "12:56 remaining".
-  function neben(wohin, name) {
-    var sp = bau("span", "ts-sp-paar", wohin);
-    var w = bau("b", "ts-sp-klein", sp);
-    bau("i", "ts-sp-wort", sp).textContent = name;
-    return w;
-  }
   function zwei(z) { return (z < 10 ? "0" : "") + z; }
   function mmss(sek) {
     var v = sek < 0 ? "-" : "";
@@ -8461,34 +8475,32 @@
     return GETRENNT ? "weg" : SCHWARZ ? "schwarz" : EIS ? "eis" : SPIEGEL ? "spiegel" : "";
   }
   function lageZeigen() {
-    if (!ELN.saalKnopf) return;
-    var lage = saalLage(), k = ELN.saalKnopf;
-    if (lage) k.dataset.an = lage; else delete k.dataset.an;
+    if (!ELN.saalKnopf || !PLAN) return;
+    var lage = saalLage(), k = ELN.saalKnopf, S = slDa(), n = saName();
     // Ueber die App ist das Gegenueber eine Leitung und kein Fenster: Von hier
     // aus laesst sich dort nichts oeffnen, und der Knopf verspricht es nicht.
     var leitung = FORM_APP || (window.MessagePort && partner() instanceof MessagePort);
+    var kurz = pw(lage === "weg" ? "bmGone" : lage === "schwarz" ? "bmBlack" : lage === "eis" ? "bmFrozen" : lage === "spiegel" ? "bmMirror"
+      : S && S.karte && S.qr ? "bmQr" : TAFEL ? "bmBoard" : n && saImSaal(n) ? "bmResult" : "bmSlide", tafelListe().indexOf(TAFEL) + 1);
+    if (lage) k.dataset.an = lage; else delete k.dataset.an;
     k.disabled = !lage || (lage === "weg" && !!leitung);
-    ELN.saalWort.textContent =
-      lage === "weg" ? (window.__tsHub && window.__tsHub.haelt && ELN.kopf.clientWidth >= 1000 ? nw("cut") : leitung ? wort("beamerCut", "No connection to the projector")
+    // Nur bei neuem Wort: `aria-live` sagte es sonst bei jedem Malen an.
+    var saalWort = PLAN.form === "handy" ? gross(kurz) : pw("projector", kurz);
+    if (ELN.saalWort.textContent !== saalWort) ELN.saalWort.textContent = saalWort;
+    k.title = lage === "weg" ? (window.__tsHub && window.__tsHub.haelt ? nw("cut") : leitung ? wort("beamerCut", "No connection to the projector")
                                 : wort("beamerLost", "No talk window \u00b7 tap to open"))
       : lage === "schwarz" ? wort("beamerBlack", "Projector is black \u00b7 tap to show")
       : lage === "eis" ? wort("beamerFrozen", "Projector frozen \u00b7 tap to release")
-      : lage === "spiegel" ? SPIEGEL_WORTE[0] + " \u00b7 " + SPIEGEL_WORTE[ZU ? 3 : 4]
-      : ELN.kopf.clientWidth < 1000 ? wort("beamerShort", "Projector on")
-      : TAFEL ? nw("board")
-      : wort("beamerOn", "Projector shows this slide");
+      : lage === "spiegel" ? SPIEGEL_WORTE[0] + " \u00b7 " + SPIEGEL_WORTE[ZU ? 3 : 4] : pw("projector", kurz);
+    k.setAttribute("aria-label", k.title);
     var bild = lage === "schwarz" ? "dunkel" : "schirm";
     if (k.dataset.bild !== bild) {
       k.dataset.bild = bild;
-      if (k.firstChild !== ELN.saalWort) k.removeChild(k.firstChild);
-      k.insertBefore(wzBild(null, bild), ELN.saalWort);
+      k.replaceChild(wzBild(null, bild), k.firstChild);
     }
+    // Der Schleier ueber der Folie im Pult: Man sieht, was die Klasse sieht, ohne
+    // ein Schild ueber dem Bild. Der Laser liegt weiter obenauf.
     document.documentElement.dataset.tsSaal = SCHWARZ ? "schwarz" : GETRENNT ? "weg" : EIS ? "eis" : "";
-    if (ELN.schwarzKnopf) {
-      ELN.schwarzKnopf.dataset.an = SCHWARZ ? "1" : "0";
-      ELN.schwarzKnopf.setAttribute("aria-pressed", String(!!SCHWARZ));
-    }
-    uhrZeigen();
   }
   function saalAuf() {
     if (saalLage() === "spiegel") zudecken(!ZU);
@@ -8497,64 +8509,12 @@
     else if (EIS) { EIS = 0; sichtSenden(); }
   }
 
-  // Die Kachel der Klassenuhr. Vier Zustaende, und sie sehen verschieden
-  // aus, weil sie Verschiedenes bedeuten:
-  //
-  //   aus     -- es laeuft keine; ein Strich, kein Nullwert.
-  //   laeuft  -- `m:ss`, gruen, mit einem Balken, der leerlaeuft.
-  //   ueber   -- die ganze Kachel faerbt sich. Bisher blieb die Pille gruen,
-  //              waehrend die Wand auf die Signalfarbe umschlug: die Klasse
-  //              sah die Ueberzeit, bevor die Lehrkraft sie sah. Eine
-  //              Flaeche sieht man aus dem Augenwinkel, eine Ziffer nicht.
-  //   blind   -- kein Vortragsfenster. Gefuehrt wird die Uhr drueben, diese
-  //              Ansicht liest sie nur ab; ohne Partner steht hinter der
-  //              Zahl nichts, und dann darf keine dastehen.
+  // Die Klassenuhr steht als Zahl auf ihrem Knopf und im Blatt. Ist die Buehne
+  // weg, weiss das Pult die Zeit nicht: ein Strich, kein `0:00`.
   function uhrZeigen() {
-    if (!ELN.saal) return;
-    var lage = !SAAL_SEK ? "aus"
-             : GETRENNT ? "blind"
-             : SAAL_REST < 0 ? "ueber" : "laeuft";
-    ELN.uhrKachel.dataset.uhr = lage;
-    if (lage === "aus" && UHR_AUF) uhrAufklappen(false);
-    var plan = lage === "aus" ? geplanteUhr() : 0;
-    if (plan) {
-      ELN.uhrKachel.dataset.plan = plan;
-      ELN.uhrPlan.lastChild.textContent = wort("clockStart", "start # min").replace("#", plan);
-    } else delete ELN.uhrKachel.dataset.plan;
-    // Bei stehender Uhr und bei offenem Feld zeigt die Wahl, was der naechste
-    // Start braechte; sonst, was gerade laeuft.
-    var artJetzt = SAAL_SEK && !ELN.uhrKachel.dataset.feld ? SAAL_ART : FELD_ART;
-    if (ELN.uhrArt) {
-      for (var a in ELN.uhrArt) {
-        ELN.uhrArt[a].dataset.an = a === artJetzt ? "1" : "0";
-        ELN.uhrArt[a].setAttribute("aria-pressed", a === artJetzt ? "true" : "false");
-      }
-    }
-    ELN.uhrMarke.textContent = gross(lage === "ueber"
-      ? wort("over", "over") : wort("timer", "class clock"));
-    ELN.saal.textContent = lage === "aus" ? "–:––"
-      : lage === "blind" ? "—"
-      // Eine Spalte fuer das Vorzeichen, auch wenn keines dasteht. Ohne sie
-      // sprangen die Ziffern beim Umschlag in die Ueberzeit um 19 Pixel nach
-      // rechts -- gemessen 64,02 gegen 83,03 Pixel. Die Vollbilduhr im Saal
-      // haelt diese Spalte seit je frei; die Kachel hielt sie nicht, und
-      // damit standen zwei Darstellungen derselben Zahl nach zwei Regeln.
-      // U+2007 und nicht das gewoehnliche Leerzeichen: es ist so breit wie
-      // eine Ziffer, und nur darauf kommt es an.
-      : (lage === "ueber" ? "+" : "\u2007") + mmss(Math.abs(SAAL_REST));
-    // Der Balken laeuft leer, solange sie laeuft, und fuellt sich in der
-    // Ueberzeit wieder -- gedeckelt, damit er nicht ueber den Rand hinaus
-    // weiterwaechst.
-    var teil = !SAAL_SEK ? 0
-      : SAAL_REST < 0 ? Math.min(1, -SAAL_REST / SAAL_SEK)
-      : Math.max(0, Math.min(1, SAAL_REST / SAAL_SEK));
-    festZeigen(lage);
-    ELN.saalBalken.style.transition = wenigerBewegung() ? "none" : "";
-    ELN.saalBalken.style.width = (lage === "aus" || lage === "blind"
-      ? 0 : teil * 100) + "%";
-    // Laeuft eine Saaluhr, steht die Kachel da, auch wenn sie ausgeblendet
-    // ist -- gestartet mit einer Ziffer, beendet drueben oder mit `0`.
-    uhrVoruebergehend();
+    if (!gebaut) return;
+    festZeigen(!SAAL_SEK ? "aus" : GETRENNT ? "blind" : SAAL_REST < 0 ? "ueber" : "laeuft");
+    leisteMalen();
   }
 
   // If no one on the other side answers anymore, that has to be visible.
@@ -8568,7 +8528,7 @@
     var weg = (!partner() || Date.now() - LETZTER_SCHLAG > 5000) ? 1 : 0;
     if (weg === GETRENNT) return;
     GETRENNT = weg;
-    lageZeigen(); werteStand(); saMalen();
+    uhrZeigen();
   }
   // Die angeheftete Uhr im Sprecherfenster. Sie wird hier nicht empfangen --
   // `horch("sicht")` gilt nur drueben --, sondern aus dem eigenen Stand
@@ -8696,7 +8656,7 @@
                      uhr: SAAL_SEK, uhrLauf: SAAL_NR,
                      uhrArt: SAAL_ART, uhrX: SAAL_X, uhrY: SAAL_Y,
                      uhrS: SAAL_S });
-    lageZeigen();
+    uhrZeigen();
   }
   // What holds on the other side also holds here, continuously and not
   // only at the handshake. A reply sent off before our own keypress knows
@@ -8727,7 +8687,7 @@
     // auf Vollbild um -- und der naechste Pfeil am Pult loeschte sie.
     if (u && d.uhrArt) SAAL_ART = d.uhrArt === "fest" ? "fest" : "voll";
     if (u && ortUebernehmen(d)) neu = true;
-    if (neu) lageZeigen();
+    if (neu) uhrZeigen();
   }
   // Ort und Groesse der angehefteten Uhr, wie sie drueben haengt. Gibt
   // zurueck, ob sich etwas geaendert hat. Eine Buehne ohne diese Angaben
@@ -8753,7 +8713,7 @@
     SAAL_SEK = +d.uhr || 0; SAAL_NR = +d.uhrLauf || 0; SAAL_REST = +d.uhrRest || 0;
     if (SAAL_SEK && d.uhrArt) SAAL_ART = d.uhrArt === "fest" ? "fest" : "voll";
     if (SAAL_SEK) ortUebernehmen(d);
-    lageZeigen();
+    uhrZeigen();
     // Und einmal zurueck, mit derselben Laufnummer. Das stempelt drueben
     // nichts neu -- daran haengt allein die Nummer --, aber es ist die
     // Bestaetigung, auf die eine Uhr wartet, die das Buehnenfenster bis eben
@@ -8839,259 +8799,318 @@
     else if (m.addListener) m.addListener(folgen);
   }
 
-  // ── Der Griff zwischen Folie und Notiz ────────────────────────────────────
+  // ── Der Plan: wo was steht ────────────────────────────────────────────────
   //
-  // Wer viel notiert, will die Folie kleiner und die Notiz groesser -- im
-  // Vortrag und nicht im Stilblatt. Der Griff ist der Regler dafuer.
+  // Eine reine Funktion der Fenstergroesse. Gemessen wird nichts: Kein Inhalt,
+  // Zustand, Wort und keine Schrift verschiebt einen Knopf. Alles als [links,
+  // oben, breit, hoch] im Fenster. `o` traegt, was die Lehrkraft ausdruecklich
+  // gewaehlt hat (Teiler, Notiz unten, Zeichenwerkzeuge) und das Seitenmass `v`.
+  function plan(w, h, o) {
+    var v = o.v, form = h < 520 ? "flach" : w < 768 ? "handy" : w >= 1160 ? "lang" : w > h ? "quer" : "hoch";
+    var P = { form: form, haar: [] }, L, y, b, bw, bh, sw, zug = o.high || 1;
+    P.zwei = form === "hoch" || form === "flach";
+    if (form === "handy") {
+      L = o.tools ? 172 : 120; y = h - L; b = w - 24;
+      bh = Math.round(Math.min(Math.round(b / v), y - 270) * zug);
+      bw = Math.min(b, Math.round(bh * v));
+      P.kopf = [12, 2, b, 46];
+      P.bild = [12 + Math.round((b - bw) / 2), 50, bw, bh];
+      P.zeile = [12, 50 + bh, b, 48];
+      P.notiz = [12, 102 + bh, b, y - 110 - bh];
+      P.leiste = [0, y, w, L];
+      P.blatt = [6, 50, w - 12, y + (o.tools ? 3 : -49)];
+      P.pal = [Math.round((w - 352) / 2), y + 4, 44, 48];
+      sw = Math.floor((w - 12) / 4);
+      P.slot = [6, h - 118, sw, 52];
+      var ww = Math.min(96, Math.round(w * .197)), zw = Math.min(62, Math.round(w * .135)), tw = Math.floor((w - 12 - ww - zw) / 4);
+      P.haupt = [[6, zw], [6 + zw, tw], [6 + zw + tw, tw], [6 + zw + 2 * tw, tw], [6 + zw + 3 * tw, tw], [w - 6 - ww, ww]]
+        .map(function (a) { return [a[0], h - 64, a[1], 60]; });
+      return P;
+    }
+    function reihe(a, e, y, h, zw, tw, ww) {
+      var m = Math.round(a + zw + (e - ww - a - zw - 4 * tw) / 2);
+      return [[a, zw], [m, tw], [m + tw, tw], [m + 2 * tw, tw], [m + 3 * tw, tw], [e - ww, ww]]
+        .map(function (k) { return [k[0], y, k[1], h]; });
+    }
+    if (form === "flach") {
+      y = h - 108;
+      bw = Math.min(Math.round((y - 47) * v), w - 354); bh = Math.round(bw / v);
+      P.kopf = [8, 0, w - 16, 44];
+      P.bild = [8, 44, bw, bh];
+      P.zeile = [16 + bw, 44, w - 24 - bw, 48];
+      P.notiz = [16 + bw, 94, w - 24 - bw, y - 97];
+      P.leiste = [0, y, w, 108];
+      P.blatt = h < 390 ? [8, 0, w - 16, y - 2] : [8, 44, w - 16, y - 46];
+      P.pal = [8, y + 4, 44, 48];
+      sw = Math.floor((w - 384) / 4);
+      P.slot = [w - 8 - 4 * sw, y + 4, sw, 48];
+      P.haupt = reihe(8, w - 8, y + 56, 50, 84, 92, 150);
+      return P;
+    }
+    var R = 12, u, max;
+    L = form === "lang" ? 72 : 128; y = h - R - L; b = w - 2 * R;
+    P.kopf = [R, 4, b, 48];
+    P.leiste = [R, y, b, L];
+    max = Math.round((y - 116) * v);
+    bh = y - 358;
+    P.kannUnten = form !== "hoch" && Math.round(bh * v) >= 430;
+    if (o.unten && P.kannUnten) {
+      // Unter der Folie bleiben 240 fuer Notiz und Blatt, in voller Breite.
+      bw = Math.min(Math.round(bh * v), Math.round(b * .6)); bh = Math.round(bw / v);
+      u = 110 + bh;
+      P.bild = [R, 56, bw, bh];
+      P.zeile = [R, 58 + bh, bw, 48];
+      P.notiz = P.blatt = [R, u, b, y - 8 - u];
+      P.vorn = [R + bw + 14, 56, b - bw - 14, bh];
+      P.unten = P.zwei = true;
+    } else if (form !== "hoch") {
+      bw = Math.min(Math.round(b * (o.side || .6)), max, o.side ? b - 370 : max); bh = Math.round(bw / v);
+      P.bild = [R, 56, bw, bh];
+      P.zeile = [R, 58 + bh, bw, 48];
+      P.notiz = P.blatt = [R + bw + 10, 56, b - bw - 10, y - 64];
+      P.vorn = [R, 110 + bh, bw, y - 118 - bh];
+      if (P.vorn[3] < 130) P.vorn = null;
+    } else {
+      bw = Math.min(b, Math.round((y - 418) * v)); bh = Math.round(bw / v * zug); bw = Math.round(bh * v);
+      u = 110 + bh;
+      var nw = Math.round(b * .65);
+      P.bild = [R, 56, bw, bh];
+      P.zeile = [R, 58 + bh, b, 48];
+      P.notiz = [R, u, nw, y - 8 - u];
+      P.vorn = [R + nw + 10, u, b - nw - 10, y - 8 - u];
+      P.blatt = [R, u, b, y - 8 - u];
+    }
+    if (form === "lang") {
+      var g = w >= 1360, a = R + 6, z = g ? 92 : 70, t = g ? 78 : 62, e = g ? 170 : 124;
+      sw = g ? 88 : 72;
+      P.haupt = [[a, z], [a + z + 4, t], [a + z + 4 + t, t], [a + z + 4 + 2 * t, t], [a + z + 4 + 3 * t, t], [w - R - 6 - e, e]]
+        .map(function (k) { return [k[0], y + 6, k[1], 60]; });
+      var px = a + z + 4 + 4 * t + (g ? 33 : 15);
+      P.pal = [px, y + 12, 44, 48];
+      P.slot = [w - R - 6 - e - (g ? 16 : 8) - 4 * sw, y + 6, sw, 60];
+      P.haar = [[px - (g ? 16 : 8), y + 16, 1, 40], [P.slot[0] - (g ? 16 : 6), y + 16, 1, 40]];
+      return P;
+    }
+    P.pal = [R + 6, y + 6, 44, 48];
+    sw = Math.min(88, Math.floor((b - 380) / 4));
+    P.slot = [w - R - 6 - 4 * sw, y + 6, sw, 48];
+    P.haar = [[P.slot[0] - 9, y + 12, 1, 36]];
+    P.haupt = reihe(R + 6, w - R - 6, y + 60, 62, 110, 86, 180);
+    return P;
+  }
+  // Das Mass des Fensters. Nimmt ihm die Bildschirmtastatur Hoehe, waehrend
+  // jemand schreibt, gilt weiter das alte: Die Leiste bleibt, wo sie ist.
+  var PLAN = null, MASS = [0, 0];
+  function fensterMass() {
+    var a = document.activeElement;
+    if (!(innerWidth === MASS[0] && innerHeight < MASS[1] && a && tippt({ target: a }))) MASS = [innerWidth, innerHeight];
+    return MASS;
+  }
+  // Wer das Feld verlaesst, ohne dass die Hoehe zurueckkommt, hatte keine Tastatur,
+  // sondern ein kleineres Fenster. Eine Tastatur ist bis dahin zu.
+  addEventListener("focusout", function () {
+    if (ROLLE === "speaker") setTimeout(function () { if (innerHeight !== MASS[1]) fit(); }, 400);
+  });
+  function legen(el, r, o) {
+    if (!el) return;
+    var s = el.style;
+    o = o || [0, 0];
+    s.left = r[0] - o[0] + "px"; s.top = r[1] - o[1] + "px";
+    s.width = Math.max(0, r[2]) + "px"; s.height = Math.max(0, r[3]) + "px";
+  }
+  function da(el, an) { if (el && el.hidden === !!an) el.hidden = !an; }
+
+  // Legt alles an seinen Platz. Reihen, Kopf und Bildzeile haengen nur am Plan;
+  // was ein Zustand aendert, setzt `leisteMalen`.
+  function seiteLegen() {
+    if (ROLLE !== "speaker" || !LEIB || !PLATZ || !innerWidth || !innerHeight) return;
+    var v = CFG.width / CFG.height, m = fensterMass(), k = ELN.k, i;
+    var P = PLAN = plan(m[0], m[1], { v: v, side: TEIL.side, high: TEIL.high,
+      unten: NOTIZ_ORT === "below" && modulZeigt("notes"), tools: modulZeigt("tools") });
+    SPRECHERBOX.dataset.form = P.form;
+    var eng = P.form === "handy" || P.form === "flach", kb = eng ? 112 : 150, zb = eng ? 64 : 90, b = P.kopf[2];
+    legen(ELN.kopf, P.kopf);
+    legen(ELN.schild, [0, 0, kb, P.kopf[3]]);
+    legen(ELN.saalKnopf, [kb + 6, 0, b - kb - zb - 12, P.kopf[3]]);
+    legen(ELN.kopfzeit, [b - zb, 0, zb, P.kopf[3]]);
+    legen(ELN.buehne, P.bild);
+
+    legen(ELN.zeile, P.zeile);
+    b = P.zeile[2];
+    var lb = ortBreit(eng) - 4, tb = eng ? Math.min(140, b - 224) : 190, pb = eng ? 67 : 74, fb = Math.min(90, Math.floor((b - 164) / 2));
+    function inZeile(id, x, br) { legen(k[id], [x, 1, br, 46]); }
+    inZeile("folien", 0, lb);
+    ["mzurueck", "mspiel", "mvor", "medien"].forEach(function (id, j) { inZeile(id, (eng ? 150 : b - 182) + 46 * j, 44); });
+    inZeile("tvor", 0, 44); inZeile("tname", 44, tb); inZeile("tnach", 44 + tb, 44);
+    inZeile("papier", b - 2 * pb, pb); inZeile("neu", b - pb, pb);
+    inZeile("fkleiner", 0, 48); inZeile("fgroesser", 54, 48); inZeile("fschrift", 108, 48);
+    inZeile("fleeren", b - 2 * fb - 4, fb); inZeile("ffertig", b - fb, fb);
+
+    var r = P.leiste;
+    legen(ELN.wzTraeger, r);
+    for (i = 0; i < 2; i++) { da(ELN.haar[i], P.haar[i]); if (P.haar[i]) legen(ELN.haar[i], P.haar[i], r); }
+    ["f0", "f1", "f2", "f3", "marker", "radier", "undo", "zeichnen"].forEach(function (id, j) {
+      legen(k[id], [P.pal[0] + 44 * j, P.pal[1], 44, 48], r);
+    });
+    ["luecke", "werte", "ergebnis", "uhr"].forEach(function (id, j) {
+      legen(k[id], [P.slot[0] + j * P.slot[2], P.slot[1], P.slot[2], P.slot[3]], r);
+    });
+    ["zurueck", "stift", "tafel", "schwarz", "mehr", "weiter"].forEach(function (id, j) { legen(k[id], P.haupt[j], r); });
+
+    modulStellen();
+    vorschauLegen(P, v);
+    notizLegen(P);
+    blattLegen();
+    ortZeigen(folieHier());
+    uhrZeigen();
+  }
+  // Platz fuer „Folie 28/32“ und „Schritt 11/12“, in der breitesten Schrift.
+  function ortBreit(eng) { return eng ? 152 : 256; }
+  // Ein ausgeblendetes Modul laesst seinen Platz leer, nichts rueckt nach.
+  function modulStellen() {
+    var k = ELN.k;
+    [["tools", ["stift", "tafel", "f0", "f1", "f2", "f3", "marker", "radier", "undo", "zeichnen"]],
+     ["values", ["werte", "ergebnis"]], ["clock", ["uhr"]], ["progress", ["folien"]], ["solution", ["loesung"]]].forEach(function (m) {
+      var an = modulZeigt(m[0]);
+      m[1].forEach(function (id) { da(k[id], an); });
+    });
+  }
+
+  // Was als Naechstes kommt: gross unter oder neben der Folie, sonst klein am Ende
+  // der Bildzeile. Daneben, seit wann die Stunde laeuft und wie lange sie noch geht.
+  function vorschauLegen(P, v) {
+    var f = P.vorn, z = P.zeile, eng = P.form === "handy" || P.form === "flach", b, h, x;
+    ELN.vorBild.toggleAttribute("data-klein", !f);
+    da(ELN.vorMarke, f && modulZeigt("next"));
+    if (f) {
+      h = Math.max(20, Math.min(f[3] - 24, Math.floor(Math.min(f[2], 440) / v) - 1, P.form === "hoch" ? f[3] - 80 : 1e4));
+      var neben = f[2] - h * v > 150, y = f[1] + 22;
+      if (!neben) h = Math.min(h, f[3] - 78);
+      b = Math.round(h * v);
+      x = f[0] + b + 14;
+      legen(ELN.vorMarke, [f[0], f[1], b, 20]);
+      legen(ELN.vorBild, [f[0], y, b, h]);
+      if (!modulZeigt("next")) neben = false;
+      legen(ELN.info, neben ? [x, f[1], f[2] - b - 14, 48] : [f[0], modulZeigt("next") ? y + h + 6 : f[1], f[2], 48]);
+      P.stoff = neben ? [x, f[1] + 52, f[2] - b - 14, f[3] - 54] : [f[0], y + h + 62, f[2], f[3] - h - 84];
+      if (P.stoff[2] < 150 || P.stoff[3] < 110) P.stoff = null;
+    } else {
+      // Hoechstens 85 mal 45, im Mass der Folie: Sonst bliebe daneben Papier stehen.
+      h = Math.min(45, Math.floor(85 / v)); b = Math.round(h * v); x = ortBreit(eng);
+      legen(ELN.vorBild, [z[0] + z[2] - b, z[1] + 2, b, h]);
+      legen(ELN.info, [z[0] + x, z[1] + 6, z[2] - x - b - 6, 36]);
+    }
+  }
+
+  // Die Notiz, darin Loesung oder Klassenkarte, daneben das Material.
+  function notizLegen(P) {
+    var k = ELN.k, N = P.notiz, i = folieHier(), hat = modulZeigt("notes"), gross = GROSS && !!P.vorn && hat;
+    if (gross) {
+      N = P.form === "hoch" ? [N[0], N[1], P.leiste[2], N[3]]
+        : [Math.round(P.bild[0] + P.bild[2] * .45), P.bild[1], 0, P.leiste[1] - 8 - P.bild[1]];
+      if (!N[2]) N[2] = P.leiste[0] + P.leiste[2] - N[0];
+    }
+    // Die Buehne liegt ueber allem hier; unter der grossen Notiz endet sie.
+    B.style.clipPath = gross && P.form !== "hoch" ? "inset(0 " + (P.bild[0] + P.bild[2] - N[0]) + "px 0 0)" : "";
+    var kasten = ELN.notizKasten, x = P.form === "hoch" ? 96 : N[2] - (P.vorn ? 256 : 212);
+    kasten.toggleAttribute("data-gross", gross);
+    kasten.toggleAttribute("data-ohne", !hat);
+    kasten.toggleAttribute("data-zu", ZU);
+    da(kasten, hat || modulZeigt("solution"));
+    legen(kasten, N);
+    da(k.auge, !kasten.hidden);
+    da(k.gross, P.vorn && hat);
+    [["loesung", 76], ["kleiner", 44], ["groesser", 44], ["auge", 44], ["gross", 44]].forEach(function (a) {
+      legen(k[a[0]], [x, 2, a[1], 46]); x += a[1];
+    });
+    var T = [N[0], N[1] + 50, N[2], N[3] - 50], offen = LSG_AUF && !ZU && loesungDa(i), karte = karteDa(), hoch = T[3];
+    da(ELN.loesung, offen);
+    if (offen) { legen(ELN.loesung, T); loesungMalen(i, T[3]); } else loesungWeg();
+    da(ELN.karte, karte);
+    if (karte) {
+      legen(ELN.karte, [T[0], T[1], T[2], 0]);
+      ELN.karte.style.height = "auto"; ELN.karte.style.maxHeight = T[3] + "px";
+      ELN.karte.toggleAttribute("data-eng", T[3] < 200);
+      karteMalen();
+      var kh = ELN.karte.offsetHeight;
+      ELN.karte.style.top = T[1] + T[3] - kh + "px";
+      hoch = T[3] - kh - 8;
+    }
+    ELN.notiz.style.height = Math.max(0, hoch) + "px";
+    ELN.notiz.style.visibility = hoch < 50 || offen ? "hidden" : "";
+    var stoff = notizModell(i).material;
+    if (hat) notizMalen(!!stoff.length && !P.stoff);
+    var weit = MAT_GROSS && !ZU && stoff.length && hat, frei = P.stoff && stoff.length && !ZU && hat;
+    da(ELN.material, weit || frei);
+    if (weit) { legen(ELN.material, N); materialMalen(stoff, i, N[2] - 40, N[3] - 72, 30, true); }
+    else if (frei) { legen(ELN.material, P.stoff); materialMalen(stoff, i, P.stoff[2] - 24, P.stoff[3] - 32, 22, false); }
+    else { ELN.material.textContent = ""; MAT_BILD = ""; }
+    teilerStellen(P, gross);
+  }
+
+  // ── Der Teiler zwischen Folie und Notiz ───────────────────────────────────
   //
-  // Er liegt auf der Unterkante der Folienkachel, und eine Kante folgt dem
-  // Finger: nach unten ziehen macht die Folie groesser und die Notiz
-  // kleiner, nach oben umgekehrt. `aria-valuenow` traegt den Folienanteil,
-  // den Pfeil-ab also groesser macht.
-  //
-  // Das stand hier zuerst andersherum, und der Code auch -- eine ganze
-  // Runde lang, weil die Abnahmepruefung die verkehrte Richtung
-  // vorgeschrieben hatte und der Bau sich brav danach gerichtet hat.
-  // Gemessen bei 1400x900, jetzt: 150 px nach unten fuehren die
-  // Folienkachel von 484 auf 596 px und die Notiz von 188 auf 77; 150 px
-  // nach oben fuehren sie auf 334 und 338. Was die eine verliert, bekommt
-  // die andere, und `pruefe-pult-teiler.js` misst seither *beide*
-  // Richtungen -- eine Pruefung, die nur eine kennt, haelt auch die
-  // verkehrte fuer richtig.
-  //
-  // Pointer Events, einmal fuer Maus, Stift und Finger. `setPointerCapture`
-  // haelt den Zug, sobald der Zeiger die schmale Fuge verlaesst -- und das
-  // tut er sofort.
+  // Quer an der Naht. Wo die Notiz unter der Folie steht, ist ihr Titel der
+  // Griff: Die Naht selbst ist fuer einen Finger zu schmal.
   function teilerBauen() {
-    var g = bau("div", "ts-sp-teiler", LEIB);
+    var g = bau("div", "ts-sp-teiler", LEIB), zug = null, takt = 0;
     g.setAttribute("role", "separator");
-    g.setAttribute("aria-orientation", "horizontal");
-    g.setAttribute("tabindex", "0");
     g.setAttribute("aria-label", wort("split", "slide / note split"));
-    g.title = wort("splitTip",
-      "drag up for more note · double-click resets");
-    var y0 = 0, anteil0 = 0, topf0 = 0, rahmen = 0;
-    // Welcher Zeiger gerade zieht; `null` heisst: keiner.
-    var zieher = null;
-
-    // Ein voller `fit()` je Bewegung ist genau das, was der vorhandene
-    // `resize`-Horcher beim Ziehen einer Fensterkante ohnehin tut. Ueber
-    // einen anstehenden Rahmen zusammengefasst und nicht ueber einen Timer:
-    // ein Timer braechte eine zweite Uhr ins Spiel, die niemand anhaelt.
-    function neuLegen() {
-      if (!window.requestAnimationFrame) { fit(); return; }
-      if (rahmen) return;
-      rahmen = requestAnimationFrame(function () { rahmen = 0; fit(); });
-    }
-    // Gerechnet wird in der Waehrung des letzten Laufs und nicht in einer
-    // nachgemessenen: `topf0` wird beim Aufsetzen gemerkt, damit der Zug
-    // 1:1 bleibt (siehe `TEIL_TOPF`).
-    g.addEventListener("pointerdown", function (ev) {
-      // Die Uebersicht liegt mit z-index 90 ueber dem Leib. Dort ist der
-      // Griff nicht zu sehen, und was darunter geschieht, geht ihn nichts an.
-      if (OVERVIEW.dataset.on) return;
-      if (ev.button) return;
-      if (!(TEIL_TOPF > 0) || g.hidden) return;
-      // Ein Zug gehoert einem Zeiger. Ohne das setzte ein zweiter Finger auf
-      // der schmalen Fuge `y0` und `anteil0` neu, und sein *Abheben* beendete
-      // den Zug des ersten: gemessen blieb die Folienkachel danach bei 424 px
-      // stehen, waehrend der ziehende Finger noch 200 px weiterfuhr.
-      if (zieher != null) return;
-      zieher = ev.pointerId;
-      y0 = ev.clientY;
-      topf0 = TEIL_TOPF;
-      anteil0 = TEIL_FOLIE / topf0;
-      g.dataset.zieht = "1";
-      try { g.setPointerCapture(ev.pointerId); } catch (x) {}
-      // Nimmt dem Zeiger das Markieren und das Setzen des Fokus. Der Fokus
-      // gehoert hier nicht hin: er laege danach auf dem Griff, und ↑ ↓
-      // rollten nicht mehr die Notiz. Mit der Tastatur kommt man ueber Tab
-      // her, und dann soll er bleiben.
-      ev.preventDefault();
-    });
-    g.addEventListener("pointermove", function (ev) {
-      if (!g.dataset.zieht || ev.pointerId !== zieher) return;
-      // Escape mitten im Zug oeffnet die Uebersicht. Sie liegt ueber dem
-      // Leib, der Griff ist dann nicht mehr zu sehen -- der Zug lief aber
-      // weiter und wurde beim Loslassen festgeschrieben: gemessen sprang die
-      // Folienkachel von den sichtbaren 424 px auf den Anschlag 596, und
-      // gemerkt wurde dieser Wert. Ein verdeckter Regler regelt nicht mehr,
-      // also bricht der Zug hier ab und legt zurueck, was vor ihm stand.
-      if (OVERVIEW.dataset.on) { abbrechen(ev); return; }
-      ev.preventDefault();
-      // Nach unten gezogen heisst groessere Folie: der Griff liegt auf der
-      // Unterkante der Folienkachel, und eine Kante folgt dem Finger. Das
-      // Vorzeichen stand hier zuerst andersherum -- gemessen wurde die Folie
-      // beim Ziehen nach unten um 150 px *kleiner*, wie ein verkehrt herum
-      // laufendes Rollen.
-      var neu = teilKlemme(anteil0 + (ev.clientY - y0) / topf0);
-      if (neu === ANTEIL) return;
-      ANTEIL = neu;
-      neuLegen();
-    });
-    // Zurueck auf den Stand vor dem Zug, ohne ihn zu merken.
-    function abbrechen(ev) {
-      ANTEIL = anteil0 > 0 && anteil0 < 1 ? anteil0 : 0;
-      zieher = null;
-      delete g.dataset.zieht;
-      try { g.releasePointerCapture(ev.pointerId); } catch (x) {}
-      neuLegen();
-    }
-    function loslassen(ev) {
-      if (!g.dataset.zieht || ev.pointerId !== zieher) return;
-      zieher = null;
-      delete g.dataset.zieht;
-      try { g.releasePointerCapture(ev.pointerId); } catch (x) {}
-      // Erst hier geschrieben und nicht bei jeder Bewegung: sechzig
-      // Schreibvorgaenge je Sekunde in den `sessionStorage` sind kein
-      // Merken, sondern Laerm.
-      standMerken();
-    }
-    g.addEventListener("pointerup", loslassen);
-    g.addEventListener("pointercancel", loslassen);
-
-    // Zurueck zur Vorgabe, und das heisst 0 und nicht 0,72: die Vorgabe ist
-    // eine Rechnung und keine Zahl (gemessen 0,720 bei 1400x900, 0,580 bei
-    // 1440x500). Wer sie als Zahl zurueckschriebe, fror den Wert des einen
-    // Fensters fuer alle anderen ein.
-    g.addEventListener("dblclick", function (ev) {
-      if (OVERVIEW.dataset.on) return;
-      ANTEIL = 0;
-      fit();
-      standMerken();
-      ev.preventDefault();
-      ev.stopPropagation();
-    });
-
-    g.addEventListener("keydown", function (ev) {
-      if (OVERVIEW.dataset.on || kuerzel(ev)) return;
-      if (!(TEIL_TOPF > 0) || g.hidden) return;
-      // Ein Pixelschritt, in Bruch umgerechnet, und keine festen 0,02: die
-      // waeren bei 1400x900 13 px, bei 1440x500 aber 6. Umschalt macht den
-      // groben Schritt.
-      var px = ev.shiftKey ? 64 : 16;
-      var jetzt = TEIL_FOLIE / TEIL_TOPF;
-      // ↓ schiebt die Kante nach unten, die Folie wird groesser -- dieselbe
-      // Richtung wie beim Ziehen.
-      if (ev.key === "ArrowDown") ANTEIL = teilKlemme(jetzt + px / TEIL_TOPF);
-      else if (ev.key === "ArrowUp") ANTEIL = teilKlemme(jetzt - px / TEIL_TOPF);
-      else if (ev.key === "Home") ANTEIL = teilKlemme(TEIL_MIN / TEIL_TOPF);
-      else if (ev.key === "End") ANTEIL = teilKlemme(TEIL_MAX / TEIL_TOPF);
-      else if (ev.key === "Enter") ANTEIL = 0;
-      else return;
-      fit();
-      standMerken();
-      // Der globale Waechter `tippt()` laesst nur input, textarea, select
-      // und `contenteditable` durch; ein fokussiertes `div[role=separator]`
-      // faellt nicht darunter, und ↓ blaetterte sonst *zusaetzlich* weiter.
-      // Der globale Horcher haengt am Fenster in der Blasenphase --
-      // `stopPropagation` reicht, `preventDefault` nimmt dem Browser das
-      // Rollen.
-      ev.preventDefault();
-      ev.stopPropagation();
-    });
-    return g;
-  }
-
-  // Der Boden der Notiz kommt aus dem Stilblatt und ist keine abgeschriebene
-  // Zahl. `.ts-sp-notizkasten` traegt `min-height:5.5em`, bei 14 px Schrift
-  // also 77 px, und das ist keine Zierde: die Rasterzeile ist eine feste
-  // Pixelspur, ein hoeheres Kind laeuft darueber hinaus, und `#ts-speaker`
-  // schneidet ab -- ohne Rollbalken und ohne Fehler. Gemessen bei 640x480
-  // stehen die Spuren auf "71px 51px", waehrend die Notizkachel 77 misst:
-  // 26 px stiller Ueberlauf in die Zahlenzeile, den weder `HINAUS` (misst
-  // gegen das Fenster) noch `AUS_KACHEL` (misst Kinder *in* einer Kachel)
-  // sieht. Gelesen statt abgeschrieben, damit die beiden Zahlen nicht
-  // auseinanderlaufen, wenn jemand die eine aendert.
-  function notizBoden() {
-    if (!ELN.notizKasten) return 0;
-    var m = parseFloat(getComputedStyle(ELN.notizKasten).minHeight);
-    return m > 0 ? m : 0;
-  }
-
-  // Der gezogene Anteil, gehalten zwischen den beiden harten Grenzen des
-  // letzten Laufs. Geklemmt wird in Pixeln und erst dann geteilt: die
-  // Grenzen sind Pixelgroessen, der Anteil ist es nicht.
-  function teilKlemme(a) {
-    if (!(TEIL_TOPF > 0)) return a;
-    return Math.max(TEIL_MIN / TEIL_TOPF,
-                    Math.min(TEIL_MAX / TEIL_TOPF, a));
-  }
-
-  // Der Griff sitzt auf der Naht: `top` ist das Ende der ersten Zeile, die
-  // Hoehe der Zeilenabstand des Rasters. Beides kommt aus derselben Zahl,
-  // aus der `sprecherSpalten` gerade die Zeile gerechnet hat -- nachgemessen
-  // waere es eine zweite Quelle fuer dieselbe Groesse.
-  function teilerStellen(folieHoch, topf, beweglich) {
-    var g = ELN.teiler;
-    if (!g) return;
-    // Ein Griff, der sich nicht bewegen kann, muss das sagen. `hidden` nimmt
-    // ihn zugleich aus der Tabreihenfolge -- ein Tabstopp, der auf jede
-    // Taste mit nichts antwortet, ist schlimmer als keiner.
-    g.hidden = !beweglich;
-    g.setAttribute("tabindex", beweglich ? "0" : "-1");
-    if (!beweglich) return;
-    // Die Fuge misst 10 px, unter der 1100-px-Regel 8. Gelesen und nicht
-    // abgeschrieben, aus demselben Grund wie der Notizboden. Die 4 px
-    // Ueberstand nach oben und unten machen aus der Fuge ein Ziel, das auch
-    // ein Finger trifft; mehr geht nicht, denn ueber der Fuge steht die
-    // Buehne mit z-index 71 und schluckte den Zeiger -- gemessen bleiben
-    // zwischen ihr und der Fuge 6 px (5 unter der 1100-px-Regel).
-    var luft = parseFloat(getComputedStyle(LEIB).rowGap);
-    if (!(luft >= 0)) luft = 10;
-    g.style.top = (Math.round(folieHoch) - 4) + "px";
-    g.style.height = (luft + 8) + "px";
-    if (!(topf > 0)) return;
-    g.setAttribute("aria-valuemin", String(Math.round(TEIL_MIN / topf * 100)));
-    g.setAttribute("aria-valuemax", String(Math.round(TEIL_MAX / topf * 100)));
-    g.setAttribute("aria-valuenow", String(Math.round(folieHoch / topf * 100)));
-  }
-
-  function spaltenteilerBauen() {
-    var g = bau("div", "ts-sp-teiler ts-sp-spaltenteiler", LEIB);
-    g.setAttribute("role", "separator");
-    g.setAttribute("aria-label", wort("note", "note") + " / " + wort("nextSlide", "next slide"));
-    g.setAttribute("aria-orientation", "vertical");
+    g.title = wort("splitTip", "drag for more note \u00b7 double-click resets");
     g.tabIndex = 0;
-    var start = null;
+    function quer() { return PLAN.form === "quer" || PLAN.form === "lang"; }
+    function jetzt() { return quer() ? takt && TEIL.side || PLAN.bild[2] / (MASS[0] - 24) : TEIL.high || 1; }
     function setzen(a) {
-      var r = LEIB.getBoundingClientRect();
-      var gap = parseFloat(getComputedStyle(LEIB).columnGap) || 10;
-      var min = Math.min(0.5, 120 / Math.max(1, r.width - gap));
-      NOTIZ_ANTEIL = Math.max(min, Math.min(1 - min, a));
-      fit(); standMerken();
+      if (quer()) TEIL.side = Math.max(.45, Math.min(.7, a)); else TEIL.high = Math.max(.6, Math.min(1, a));
+      if (!takt) takt = requestAnimationFrame(function () { takt = 0; fit(); });
     }
+    function zurueck() { TEIL[quer() ? "side" : "high"] = 0; fit(); standMerken(); }
     g.addEventListener("pointerdown", function (e) {
-      if (e.button !== 0 || start) return;
-      start = { x: e.clientX, a: NOTIZ_ANTEIL,
-        w: LEIB.clientWidth - (parseFloat(getComputedStyle(LEIB).columnGap) || 10) };
-      g.setPointerCapture(e.pointerId); g.dataset.zieht = "1";
+      if (e.button || zug || OVERVIEW.dataset.on) return;
+      var a = jetzt();
+      zug = { id: e.pointerId, a: a, von: quer() ? e.clientX : e.clientY, mass: quer() ? MASS[0] - 24 : PLAN.bild[3] / a };
+      try { g.setPointerCapture(e.pointerId); } catch (x) {}
+      g.dataset.zieht = "1";
       e.preventDefault();
     });
     g.addEventListener("pointermove", function (e) {
-      if (start) setzen(start.a + (e.clientX - start.x) / start.w);
+      if (zug && e.pointerId === zug.id) setzen(zug.a + ((quer() ? e.clientX : e.clientY) - zug.von) / zug.mass);
     });
-    g.addEventListener("pointerup", function () { start = null; delete g.dataset.zieht; });
-    g.addEventListener("lostpointercapture", function () { start = null; delete g.dataset.zieht; });
-    g.addEventListener("pointercancel", function () {
-      if (start) setzen(start.a);
-      start = null; delete g.dataset.zieht;
+    ["pointerup", "pointercancel"].forEach(function (n) {
+      g.addEventListener(n, function (e) {
+        if (!zug || e.pointerId !== zug.id) return;
+        if (n === "pointercancel") setzen(zug.a);
+        zug = null; delete g.dataset.zieht;
+        fit(); standMerken();
+      });
     });
+    g.addEventListener("dblclick", zurueck);
     g.addEventListener("keydown", function (e) {
       if (kuerzel(e)) return;
-      var a = NOTIZ_ANTEIL;
-      if (e.key === "ArrowLeft") a -= e.shiftKey ? .1 : .02;
-      else if (e.key === "ArrowRight") a += e.shiftKey ? .1 : .02;
-      else if (e.key === "Home") a = 0;
-      else if (e.key === "End") a = 1;
-      else if (e.key === "Enter") a = .65;
-      else return;
-      setzen(a); e.preventDefault(); e.stopPropagation();
+      var a = jetzt(), s = e.shiftKey ? .08 : .02;
+      if (e.key === "Enter") zurueck();
+      else {
+        if (e.key === "ArrowLeft" || e.key === "ArrowUp") a -= s;
+        else if (e.key === "ArrowRight" || e.key === "ArrowDown") a += s;
+        else if (e.key === "Home") a = 0;
+        else if (e.key === "End") a = 1;
+        else return;
+        setzen(a); standMerken();
+      }
+      e.preventDefault(); e.stopPropagation();
     });
-    g.addEventListener("dblclick", function () { setzen(.65); });
     return g;
   }
-
+  function teilerStellen(P, gross) {
+    var g = ELN.teiler, N = P.notiz, quer = P.form !== "hoch" && P.form !== "handy";
+    da(g, P.form !== "flach" && !P.unten && !gross && modulZeigt("notes"));
+    if (g.hidden) return;
+    legen(g, quer ? [N[0] - 13, N[1], 16, N[3]] : [N[0], N[1] - 4, 96, 50]);
+    g.setAttribute("aria-orientation", quer ? "vertical" : "horizontal");
+    g.setAttribute("aria-valuemin", quer ? 45 : 60);
+    g.setAttribute("aria-valuemax", quer ? 70 : 100);
+    g.setAttribute("aria-valuenow", Math.round((quer ? P.bild[2] / (MASS[0] - 24) : TEIL.high || 1) * 100));
+  }
 
   // Gibt es das Modul in diesem Deck ueberhaupt? Die harte Ebene: was hier
   // nein sagt, kann keine Auswahl einschalten.
@@ -9107,46 +9126,8 @@
     if (id === "values") return DA.length > 0;
     return true;
   }
-  // Steht das Modul gerade da? Auswahl geschnitten mit Verfuegbarkeit, und
-  // die Klassenuhr ausserdem, solange sie voruebergehend gebraucht wird.
-  // Die Medienzeile sagt hier nur, ob sie *darf*; ob die Folie Medien
-  // traegt, entscheidet weiter `medienZeigen`.
-  function modulZeigt(id) {
-    if (!modulDa(id)) return false;
-    if (id === "slide") return true;
-    if (id === "clock" && UHR_VORUEBER) return true;
-    if (id === "target" && ZIEL_VORUEBER) return true;
-    // `⇧S` bei ausgeblendeter Notiz: Die Karte steht bei der Notiz.
-    if (id === "notes" && LSG_AUF) return true;
-    if ((id === "elapsed" || id === "target") && imKopf()) return ZEITEN;
-    return !!SICHTBAR[id];
-  }
-  // Stehen Uhr und Zeiten im Kopf? Rechts immer, darunter nur in einem flachen
-  // Fenster, in dem die Zahlkacheln Folie und Notiz verdraengten.
-  function imKopf() {
-    return SPRECHERBOX && (SPRECHERBOX.dataset.notizort === "side" || !!SPRECHERBOX.dataset.flach);
-  }
-  // "Vortragszeiten": rechts der Schalter fuer den Kopf, darunter fuer die beiden
-  // Kacheln. Mit `feld` springt die Tastatur gleich in die Zieldauer.
-  function zeitenUm(feld) {
-    if (imKopf()) {
-      ZEITEN = !ZEITEN;
-      pultAnwenden(); standMerken();
-      if (ZEITEN && feld) zielFeld();
-      return;
-    }
-    if (feld) { zielFeld(); return; }
-    var an = !(SICHTBAR.elapsed && (SICHTBAR.target || !modulDa("target")));
-    modulSetzen("elapsed", an); modulSetzen("target", an);
-  }
-  function zielFeld() {
-    if (!ELN.ziel || SPV.target === false) return;
-    // Erst einblenden, dann fokussieren: ein verstecktes Feld nimmt keinen
-    // Fokus an (siehe `ZIEL_VORUEBER`).
-    zielVoruebergehend(true);
-    ELN.ziel.focus(); ELN.ziel.select();
-    if (document.activeElement !== ELN.ziel) zielVoruebergehend(false);
-  }
+  // Steht das Modul gerade da? Auswahl geschnitten mit Verfuegbarkeit.
+  function modulZeigt(id) { return modulDa(id) && !!SICHTBAR[id]; }
   // Welche Voreinstellung die Auswahl gerade ist, oder `custom`. Verglichen
   // wird der Wunsch ueber *alle* Module und nicht nur die verfuegbaren: so
   // heisst dieselbe Auswahl in jedem Deck gleich, und in einem Deck ohne
@@ -9183,18 +9164,13 @@
     standMerken();
     return true;
   }
-  // Alles zurueck, wie es ohne Speicher waere: der Pultstand geht aus dem
-  // Speicher (die Zieldauern bleiben, sie gehoeren den Decks), und was
-  // gilt, kommt wieder aus Typst und der eingebauten Vorgabe. Dasselbe wie
-  // `#speaker&reset`, nur ohne Neuladen.
   function pultZuruecksetzen() {
     if (ROLLE !== "speaker") return;
     speicherLeg(PULT_SCHLUESSEL, null);
+    // Die Lichtwahl steht im selben Eintrag und geht mit.
     LICHT_HAND = "";
     lichtStellen();
     pultVorgaben(false);
-    notizNachFenster();
-    frageWeg();
     pultAnwenden();
   }
   // Steht ueberhaupt etwas im Speicher? Fuer `typstage.pult.stand()` --
@@ -9210,298 +9186,8 @@
     for (var k in s) if (k !== "v") return true;
     return false;
   }
-  // Die Auswahl auf die Ansicht uebertragen. Die eigentliche Arbeit -- wer
-  // `hidden` traegt, wie viele Spalten die Kachelzeile hat, welche Zeile wo
-  // steht -- macht `sprecherSpalten` bei jedem Lauf von `fit()`, damit es
-  // genau *eine* Stelle gibt, die das entscheidet: auch ein Fensterzug oder
-  // eine Folie mit Medien muss zu derselben Antwort kommen. Hier steht nur
-  // der Anstoss. `medienZeigen` vorweg, weil die Medienzeile ihr `hidden`
-  // selbst fuehrt und die Werkzeugleiste davon abhaengt.
-  //
-  // Woher die Auswahl beim Start kommt (Vorgabe < Typst < Speicher), steht
-  // in `pultVorgaben`; gemerkt wird von den Aufrufern ueber `standMerken`.
   function pultAnwenden() {
-    if (ROLLE !== "speaker" || !LEIB) return;
-    medienZeigen();
-    fit();
-    blattFuellen();
-  }
-
-  // ── Das Blatt "Ansicht anpassen" ──────────────────────────────────────────
-  //
-  // Ein kleines Blatt oben rechts ueber der Ansicht, geoeffnet aus dem Menue
-  // "Mehr" oder ueber `typstage.pult.blatt()`. Nicht modal: die Folie dahinter laeuft
-  // weiter, und jede Aenderung wirkt sofort, sichtbar hinter dem Blatt --
-  // ein "Uebernehmen" gaebe es nur, wenn man die Wirkung nicht saehe.
-  //
-  // Gebaut wird es erst beim ersten Oeffnen. Die meisten Stunden oeffnen es
-  // nie, und ein verstecktes Blatt mit acht Checkboxen waere acht Ziele
-  // mehr fuer die Tabulatortaste, die niemand sieht.
-  var BLATT = null, BLATT_VORHER = null;
-  // Tasten, die im Blatt trotzdem dem Saal gelten. Dieselbe Ueberlegung wie
-  // bei `SAALTASTEN` fuer die Zahlenfelder: wer gerade die Ansicht einstellt
-  // und der Klasse die Tafel zeigen muss, soll mit `b` schwarz schalten
-  // koennen, ohne erst das Blatt zu schliessen. Blaettern ausdruecklich
-  // nicht -- Pfeile und Leertaste bedienen die Knoepfe und Haekchen des
-  // Blattes, und eine Folie, die beim Ankreuzen weiterspringt, waere genau
-  // die Falle, vor der `tippt` schuetzt.
-  // `⇧L` gehoert dazu, obwohl es kein Saalbefehl ist: hell/dunkel stellt man
-  // gern im selben Zug wie die Module, und das Blatt zeigt die Wirkung.
-  var BLATT_SAAL = { b: 1, e: 1, n: 1, L: 1 };
-
-  function blattBauen() {
-    // Am `body` und nicht in der Sprecherbox: die ist ein eigener
-    // Stapelkontext (z 70), und die Buehne, die in ihre Kachel faehrt, liegt
-    // darueber. Ein Blatt in der Box laege unter der Folie, die es oben
-    // rechts gerade nicht verdecken soll, sondern ueberragt.
-    var b = bau("div", "ts-sp-blatt", document.body);
-    b.id = "ts-sp-blatt";
-    b.hidden = true;
-    b.setAttribute("role", "dialog");
-    b.setAttribute("aria-modal", "false");
-    b.setAttribute("aria-labelledby", "ts-sp-blatt-titel");
-    var kopf = bau("div", "ts-sp-blatt-kopf", b);
-    var titel = bau("h2", "ts-sp-blatt-titel", kopf);
-    titel.id = "ts-sp-blatt-titel";
-    titel.textContent = wort("viewTitle", "View");
-    var zu = bau("button", "ts-sp-blatt-zu", kopf);
-    zu.type = "button";
-    wzBild(zu, "zu");
-    zu.title = wort("viewClose", "close") + "  (Esc)";
-    zu.setAttribute("aria-label", wort("viewClose", "close"));
-    zu.addEventListener("click", function () { blattUm(false); });
-
-    // Die drei Voreinstellungen als Knopfreihe. `aria-pressed` traegt die
-    // aktive -- bei einer angepassten Auswahl keine, und die Zeile darunter
-    // sagt es mit einem Wort.
-    var vor = bau("div", "ts-sp-blatt-vor", b);
-    vor.setAttribute("role", "group");
-    vor.setAttribute("aria-label", wort("viewPresets", "presets"));
-    var vk = {};
-    [["full", "presetFull", "Full"], ["lesson", "presetLesson", "Lesson"],
-     ["minimal", "presetMinimal", "Minimal"]].forEach(function (p) {
-      var k = bau("button", "ts-sp-blatt-knopf", vor);
-      k.type = "button";
-      k.dataset.preset = p[0];
-      k.textContent = wort(p[1], p[2]);
-      k.addEventListener("click", function () { voreinstellungSetzen(p[0]); });
-      vk[p[0]] = k;
-    });
-    var stand = bau("div", "ts-sp-blatt-stand", b);
-    stand.setAttribute("aria-live", "polite");
-
-    // Je Modul ein echtes Haekchen mit Label: Klick auf das Wort trifft, der
-    // Bildschirmleser sagt "Kontrollkaestchen, aktiviert", und die
-    // Leertaste schaltet -- alles vom Browser, nichts nachgebaut. `slide`
-    // fehlt, es ist nicht abwaehlbar.
-    var fs = bau("fieldset", "ts-sp-blatt-module", b);
-    bau("legend", "", fs).textContent = wort("viewModules", "show");
-    var kk = {};
-    var namen = {
-      next: ["modNext", "next step"], notes: ["modNotes", "note"],
-      elapsed: ["modElapsed", "elapsed time"], progress: ["modProgress", "slide and step"],
-      target: ["modTarget", "target duration"], clock: ["modClock", "class clock"],
-      tools: ["modTools", "drawing tools"], media: ["modMedia", "media controls"],
-      solution: ["modSolution", "solution button"], values: ["", DW.modValues || "class values"]
-    };
-    PULT_MODULE.forEach(function (m) {
-      if (m === "slide") return;
-      var zeile = bau("label", "ts-sp-blatt-modul", fs);
-      zeile.dataset.modul = m;
-      var c = bau("input", "", zeile);
-      c.type = "checkbox";
-      c.id = "ts-sp-modul-" + m;
-      c.addEventListener("change", function () { if (m === "elapsed" && imKopf()) zeitenUm(false); else modulSetzen(m, c.checked); });
-      bau("span", "ts-sp-blatt-wort", zeile).textContent = wort(namen[m][0], namen[m][1]);
-      var neben = bau("span", "ts-sp-blatt-neben", zeile);
-      kk[m] = { box: c, zeile: zeile, neben: neben };
-    });
-
-    // Wo die Notiz steht.
-    var ortZeile = bau("div", "ts-sp-blatt-ort", b);
-    ortZeile.setAttribute("role", "group");
-    ortZeile.setAttribute("aria-label", wort("viewNotesAt", "note"));
-    bau("span", "", ortZeile).textContent = wort("viewNotesAt", "note");
-    var ok = {};
-    [["side", "notesSide", "right"], ["below", "notesBelow", "below"]].forEach(function (p) {
-      var k = bau("button", "ts-sp-blatt-knopf", ortZeile);
-      k.type = "button";
-      k.dataset.ort = p[0];
-      k.textContent = wort(p[1], p[2]);
-      k.addEventListener("click", function () { notizOrtSetzen(p[0]); });
-      ok[p[0]] = k;
-    });
-
-    var hinweis = bau("p", "ts-sp-blatt-hinweis", b);
-    hinweis.textContent = wort("viewNotStored", "settings are not saved in this browser");
-
-    var rs = bau("button", "ts-sp-blatt-reset", b);
-    rs.type = "button";
-    rs.textContent = wort("viewReset", "reset everything");
-    rs.addEventListener("click", function () {
-      pultZuruecksetzen();
-      hint(wort("viewResetDone", "view reset"));
-    });
-
-    // Im Blatt gehoeren die Tasten dem Blatt. Der grosse Empfaenger haengt
-    // am Fenster in der Blasenphase; `tippt` laesst die Haekchen schon durch
-    // (sie sind `input`), die Knoepfe aber nicht -- Leertaste auf "Schlank"
-    // blaetterte sonst zusaetzlich weiter. `stopPropagation` hier haelt ihn
-    // fuer alle auf. Tab bleibt beim Browser: das Blatt ist nicht modal,
-    // man darf aus ihm heraus.
-    b.addEventListener("keydown", function (e) {
-      if (e.key === "Escape" || (e.key === "," && !e.metaKey && !e.ctrlKey && !e.altKey)) {
-        blattUm(false);
-        e.preventDefault();
-        e.stopPropagation();
-        return;
-      }
-      e.stopPropagation();
-      if (BLATT_SAAL[e.key] && !e.metaKey && !e.ctrlKey && !e.altKey) {
-        e.preventDefault();
-        var k = e.key;
-        setTimeout(function () {
-          document.dispatchEvent(new KeyboardEvent("keydown",
-            { key: k, shiftKey: k === "L", bubbles: true, cancelable: true }));
-        }, 0);
-      }
-    });
-
-    BLATT = { el: b, vor: vk, stand: stand, module: kk, ort: ok, ortZeile: ortZeile, hinweis: hinweis };
-  }
-
-  // Das Blatt nach dem Stand. Laeuft nach jeder Aenderung, auch nach einer
-  // ueber `typstage.pult` von aussen -- die App stellt die Ansicht aus ihrem
-  // Menue, und ein offenes Blatt soll das mitzeigen.
-  function blattFuellen() {
-    if (!BLATT || BLATT.el.hidden) return;
-    for (var p in BLATT.vor) {
-      BLATT.vor[p].setAttribute("aria-pressed", String(PULT_PRESET === p));
-    }
-    BLATT.stand.textContent = PULT_PRESET === "custom"
-      ? wort("presetCustom", "custom") : "";
-    for (var m in BLATT.module) {
-      var e = BLATT.module[m], da = modulDa(m);
-      // Hart abgeschaltet heisst: es gibt das Modul in diesem Deck nicht.
-      // Das Haekchen bleibt stehen, aber grau und mit Grund -- sonst sucht
-      // man es im naechsten Deck und weiss nicht, warum es hier fehlte.
-      // Der Wunsch selbst bleibt unangetastet (siehe `SICHTBAR`).
-      e.box.disabled = !da;
-      e.box.checked = da && !!(m === "elapsed" && imKopf() ? ZEITEN : SICHTBAR[m]);
-      e.zeile.dataset.aus = da ? "" : "1";
-      // Loesungen haben die wenigsten Decks; ohne sie steht hier keine Zeile.
-      // Im Kopf stehen die beiden Zeiten zusammen, also ein Haekchen.
-      e.zeile.hidden = (m === "solution" && !da) || (m === "target" && imKopf());
-      e.neben.textContent = !da
-        ? (m === "notes" ? wort("viewNoNotes", "no notes in this deck")
-                         : wort("viewOff", "switched off in this deck"))
-        : (m === "media" ? wort("viewMediaHint", "only on slides with media") : "");
-    }
-    BLATT.ortZeile.hidden = !modulZeigt("notes");
-    for (var o in BLATT.ort) BLATT.ort[o].setAttribute("aria-pressed", String(NOTIZ_ORT === o));
-    BLATT.hinweis.hidden = !!SPEICHER_FEST;
-  }
-
-  function blattUm(offen) {
-    if (ROLLE !== "speaker" || !gebaut) return false;
-    if (!BLATT) blattBauen();
-    var war = !BLATT.el.hidden;
-    var soll = offen == null ? !war : !!offen;
-    if (soll === war) return soll;
-    if (soll) {
-      klBlatt(false);
-      BLATT_VORHER = document.activeElement;
-      BLATT.el.hidden = false;
-      blattFuellen();
-      mehrLegen();
-      // Der Fokus springt ins Blatt, auf die aktive Voreinstellung, sonst
-      // auf die erste: Tab und Leertaste arbeiten dann sofort hier.
-      var ziel = BLATT.vor[PULT_PRESET] || BLATT.vor.full;
-      try { ziel.focus(); } catch (x) {}
-    } else {
-      var drin = BLATT.el.contains(document.activeElement);
-      BLATT.el.hidden = true;
-      // Zurueck, wo der Fokus herkam -- zum Knopf, wenn einer geklickt
-      // wurde. Sonst liegt er auf dem Leib, und der grosse Empfaenger
-      // bekommt die naechste Taste wieder.
-      if (drin) {
-        var z = BLATT_VORHER;
-        if (z && z !== document.body && document.contains(z) && z.focus) {
-          try { z.focus(); } catch (x) {}
-        } else if (document.activeElement && document.activeElement.blur) {
-          document.activeElement.blur();
-        }
-      }
-      BLATT_VORHER = null;
-    }
-    return soll;
-  }
-
-  // Die Kachelknoten nach der Auswahl ein- und ausblenden. Aufgerufen von
-  // `sprecherSpalten`, *vor* dem Messen: was gemessen wird, muss schon in
-  // seiner neuen Lage stehen.
-  //
-  // Gebaut ist immer alles, versteckt wird mit `hidden` (siehe die Regel
-  // `[data-modul][hidden]` im Stilblatt -- `.ts-sp-kachel` setzt selbst ein
-  // `display`, das Attribut allein wirkte nicht). An den Kacheln haengen
-  // ueber vierzig ungeschuetzte Schreibzugriffe; ein Knoten, der fehlt,
-  // braeuchte an jedem eine Schranke.
-  function pultSichtbarkeit() {
-    if (!LEIB) return;
-    SPRECHERBOX.querySelectorAll("[data-modul]").forEach(function (k) {
-      var id = k.dataset.modul;
-      // Die Medienzeile fuehrt `medienZeigen` (sie haengt auch an der Folie).
-      if (id === "media" || id === "slide") return;
-      var an = modulZeigt(id);
-      if (k.hidden === !an) return;
-      k.hidden = !an;
-    });
-    // Die Kachelzeile zaehlt ihre sichtbaren Kacheln selbst. Abbestellte
-    // Kacheln haengen nicht mehr im Baum und zaehlen damit von allein nicht.
-    var zeile = LEIB.querySelector(".ts-sp-uhren");
-    if (zeile) {
-      var n = 0, letzte = null;
-      for (var c = zeile.firstElementChild; c; c = c.nextElementSibling) {
-        delete c.dataset.allein;
-        if (!c.hidden) { n++; letzte = c; }
-      }
-      zeile.hidden = n === 0 || !!SPRECHERBOX.dataset.flach;
-      // Schmal zu zweit: bei einer ungeraden Zahl (drei) stuende die letzte
-      // allein in ihrer Reihe, rechts daneben eine leere Zelle so gross wie
-      // sie. Sie nimmt dann die ganze Reihe (das Stilblatt wertet die Marke
-      // nur im schmalen Modus aus).
-      if (letzte && n > 2 && n % 2) letzte.dataset.allein = "1";
-      // Breit so viele Spalten wie Kacheln: eine einzelne Klassenuhr fuellt
-      // die Zeile, statt ein Viertel davon zu belegen. Schmal hoechstens
-      // zwei nebeneinander, wie bisher -- drei Kacheln in einem 560 px
-      // breiten Fenster waeren je 180 px, und "TARGET (MIN)" passt nicht.
-      zeile.style.setProperty("--ts-n", String(Math.max(1, n)));
-      zeile.style.setProperty("--ts-n-schmal", String(Math.max(1, Math.min(2, n))));
-    }
-  }
-
-  // Die Klassenuhr ist ausgeblendet und wird doch gebraucht: `t`, `⇧t` oder
-  // eine Ziffer haben das Minutenfeld aufgemacht, oder eine Saaluhr laeuft.
-  // Ein Feld, in das man tippt, ohne es zu sehen, ist eine Falle, und eine
-  // Uhr, deren Rest man am Pult nicht ablesen kann, eine halbe. Also steht
-  // die Kachel so lange da und geht danach von selbst wieder. Nur bei einem
-  // Wechsel wird umgebaut: `uhrZeigen` laeuft oft.
-  function uhrVoruebergehend() {
-    if (ROLLE !== "speaker" || !ELN.uhrFeld) return;
-    var offen = ELN.uhrFeld.style.display !== "none";
-    var soll = (offen || SAAL_SEK > 0) ? 1 : 0;
-    if (soll === UHR_VORUEBER) return;
-    UHR_VORUEBER = soll;
-    if (gebaut && !SICHTBAR.clock) pultAnwenden();
-  }
-
-  // Die Zieldauer, voruebergehend: an mit `d` (vor dem Fokus), aus, sobald
-  // das Feld ihn wieder abgibt -- Enter, Escape, Tab oder ein Klick daneben.
-  function zielVoruebergehend(an) {
-    var soll = an ? 1 : 0;
-    if (soll === ZIEL_VORUEBER) return;
-    ZIEL_VORUEBER = soll;
-    if (gebaut && !SICHTBAR.target && !imKopf()) pultAnwenden();
+    if (ROLLE === "speaker" && LEIB) fit();
   }
 
   // ── Kopf, Leiste und Menue ────────────────────────────────────────────────
@@ -9510,7 +9196,8 @@
   // man im Stehen braucht; alles Seltene liegt hinter "Mehr". Was ein Knopf hier
   // tut, tut er ueber seine Taste (`tasteSenden`): so gibt es fuer jede Wirkung
   // genau einen Weg.
-  function gross(t) { return t ? t.charAt(0).toUpperCase() + t.slice(1) : ""; }
+  function gross(t) { return t && !/^iP/.test(t) ? t.charAt(0).toUpperCase() + t.slice(1) : t || ""; }
+  // Ein Knopf darf die Taste schicken, die er ersetzt: dieselbe Handlung, ein Weg.
   function tasteSenden(k, um) {
     document.dispatchEvent(new KeyboardEvent("keydown",
       { key: k, shiftKey: !!um, bubbles: true, cancelable: true }));
@@ -9523,379 +9210,391 @@
     k.addEventListener("click", tun);
     return k;
   }
-  // Leertaste und Eingabe auf einem Knopf druecken den Knopf und blaettern nicht
-  // zugleich.
+  // Ein Knopf mit dem Fokus loest auf Leertaste selbst aus. Liefe sie weiter
+  // ans Fenster, blaetterte sie zugleich.
   function knopfTasten(e) {
     if ((e.key === " " || e.key === "Enter") && (e.target.tagName === "BUTTON" || e.target.type === "color")) e.stopPropagation();
   }
 
-  function kopfBauen() {
-    var k = ELN.kopf = bau("div", "ts-sp-kopf", SPRECHERBOX);
-    ELN.kopfplatz = bau("div", "ts-sp-kopfplatz", k);
-    ELN.kopfplatz.hidden = true;
-    schildBauen();
-    ELN.ort = bau("div", "ts-sp-ort", k);
-    ELN.ort.dataset.modul = "progress";
-    ELN.saalKnopf = knopfBauen(k, "", "", saalAuf, "ts-sp-saal");
-    ELN.saalWort = ELN.saalKnopf.firstChild;
-    ELN.saalKnopf.setAttribute("aria-live", "polite");
-    ELN.kopfzeiten = bau("div", "ts-sp-kopfzeiten", k);
-    // Beim Schreiben steht hier statt der Uhr der Weg hinaus. Jeder Klick in den
-    // Kopf schliesst das Feld, und erst danach ordnet er sich um.
-    knopfBauen(k, "haken", TB_WORTE.done || "Done", function () {}, "ts-sp-kn ts-sp-fertig");
-    k.addEventListener("mousedown", function (e) { if (TB_OFFEN) e.preventDefault(); });
-    k.addEventListener("click", function () { tbZu(); });
-    ELN.kopfzeit = bau("div", "ts-sp-kopfzeit", k);
+  // ── Feste Knoepfe ─────────────────────────────────────────────────────────
+  //
+  // Einmal gebaut, von `seiteLegen` an ihren Platz gelegt. Danach aendern sich
+  // nur Attribute, Zeichen und Zahl (`knopfStand`): Unter einem liegenden
+  // Finger verschwindet kein Knopf. `oft` heisst, zweimal schnell getippt ist
+  // zweimal gemeint.
+  function platzKnopf(wohin, id, zeichen, text, name, tun, oft) {
+    var k = ELN.k[id] = bau("button", "ts-sp-fk", wohin), o = bau("span", "ts-sp-o", k);
+    k.type = "button";
+    k.dataset.k = id;
+    if (oft) k.dataset.oft = "1";
+    if (zeichen) { wzBild(o, zeichen); k.dataset.zeichen = zeichen; }
+    bau("b", "", o);
+    if (text) bau("span", "ts-sp-w", k).textContent = text;
+    k.title = name || text;
+    if (name) k.setAttribute("aria-label", name.replace(/  \(.*/, ""));
+    k.addEventListener("click", tun);
+    return k;
   }
-  function kopfTippt() {
-    if (TB_OFFEN) ELN.kopf.dataset.tippt = "1"; else delete ELN.kopf.dataset.tippt;
-  }
-  // "Folie 2/6 · Schritt 3/4", die Schritte dieser Folie.
-  function ortZeigen(si) {
-    var o = ELN.ort, viele = 0, hier = 0;
-    STEPS.forEach(function (s, i) { if (s.slide === si) { viele++; if (i <= current) hier++; } });
-    o.textContent = "";
-    var teil = function (name, a, b) {
-      o.appendChild(document.createTextNode(gross(name) + " "));
-      bau("b", "", o).textContent = a;
-      o.appendChild(document.createTextNode("/" + b));
-    };
-    teil(wort("slide", "slide"), si + 1, SLIDES.length);
-    if (viele > 1) {
-      o.appendChild(document.createTextNode(" \u00b7 "));
-      teil(wort("step", "step"), hier, viele);
+  // `an`, `saal` (die Klasse sieht es), `rahmen` (naechster Schritt), `aus`.
+  function knopfStand(id, s) {
+    var k = ELN.k[id];
+    if (!k) return;
+    if (k.disabled !== !!s.aus) k.disabled = !!s.aus;
+    if (s.an != null) k.setAttribute("aria-pressed", String(!!s.an));
+    k.toggleAttribute("data-saal", !!s.saal);
+    k.toggleAttribute("data-rahmen", !!s.rahmen);
+    var o = k.firstChild, zahl = o.lastChild;
+    if (s.zahl != null && zahl.textContent !== s.zahl) zahl.textContent = s.zahl;
+    if (s.zeichen && k.dataset.zeichen !== s.zeichen) {
+      o.replaceChild(wzBild(null, s.zeichen), o.firstChild);
+      k.dataset.zeichen = s.zeichen;
     }
   }
 
+  // ── Der Kopf: Klasse, was die Klasse sieht, Uhrzeit ───────────────────────
+  function kopfBauen() {
+    var k = ELN.kopf = bau("div", "ts-sp-kopf", SPRECHERBOX);
+    schildBauen();
+    ELN.saalKnopf = knopfBauen(k, "schirm", "", saalAuf, "ts-sp-saal");
+    ELN.saalWort = ELN.saalKnopf.lastChild;
+    ELN.saalKnopf.setAttribute("aria-live", "polite");
+    ELN.kopfzeit = bau("div", "ts-sp-kopfzeit", k);
+  }
+
+  // ── Die Bildzeile: Sie bedient das Bild darueber ──────────────────────────
+  function zeileBauen() {
+    var z = ELN.zeile = bau("div", "ts-sp-zeile", LEIB);
+    function k(id, zeichen, text, name, tun, oft) { return platzKnopf(z, id, zeichen, text, name, tun, oft); }
+    var f = k("folien", "folien", "", pw("allSlides") + "  (o)", function () { tasteSenden("o"); });
+    f.removeAttribute("aria-label");
+    ELN.ort = bau("span", "ts-sp-ort", f);
+    k("mzurueck", "rueck", "", "\u221210 s  (j)", function () { medienEins(-10); }, 1);
+    k("mspiel", "spiel", "", pw("play") + " / " + pw("pause") + "  (k)", function () { medienEins(0); }, 1);
+    k("mvor", "vor", "", "+10 s  (l)", function () { medienEins(10); }, 1);
+    k("medien", "mehr", "", pw("media"), function () { blattUm("medien"); });
+    if (TAFEL_EL) {
+      k("tvor", "links", "", pw("boardPrev"), function () { tafelUmblaettern(-1); }, 1);
+      var n = k("tname", "", "", "", function () { blattUm("tafeln"); });
+      n.textContent = "";
+      ELN.tafelNr = bau("b", "", n); ELN.tafelZu = bau("span", "ts-sp-w", n);
+      k("tnach", "rechts", "", pw("boardNext"), function () { tafelUmblaettern(1); }, 1);
+      k("papier", "karo", pw("paper"), "", function () { blattUm("tafeln"); });
+      k("neu", "plus", pw("new"), "", tafelNeu);
+    }
+    k("fkleiner", "am", pw("field"), TB_WORTE.smaller || "smaller text", function () { tbZoom(-1); }, 1);
+    k("fgroesser", "ap", pw("field"), TB_WORTE.bigger || "larger text", function () { tbZoom(1); }, 1);
+    k("fschrift", "schrift", "", TB_WORTE.font || "change font", tbSchrift, 1);
+    k("fleeren", "", TB_WORTE.clear || "Clear", "", tbLeeren);
+    k("ffertig", "", TB_WORTE.done || "Done", "", function () { tbZu(); });
+    // Beim Schreiben behaelt das Feld den Fokus.
+    z.addEventListener("mousedown", function (e) { e.preventDefault(); });
+  }
+
+  // ── Die Leiste: Zeichenreihe, Folienreihe, Hauptreihe ─────────────────────
   function leisteBauen() {
-    var w = ELN.wzTraeger = bau("div", "ts-sp-kachel ts-sp-werkzeugleiste", LEIB);
-    // Ein Klick nimmt hier keinen Fokus, und ein offenes Eingabefeld gibt seinen
-    // ab, wie bei jedem Klick daneben. Der Zeitregler braucht ihn.
+    var w = ELN.wzTraeger = bau("div", "ts-sp-leiste", LEIB);
+    // Ein Klick hier darf den Fokus nicht behalten, sonst antwortete danach der
+    // Knopf auf die Leertaste und nicht das Deck.
     w.addEventListener("mousedown", function (ev) {
-      if (ev.target.tagName === "INPUT") return;
       ev.preventDefault();
       if (document.activeElement) document.activeElement.blur();
     });
-    ELN.zusatz = bau("div", "ts-sp-zusatzzeile", w);
-    var f = ELN.wzKasten = bau("div", "ts-sp-werkzeug", w);
-    var pfeil = function (klasse, zeichen, name, taste) {
-      var k = knopfBauen(f, zeichen, "", function () { tasteSenden(taste); }, "ts-sp-bl " + klasse);
-      k.setAttribute("aria-label", name);
-      k.title = name;
-      return k;
-    };
-    pfeil("ts-sp-zurueck", "links", wort("back", "Back"), "ArrowLeft");
-    var wz = bau("div", "ts-sp-wahl", f);
-    var knopf = function (zeichen, name, taste, tun) {
-      var k = knopfBauen(wz, zeichen, gross(name), tun, "ts-sp-wz");
-      k.title = gross(name) + "  (" + taste + ")";
-      return k;
-    };
-    var stift = knopf("stift", wort("pen", "pen"), "m", function () {
-      modusSetzen(MODUS === "stift" ? "zeiger" : "stift");
+    // Wer das Werkzeug mit dem Finger nimmt, will es mit dem Finger benutzen. Setzt der
+    // Stift wieder auf, gilt der Finger wieder als Ballen.
+    addEventListener("pointerdown", function (ev) {
+      if (PEN_DA && ev.pointerType === "touch" && ev.target.closest && ev.target.closest("[data-wz],.ts-sp-tupf")) { PEN_DA = false; leisteMalen(); }
+    }, true);
+    ELN.haar = [bau("i", "ts-sp-haar", w), bau("i", "ts-sp-haar", w)];
+    function k(id, zeichen, text, name, tun, oft) { return platzKnopf(w, id, zeichen, text, name, tun, oft); }
+    k("zurueck", "links", "", wort("back", "Back"), function () { tasteSenden("ArrowLeft"); }, 1).classList.add("ts-sp-bl", "ts-sp-zurueck");
+    k("stift", "stift", pw("pen"), pw("pen") + "  (m)", modusUm).dataset.wz = "stift";
+    if (TAFEL_EL) k("tafel", "tafel", pw("board"), pw("board") + "  (\u21e7B)", tafelTaste);
+    k("schwarz", "dunkel", pw("black"), pw("black") + "  (b)", function () { tasteSenden("b"); }).classList.add("ts-sp-schwarz");
+    k("mehr", "mehr", pw("more"), pw("more") + "  (,)", function () { blattUm("mehr"); });
+    [0, 1, 2, 3].forEach(function (i) {
+      var t = k("f" + i, "", "", NW.pens[i] + "  (c)", function () { farbeNehmen(i); modusSetzen(MALWERK); }, 1);
+      t.classList.add("ts-sp-tupf");
+      bau("i", "", t);
     });
-    stift.dataset.wz = "stift";
-    stift.dataset.modul = "tools";
-    if (TAFEL_EL) {
-      ELN.tafelKnopf = knopf("tafel", wort("board", "board"), "\u21e7B", tafelTaste);
-      ELN.tafelKnopf.dataset.modul = "tools";
+    k("marker", "marker", "", pw("marker") + "  (\u21e7M)", markerUm).dataset.wz = "marker";
+    k("radier", "radier", "", pw("eraser"), function () { modusSetzen(MODUS === "radier" ? "stift" : "radier"); }).dataset.wz = "radier";
+    k("undo", "undo", "", pw("undo") + "  (z)", tinteZurueck, 1);
+    k("zeichnen", "regler", "", pw("drawSet"), function () { blattUm("zeichnen"); });
+    k("luecke", "luecke", pw("gap"), "", function () {
+      var x = lueckenHier().filter(function (x) { return x.da && !x.auf; })[0];
+      if (x) eintragSetzen("luecken", x.n, { auf: true });
+    }, 1);
+    k("werte", "tab", dw("title"), "", function () { if (SA_AUF) saZu(); else saUm(true, saDran()); });
+    k("ergebnis", "schirm", dw("result"), "", saErgebnis).dataset.t = "zeig";
+    k("uhr", "zeit", pw("clock"), pw("clock") + "  (t)", function () { blattUm("uhr"); });
+    k("weiter", "rechts", "", wort("forward", "Next"), function () { tasteSenden("ArrowRight"); }, 1).classList.add("ts-sp-bl", "ts-sp-weiter");
+  }
+
+  // Setzt nur Zustaende, keine Lagen. Darf beliebig oft kommen.
+  function leisteMalen() {
+    if (!gebaut || !PLAN || current < 0) return;
+    var k = ELN.k, l = lueckenHier(), auf = l.filter(function (x) { return x.auf; }).length, m = strichMenge();
+    knopfStand("zurueck", { aus: !current && !TAFEL });
+    knopfStand("stift", { an: MODUS === "stift" });
+    knopfStand("tafel", { an: !!TAFEL });
+    knopfStand("schwarz", { an: SCHWARZ, saal: SCHWARZ });
+    knopfStand("mehr", { an: BLATT_NAME === "mehr" });
+    var mk = MALWERK === "marker", f = mk ? MARKER : farben();
+    for (var i = 0; i < 4; i++) {
+      var t = k["f" + i], n = (mk ? NW.markers : NW.pens)[i];
+      if (f[i]) t.lastChild.style.background = f[i];
+      t.toggleAttribute("data-eckig", mk);
+      if (t.getAttribute("aria-label") !== n) { t.setAttribute("aria-label", n); t.title = n + "  (c)"; }
+      knopfStand("f" + i, { an: MODUS === MALWERK && i === (mk ? MFARBE : FARBE), aus: !f[i] });
     }
-    ELN.schwarzKnopf = knopf("dunkel", wort("black", "black"), "b", function () { tasteSenden("b"); });
-    ELN.schwarzKnopf.classList.add("ts-sp-schwarz");
-    ELN.mehrKnopf = knopf("mehr", wort("more", "more"), ",", function () { mehrUm(); });
-    ELN.mehrKnopf.setAttribute("aria-haspopup", "menu");
-    ELN.mehrKnopf.setAttribute("aria-expanded", "false");
+    knopfStand("marker", { an: MODUS === "marker" });
+    knopfStand("radier", { an: MODUS === "radier" });
+    knopfStand("undo", { aus: !m.l.length && !korbLetzter(ST, m.an).length });
+    knopfStand("zeichnen", { an: BLATT_NAME === "zeichnen" });
+    var dran = l.filter(function (x) { return x.da && !x.auf; })[0];
+    if (k.luecke) { k.luecke.title = dran ? lueckenName(dran.el) : pw("gap"); k.luecke.setAttribute("aria-label", k.luecke.title); }
+    knopfStand("luecke", { zahl: l.length ? auf + "/" + l.length : "", aus: !dran });
+    var lauft = SAAL_SEK > 0, drueber = lauft && !GETRENNT && SAAL_REST < 0;
+    // Laeuft die Uhr, steht der Rest auch am Pult, selbst bei ausgeblendeter Uhr.
+    da(k.uhr, modulZeigt("clock") || lauft);
+    knopfStand("uhr", { an: BLATT_NAME === "uhr", saal: lauft && !SCHWARZ,
+      zahl: !lauft ? "" : GETRENNT ? "\u2014" : (SAAL_REST < 0 ? "+" : "") + mmss(Math.abs(SAAL_REST)) });
+    // Die Ueberzeit sieht die Lehrkraft so deutlich wie die Klasse.
+    k.uhr.toggleAttribute("data-ueber", drueber);
+    k.uhr.setAttribute("aria-label", drueber ? wort("over", "over") : pw("clock"));
+    werteStand();
+    lageZeigen();
 
-    // Farben, Radierer, Strich weg: nur solange der Stift gilt. Das Schwarz der
-    // Reihe ist auf der dunklen Leiste an seinem Ring zu erkennen.
-    var p = ELN.palette = bau("div", "ts-sp-palette", f);
-    p.dataset.modul = "tools";
-    ELN.tupf = farben(0).slice(0, EIGEN.f ? -1 : undefined).map(function (farbe, i) { return tupfBauen(i); });
-    var klein = function (zeichen, name, taste, tun) {
-      var k = knopfBauen(p, zeichen, "", tun, "ts-sp-tat");
-      k.setAttribute("aria-label", name);
-      k.title = name + (taste ? "  (" + taste + ")" : "");
-      return k;
-    };
-    ELN.plus = klein("plus", wort("penMore", "more pen colours"), "", function (e) {
-      farbwahlUm();
-      // Mit der Tastatur geoeffnet: Der Fokus geht mit hinein und kommt zurueck.
-      if (FARBWAHL && e && !e.detail) { FARBWAHL.tsTaste = 1; FARBWAHL.querySelector("button").focus(); }
-    });
-    ELN.plus.setAttribute("aria-haspopup", "dialog");
-    var rad = klein("radier", gross(wort("erase", "eraser")), "", function () {
-      modusSetzen(MODUS === "radier" ? "stift" : "radier");
-    });
-    rad.dataset.wz = "radier";
-    klein("undo", wort("undoStroke", "undo last stroke"), "z", tinteZurueck);
-    ELN.werkzeug = { stift: stift, radier: rad };
+    var n = tafelListe(), t = n.indexOf(TAFEL), art = TB_OFFEN ? "text" : TAFEL ? "tafel" : "folie";
+    var med = art === "folie" && modulZeigt("media") && medienHier().length > 0, klein = art === "folie" && !med;
+    da(k.folien, art === "folie" && modulZeigt("progress"));
+    ["mzurueck", "mspiel", "mvor", "medien"].forEach(function (id) { da(k[id], med); });
+    ["tvor", "tname", "tnach", "papier", "neu"].forEach(function (id) { da(k[id], art === "tafel"); });
+    ["fkleiner", "fgroesser", "fleeren", "ffertig"].forEach(function (id) { da(k[id], art === "text"); });
+    da(k.fschrift, art === "text" && !!TB_OFFEN.dataset.tbAlt);
+    var kasten = art === "text" && TB_OFFEN.matches(".ts-textbox");
+    ["fkleiner", "fgroesser", "fleeren"].forEach(function (id) { knopfStand(id, { aus: !kasten }); });
+    da(ELN.vorBild, modulZeigt("next") && (PLAN.vorn || klein));
+    da(ELN.info, PLAN.vorn || klein);
+    if (med) { var x = medienEiner(); knopfStand("mspiel", { zeichen: x.paused ? "spiel" : "pause", aus: x.failed }); }
+    // Startet ein Film nicht, steht der Grund im Blatt und das „!“ an dessen Knopf.
+    knopfStand("medien", { an: BLATT_NAME === "medien", zahl: med && medienHier().some(function (m) { return m.warnt; }) ? "!" : "" });
+    if (art === "tafel") {
+      var e = ST.dok.tafeln[TAFEL] || {}, zu = pw("boardTo", SCHLUESSEL.indexOf(e.nach) + 1), wie = pw("boardOf", t + 1, n.length);
+      ELN.tafelNr.textContent = wie; ELN.tafelZu.textContent = zu;
+      k.tname.title = wie + ", " + zu;
+      knopfStand("tvor", { aus: t < 1 }); knopfStand("tnach", { aus: t >= n.length - 1 });
+      knopfStand("papier", { an: BLATT_NAME === "tafeln", zeichen: e.grund === "leer" ? "blanko" : e.grund || "karo" });
+      knopfStand("neu", { aus: !tafelVoll(TAFEL) });
+    }
 
-    ELN.objekt = bau("div", "ts-sp-objekt", f);
-    pfeil("ts-sp-weiter", "rechts", wort("forward", "Next"), "ArrowRight");
-    objektplatz("tafel", 20, function (o) { ELN.tafel = o; }, function () { return !!TAFEL; });
-    objektplatz("luecken", 30, function (o) { ELN.luecken = o; }, function () { return !SA_AUF && lueckenHier().length > 0; });
-    if (DA.length) objektplatz("werte", 40, function (o) { ELN.werteTeil = o; }, function () { return modulZeigt("values") && !!saName(); });
-    objektplatz("medien", 90, function (o) {
-      MEDIEN_ZEILE = bau("div", "ts-sp-medien", o);
-      MEDIEN_ZEILE.dataset.modul = "media";
-      MEDIEN_ZEILE.hidden = true;
-    }, function () { return !!MEDIEN_ZEILE && !MEDIEN_ZEILE.hidden; });
-    objektplatz("zurueck", 10, function (o) {
-      ELN.zurueckWort = bau("span", "", o);
-      knopfBauen(o, "", wort("bringBack", "Bring back"), zurueckTun);
-    }, function () { return !!ZURUECK_TUN && !TAFEL; });
+    knopfStand("loesung", { an: LSG_AUF, aus: !loesungDa(folieHier()) });
+    knopfStand("auge", { an: ZU });
+    knopfStand("gross", { an: GROSS, zeichen: GROSS ? "klein" : "gross" });
+    blattMalen();
   }
-  function tupfBauen(i) {
-    var n = NW.pens[i] || gross(wort("pen", "pen")) + " " + (i + 1);
-    var t = knopfBauen(ELN.palette, "", "", function () { farbeNehmen(i); modusSetzen("stift"); }, "ts-sp-tupf");
-    t.setAttribute("aria-label", n);
-    t.title = n + "  (c)";
-    return t;
+  function ortZeigen(si) {
+    var viele = 0, hier = 0, eng = PLAN && (PLAN.form === "handy" || PLAN.form === "flach");
+    STEPS.forEach(function (s, i) { if (s.slide === si) { viele++; if (i <= current) hier++; } });
+    ELN.ort.innerHTML = "";
+    ELN.ort.appendChild(document.createTextNode(pw("slide") + " "));
+    bau("b", "", ELN.ort).textContent = si + 1;
+    ELN.ort.appendChild(document.createTextNode("/" + SLIDES.length + (eng ? "\n" : " \u00b7 ") + pw("step") + " " + hier + "/" + viele));
+  }
+  function tafelUmblaettern(um) {
+    var t = tafelListe(), i = t.indexOf(TAFEL) + um;
+    if (t[i]) tafelOeffnen(t[i]);
   }
 
-  // ── Die eigene Farbe in der Leiste ────────────────────────────────────────
+  // Die Knoepfe der Bildzeile gelten dem Film, den man zuletzt bedient hat.
+  var MEDIUM = null;
+  function medienEiner() {
+    var l = medienHier();
+    return l.filter(function (m) { return m.id === MEDIUM; })[0] || l.filter(function (m) { return !m.klang; })[0] || l[0];
+  }
+  function medienEins(um) {
+    var m = medienEiner();
+    if (m) medienBefehl(um ? { id: m.id, action: "seek", time: m.time + um } : { id: m.id, action: "toggle" });
+  }
+
+  // ── Farben ────────────────────────────────────────────────────────────────
   //
-  // Hinter den festen Farben ein "+": sechs weitere und "Eigene Farbe …". Was man
-  // waehlt, steht danach als Knopf davor und gilt sofort.
-  var FARBWAHL = null;
-  function eigenZeigen() {
-    var da = ELN.tupf && ELN.tupf[ELN.tupf.length - 1], hat = da && da.dataset.eigen;
-    if (!da) return;
-    if (EIGEN.f && !hat) {
-      da = tupfBauen(ELN.tupf.length);
-      da.dataset.eigen = "1";
-      ELN.palette.insertBefore(da, ELN.plus);
-      ELN.tupf.push(da);
-    } else if (!EIGEN.f && hat) {
-      if (FARBE === ELN.tupf.length - 1) FARBE = 0;
-      ELN.tupf.pop().remove();
-    }
-    farbeSetzen(FARBE);
-    if (gebaut && !!EIGEN.f === !hat) fit();
-  }
-  // `fest` erst, wenn die Wahl steht: Der Farbwaehler meldet auf dem Weg dahin
-  // jede Farbe, ueber die der Finger faehrt.
+  // Vier Plaetze. Eine weitere oder eigene Farbe steht auf dem vierten.
   function eigenSetzen(f, fest) {
     EIGEN = { f: f, t: Math.max(Date.now(), EIGEN.t + 1), neu: 1, offen: !fest };
-    eigenZeigen();
-    if (f) { farbeSetzen(ELN.tupf.length - 1); if (MODUS !== "stift") modusSetzen("stift"); }
+    if (f) { if (MODUS !== "stift") modusSetzen("stift"); farbeSetzen(Math.min(3, farben().length - 1)); }
+    else farbeSetzen(FARBE);
     if (!fest) return;
     eigenMerken();
     sende("stift", eigenDraht());
     if (f) farbeNehmen(FARBE);
   }
-  // Eine Farbe von Hand. Eine selbst gemischte kann auf dieser Folie untergehen.
+  // Eine Farbe des Werkzeugs, das die Leiste zeigt.
   function farbeNehmen(i) {
+    if (MALWERK === "marker") { MFARBE = i % 4; leisteMalen(); return; }
     farbeSetzen(i);
     if (EIGEN.f && FARBE === farben().length - 1 && kontrast(farben()[FARBE], stiftGrund()) < 1.5) {
       hint(wort("penFaint", "hard to see on this slide"));
     }
   }
-  function farbwahlUm(offen) {
-    var soll = offen == null ? !FARBWAHL : offen;
-    if (!soll) {
-      if (!FARBWAHL) return false;
-      var a = document.activeElement;
-      if (a && FARBWAHL.contains(a)) { if (FARBWAHL.tsTaste) ELN.plus.focus(); else a.blur(); }
-      FARBWAHL.remove(); FARBWAHL = null;
-      delete ELN.plus.dataset.an;
-      ELN.plus.setAttribute("aria-expanded", "false");
-      if (EIGEN.offen) eigenSetzen(EIGEN.f, true);
-      return true;
-    }
-    if (FARBWAHL) return true;
-    tafelUm(false); mehrUm(false); blattUm(false); klBlatt(false);
-    var w = FARBWAHL = schwebend("ts-sp-farbwahl", wort("penMore", "more pen colours")), g = grundArt(stiftGrund());
-    w.setAttribute("role", "dialog");
-    var reihe = bau("div", "ts-sp-farbreihe", w);
-    WAHLFARBEN.forEach(function (x) {
-      var n = g && x[4] || x[0], t = knopfBauen(reihe, "", "", function () { farbwahlUm(false); eigenSetzen(x[1], true); }, "ts-sp-tupf");
-      t.style.setProperty("--tupf", x[1 + g]);
-      t.title = gross(wort(n[0], n[1]));
-      t.setAttribute("aria-label", t.title);
-      t.setAttribute("aria-pressed", String(x[1] === EIGEN.f));
-      if (x[1] === EIGEN.f) t.dataset.an = "1";
-    });
-    var liste = bau("div", "ts-sp-mehrgruppe", w), z = bau("label", "ts-sp-mehrpunkt ts-sp-farbeigen", liste);
-    bau("span", "", z).textContent = wort("penOwn", "Own colour …");
-    var feld = bau("input", "", z);
-    feld.type = "color";
-    feld.value = farben()[FARBE].slice(0, 7);
-    feld.addEventListener("input", function () { eigenSetzen(feld.value); });
-    // Safari meldet `change` nach jedem Griff, mit offenem Farbwaehler: Die
-    // Auswahl bleibt darum stehen, bis man woanders hin tippt oder schreibt.
-    feld.addEventListener("change", function () { eigenSetzen(feld.value, true); });
-    if (EIGEN.f) knopfBauen(liste, "", wort("penRemove", "Remove own colour"), function () {
-      farbwahlUm(false); eigenSetzen(null, true);
-    }, "ts-sp-mehrpunkt");
-    ELN.plus.dataset.an = "1";
-    ELN.plus.setAttribute("aria-expanded", "true");
-    farbwahlLegen();
-    return true;
-  }
-  // Ueber dem "+", am Rand entlang geschoben.
-  function farbwahlLegen() {
-    if (!FARBWAHL) return;
-    var r = ELN.plus.getBoundingClientRect(), b = FARBWAHL.offsetWidth;
-    if (!r.width) { farbwahlUm(false); return; }
-    FARBWAHL.style.left = Math.max(RAND, Math.min(innerWidth - RAND - b, r.left + r.width / 2 - b / 2)) + "px";
-    FARBWAHL.style.bottom = (innerHeight - ELN.wzTraeger.getBoundingClientRect().top + LUFT) + "px";
-  }
 
-  // Die Leiste auf ihre Hoehe bringen. Hochkant, und wo die Breite sonst nicht
-  // reicht, stehen Farben und Objekt in einer eigenen Zeile darueber.
-  function leisteStellen(b, h, hoch) {
-    var f = ELN.wzKasten, z = ELN.zusatz;
-    var fh = FORM_APP ? 56 : h <= 520 ? 48 : h < 760 ? 56 : b > 1300 ? 60 : 72;
-    SPRECHERBOX.style.setProperty("--fh", fh + "px");
-    lageZeigen();                      // das kurze Wort haengt an der Breite
-    var oben = hoch;
-    var hin = function () {
-      var ziel = oben ? z : f;
-      if ((ELN.palette.parentNode || ziel) === ziel && ELN.objekt.parentNode === ziel) return;
-      if (ELN.palette.parentNode) ziel.insertBefore(ELN.palette, oben ? null : f.lastChild);
-      ziel.insertBefore(ELN.objekt, oben ? null : f.lastChild);
-    };
-    var palette = MODUS !== "zeiger" && modulZeigt("tools");
-    ELN.palette.style.display = palette ? "" : "none";
-    // Gemessen wird gleich, also gelten die neue Form und Breite schon jetzt.
-    ELN.wzTraeger.dataset.form = hoch ? "hoch" : "quer";
-    if (SPRECHERBOX.dataset.notizort === "side") legen(ELN.wzTraeger, [RAND, 0, b - 2 * RAND, 0]);
-    if (!hoch) {
-      hin();
-      // Reicht es knapp nicht, geht zuerst das Wort neben dem Knopf.
-      // Dann das Objekt, und erst zuletzt die Farben: Die sollen beim Schreiben
-      // liegen bleiben, wo die Hand sie sucht.
-      delete f.dataset.knapp;
-      var eng = function () { return f.scrollWidth > f.clientWidth + 1; };
-      if (eng()) {
-        f.dataset.knapp = "1";
-        if (eng() && !ELN.objekt.hidden) z.appendChild(ELN.objekt);
-        oben = eng();
-      }
-    }
-    if (oben) hin();
-    z.hidden = !(oben && palette || !ELN.objekt.hidden && ELN.objekt.parentNode === z);
-    delete z.dataset.knapp;
-    if (!z.hidden && z.scrollWidth > z.clientWidth + 1) z.dataset.knapp = "1";
-    return fh + (z.hidden ? 0 : 70);
-  }
-
-  // ── Der Objektplatz ───────────────────────────────────────────────────────
-  //
-  // Ein Platz in der Leiste, links neben Weiter, fuer das, was gerade zu dieser
-  // Folie gehoert: Medien heute, Luecken und Werte spaeter. Es steht immer nur
-  // eines da, das mit dem kleinsten Rang.
-  //
-  //   objektplatz(id, rang, bauen, zeigen)
-  //     bauen(knoten)  einmal: fuellt den eigenen Kasten
-  //     zeigen()       gehoert es gerade hierher?
-  //   objektZeigen()   nach jeder Aenderung daran, gefolgt von `fit()`
-  var OBJEKTE = [];
-  function objektplatz(id, rang, bauen, zeigen) {
-    if (!ELN.objekt) return false;
-    var o = bau("div", "ts-sp-objektteil", ELN.objekt);
-    o.dataset.objekt = id;
-    o.hidden = true;
-    bauen(o);
-    OBJEKTE.push({ id: id, rang: rang, el: o, zeigen: zeigen });
-    OBJEKTE.sort(function (a, b) { return a.rang - b.rang; });
-    objektZeigen();
-    return true;
-  }
-  function objektZeigen() {
-    var da = false;
-    OBJEKTE.forEach(function (o) {
-      var an = !da && !!o.zeigen();
-      o.el.hidden = !an;
-      if (an) da = true;
-    });
-    if (ELN.objekt) ELN.objekt.hidden = !da;
-  }
-  // Acht Sekunden lang zurueckzuholen, was eine Taste weggenommen hat.
-  var ZURUECK_TUN = null, ZURUECK_FRIST = 0;
-  function zurueckAnbieten(sagen, tun) {
-    clearTimeout(ZURUECK_FRIST);
-    ZURUECK_TUN = tun;
-    ELN.zurueckWort.textContent = sagen;
-    ZURUECK_FRIST = setTimeout(function () { objektWeg("zurueck"); }, 8000);
-    objektStand(); objektZeigen(); fit();
-  }
-  function zurueckTun() {
-    var t = ZURUECK_TUN;
-    objektWeg("zurueck");
-    if (t) t();
-  }
-  function objektWeg() {
-    if (!ZURUECK_TUN) return;
-    clearTimeout(ZURUECK_FRIST);
-    ZURUECK_TUN = null;
-    objektStand(); objektZeigen(); fit();
-  }
+  // ── Zuruecknehmen ─────────────────────────────────────────────────────────
+  // `r`: Die Stunde faengt neu an. Das Vorige liegt bereit, bis das Blatt es holt.
+  var STUNDE_ALT = 0;
   function stundeZurueck() {
+    if (!UHR_START && !STUNDE_ALT) return;
     var alt = UHR_START;
-    UHR_START = 0; sprecherUhr(); standMerken();
-    if (alt) zurueckAnbieten(wort("resetDone", "Reset"), function () {
-      UHR_START = alt; sprecherUhr(); standMerken();
-    });
-    return "";
-  }
-  function tinteRaeumen() {
-    var m = strichMenge(), st = ST;
-    if (!m.l.length) return;
-    tinteLeeren();
-    // Genau diese Striche, auch wenn inzwischen wieder jemand malt.
-    var weg = nachfolger(korbLetzter(st, m.an));
-    zurueckAnbieten(wort("inkCleared", "Cleared"), function () {
-      if (ST === st) tinteSenden({ b: "zurueck", striche: weg });
-    });
+    UHR_START = alt ? 0 : STUNDE_ALT; STUNDE_ALT = alt;
+    sprecherUhr(); standMerken();
   }
 
-  // ── "Mehr" ────────────────────────────────────────────────────────────────
+  // ── Das Blatt ─────────────────────────────────────────────────────────────
   //
-  // Was man selten braucht, mit Zeichen, Wort und Taste. Es liegt ueber der
-  // Notiz und nie ueber der Folie. Ein Eintrag ist
-  //   {gruppe, zeichen, wort, taste, tun, da?, an?}
-  // `da()` entscheidet, ob er dasteht, `an()`, ob er einen Haken traegt.
-  // Gebaut wird beim Oeffnen, also immer nach dem Stand von jetzt.
-  var MEHR = null, MEHR_ORT = null;
-  var MEHR_GRUPPEN = { beamer: ["moreRoom", "Projector"], tinte: ["", kw("group")],
-                       pult: ["moreView", "This view"] };
-  var MEHR_LISTE = [
-    { gruppe: "beamer", zeichen: "eis", wort: ["mFreeze", "Freeze"], taste: "e",
-      tun: function () { tasteSenden("e"); }, an: function () { return !!EIS; } },
-    { gruppe: "beamer", zeichen: "uhr", wort: ["mClock", "Set class clock"], taste: "t",
-      // Eine laufende laeuft weiter, bis die neue Zeit bestaetigt ist.
-      tun: function () { uhrFeldAuf(SAAL_SEK ? SAAL_ART : "voll"); },
-      da: function () { return SPV.clock !== false; } },
-    { gruppe: "beamer", zeichen: "medien", wort: ["mMedia", "Media"], taste: "k",
-      tun: function () { medienTaste("k"); },
-      da: function () { return medienHier().length > 0; } },
-    { gruppe: "tinte", zeichen: "leer", wort: ["mClear", "Clear drawing"], taste: "x",
-      tun: tinteRaeumen, da: function () { return SPV.tools !== false; } },
-    { gruppe: "tinte", zeichen: "leute", wort: ["mClass", kw("change")], taste: "\u21e7K",
-      tun: function () { klBlatt(true); } },
-    { gruppe: "tinte", zeichen: "pdf", wort: ["mPdf", kw("pdf")], taste: "",
-      tun: function () { klBlatt(true, ".ts-kl-druck"); } },
-    { gruppe: "tinte", zeichen: "karo", wort: ["", (SPW.values || {}).modValues], taste: "",
-      // Nur, wo die Leiste den Knopf nicht hat.
-      tun: function () { saUm(true); }, da: function () { return !!saName() && !(ELN.werteTeil && ELN.werteTeil.offsetWidth); } },
-    { gruppe: "tinte", zeichen: "finger", wort: ["mFinger", "Finger draws"], taste: "",
-      tun: function () { FINGER = !fingerMalt(); standMerken(); },
-      an: fingerMalt,
-      da: function () { return SPV.tools !== false; } },
-    { gruppe: "pult", zeichen: "folien", wort: ["mOverview", "Overview"], taste: "o",
-      tun: function () { tasteSenden("o"); } },
-    { gruppe: "pult", zeichen: "licht", wort: ["mLight", "Light / dark"], taste: "\u21e7L", tun: lichtUm },
-    { gruppe: "pult", zeichen: "tasten", wort: ["mKeys", "All keys"], taste: "?",
-      tun: function () { tafelUm(true); } },
-    { gruppe: "pult", zeichen: "regler", wort: ["viewCustomize", "Customize view"], taste: "",
-      tun: function () { blattUm(true); } }
-  ];
-  function mehrEintrag(e) { MEHR_LISTE.push(e); return true; }
+  // Ein Ort fuer alles Aufklappbare, hoechstens eines offen, `x` immer oben
+  // rechts. Ein Eintrag: `titel`, `bauen(leib)`, dazu nach Bedarf `malen` bei
+  // jeder Aenderung, `zu` beim Schliessen, `folie` (gehoert zur Folie) und
+  // `halt` (sagt ja, wenn es noch offen bleiben muss).
+  var BLATT = null, BLATT_NAME = "", BLATT_VON = null, FRAGE = null, RUHE = 0, LETZT_K = null, LETZT_T = 0, MIT_TASTE = false;
+  var BLAETTER = {
+    mehr: { titel: function () { return pw("more"); }, bauen: mehrBauen },
+    uhr: { titel: function () { return pw("clock"); }, bauen: uhrBauen, malen: uhrMalen },
+    zeichnen: { titel: function () { return pw("draw"); }, bauen: zeichnenBauen,
+      zu: function () { if (EIGEN.offen) eigenSetzen(EIGEN.f, true); } },
+    tafeln: { titel: function () { return pw("boards"); }, bauen: tafelnBauen, malen: tafelnMalen },
+    luecken: { titel: function () { return pw("gaps"); }, bauen: lueckenBlatt, folie: 1 },
+    medien: { titel: function () { return pw("media"); }, bauen: function (o) {
+      MEDIEN_ZEILE = bau("div", "ts-sp-medien", o); MEDIEN_KEY = ""; medienZeigen();
+    }, zu: function () { MEDIEN_ZEILE = null; }, folie: 1 },
+    klasse: { titel: function () { return kw("label"); }, bauen: function (o) { klBauen(o, ["oben", "wahl", "neu", "frage", "mehr"]); }, malen: klMalen, zu: klWeg },
+    pdf: { titel: function () { return kw("pdf"); }, bauen: function (o) { klBauen(o, ["frage", "pdf"]); }, malen: klMalen, zu: klWeg },
+    ansicht: { titel: function () { return wort("viewTitle", "View"); }, bauen: ansichtBauen },
+    tasten: { titel: function () { return pw("keys"); }, bauen: tastenBauen },
+    werte: { titel: function () { return (saDef() || {}).n; }, bauen: function (o) { o.appendChild(ELN.werte); }, malen: saMalen, zu: saWeg, halt: saHalt },
+    frage: { titel: function () { return FRAGE ? FRAGE.ja : ""; }, bauen: function () {} }
+  };
+  function blattBauen() {
+    var b = BLATT = schwebend("ts-sp-blatt", "");
+    b.id = "ts-sp-blatt";
+    b.hidden = true;
+    b.setAttribute("role", "dialog");
+    var kopf = bau("div", "ts-sp-blattkopf", b);
+    b.tsTitel = bau("h2", "", kopf);
+    var zu = knopfBauen(kopf, "zu", "", function () { blattZu(true); }, "ts-sp-blattzu");
+    zu.title = pw("close") + "  (Esc)";
+    zu.setAttribute("aria-label", pw("close"));
+    b.tsLeib = bau("div", "ts-sp-blattleib", b);
+    b.tsFrage = bau("div", "ts-sp-nachfrage", b);
+    b.tsFrage.setAttribute("role", "alert");
+    b.tsFrage.hidden = true;
+  }
+  function blattOeffnen(name) {
+    if (ROLLE !== "speaker" || !gebaut || !BLAETTER[name]) return false;
+    if (BLATT_NAME === name) { frageZu(); return true; }
+    if (!BLATT_NAME) BLATT_VON = document.activeElement;
+    blattLeeren();
+    if (name !== "medien" && name !== "zeichnen" && name !== "frage") tbZu();
+    BLATT_NAME = name;
+    BLATT.dataset.name = name;
+    BLATT.hidden = false;
+    MAT_GROSS = false;
+    blattLegen();
+    blattTitel();
+    BLAETTER[name].bauen(BLATT.tsLeib);
+    BLATT.tsLeib.scrollTop = 0;
+    RUHE = Date.now() + 400;
+    leisteMalen();
+    if (MIT_TASTE) blattFokus();
+    return true;
+  }
+  function blattTitel() {
+    var t = gross(BLAETTER[BLATT_NAME].titel() || "");
+    BLATT.tsTitel.textContent = t;
+    BLATT.setAttribute("aria-label", t);
+  }
+  function blattFokus() {
+    var k = BLATT.querySelector(FRAGE ? ".ts-sp-nachfrage button" : ".ts-sp-blattleib button:not(:disabled)");
+    if (k) k.focus({ preventScroll: true });
+  }
+  function blattLeeren() {
+    var b = BLAETTER[BLATT_NAME];
+    BLATT_NAME = "";
+    FRAGE = null; BLATT.tsFrage.hidden = true; BLATT.tsLeib.hidden = false;
+    if (b && b.zu) b.zu();
+    BLATT.tsLeib.textContent = "";
+  }
+  // `hand`: ausdruecklich geschlossen. Dann darf ein Blatt einmal widersprechen.
+  function blattZu(hand) {
+    if (!BLATT_NAME) return false;
+    if (FRAGE && hand) { frageZu(); return true; }
+    var b = BLAETTER[BLATT_NAME], drin = BLATT.contains(document.activeElement), v = BLATT_VON;
+    if (hand && b.halt && b.halt()) return true;
+    blattLeeren();
+    BLATT.hidden = true;
+    RUHE = Date.now() + 400;
+    if (drin) { if (v && v !== document.body && v.isConnected) v.focus({ preventScroll: true }); else document.activeElement.blur(); }
+    leisteMalen();
+    return true;
+  }
+  function blattUm(name) { return BLATT_NAME === name ? !blattZu(true) : blattOeffnen(name); }
+  // Eine Bildschirmtastatur nimmt dem Blatt nur unten Platz.
+  function blattLegen() {
+    if (!BLATT_NAME || !PLAN) return;
+    var r = PLAN.blatt, vv = window.visualViewport, h = r[3];
+    if (vv && BLATT.contains(document.activeElement) && tippt({ target: document.activeElement })) {
+      h = Math.max(160, Math.min(h, vv.offsetTop + vv.height - r[1] - 8));
+    }
+    legen(BLATT, [r[0], r[1], r[2], h]);
+    BLATT.toggleAttribute("data-zwei", PLAN.zwei);
+    BLATT.toggleAttribute("data-flach", r[3] < 500 && r[2] > 640);
+  }
+  if (window.visualViewport) visualViewport.addEventListener("resize", blattLegen);
+  function blattMalen() {
+    if (FRAGE && FRAGE.ort !== frageOrt()) frageZu();
+    if (!BLATT_NAME) return;
+    BLATT.tsLeib.querySelectorAll("button").forEach(function (k) { if (k.tsStand) k.tsStand(); });
+    if (BLAETTER[BLATT_NAME].malen) BLAETTER[BLATT_NAME].malen();
+  }
 
-  // Am `body` und nicht in der Sprecherbox, wie das Blatt: im kleinen Fenster
-  // reicht die Hoehe unter der Folie nicht, und die Buehne laege darueber.
+  // Was sich nicht zuruecknehmen laesst, fragt an der Stelle des Inhalts, ohne
+  // Frist: links Abbrechen, rechts die Tat beim Namen.
+  // Sie gilt der Klasse und der Tafel, fuer die gefragt wurde (`blattMalen`).
+  function frageOrt() { return [ST.k, KL.nr, TAFEL].join(); }
+  function frage(satz, ja, tun) {
+    var f = { ja: ja, ort: frageOrt() };
+    FRAGE = f;
+    if (!BLATT_NAME) { blattOeffnen("frage"); FRAGE = f; blattTitel(); }
+    var o = BLATT.tsFrage;
+    o.textContent = "";
+    bau("p", "", o).textContent = satz;
+    var r = bau("div", "", o);
+    blattTaste(r, pw("cancel"), frageZu).dataset.rahmen = "1";
+    blattTaste(r, gross(ja), function () { frageZu(); tun(); }).dataset.t = "ja";
+    o.hidden = false; BLATT.tsLeib.hidden = true;
+    RUHE = Date.now() + 400;
+    if (MIT_TASTE) blattFokus();
+  }
+  function frageZu() {
+    if (!FRAGE) return;
+    FRAGE = null;
+    BLATT.tsFrage.hidden = true; BLATT.tsLeib.hidden = false;
+    RUHE = Date.now() + 400;
+    if (BLATT_NAME === "frage") blattZu();
+  }
+
+  // Wechselt ein Tipp das Blatt, liegt unter dem Finger etwas anderes. 400 ms
+  // zaehlt dort nur, was man absichtlich schnell tippt (`data-oft`).
+  addEventListener("pointerdown", function () { MIT_TASTE = false; }, true);
+  addEventListener("keydown", function () { MIT_TASTE = true; }, true);
+  if (ROLLE === "speaker") addEventListener("click", function (e) {
+    var k = e.detail && e.target.closest && e.target.closest("button"), t = Date.now();
+    if (!k || !(SPRECHERBOX.contains(k) || BLATT && BLATT.contains(k))) return;
+    var selbst = k === LETZT_K, oft = k.dataset.oft && (selbst || SPRECHERBOX.contains(k));
+    if (!oft && (t < RUHE || selbst && t < LETZT_T + 400)) { e.stopImmediatePropagation(); e.preventDefault(); return; }
+    LETZT_K = k; LETZT_T = t;
+  }, true);
+
+  // Ein Kasten, in dem die Pfeile den Fokus fuehren. Nach einem Klick gibt ihn
+  // der Knopf wieder her: Die Leertaste blaettert.
   function schwebend(klasse, name) {
     var b = bau("div", klasse, document.body);
     b.setAttribute("aria-label", name);
@@ -9906,117 +9605,65 @@
     b.addEventListener("keydown", function (ev) {
       knopfTasten(ev);
       var n = ev.key === "ArrowDown" ? 1 : ev.key === "ArrowUp" ? -1 : 0;
-      if (!n) return;
-      var l = [].slice.call(b.querySelectorAll("button,input[type=color]")), i = l.indexOf(document.activeElement);
-      l[(i + n + l.length) % l.length].focus();
+      if (!n || ev.defaultPrevented) return;
+      var l = [].slice.call(b.querySelectorAll("button:not(:disabled),input[type=color]")), i = l.indexOf(document.activeElement);
+      if (l.length) l[(i + n + l.length) % l.length].focus();
       ev.preventDefault(); ev.stopPropagation();
     });
     return b;
   }
-  function mehrUm(offen) {
-    if (ROLLE !== "speaker" || !gebaut) return false;
-    var soll = offen == null ? !MEHR : offen;
-    if (!soll) {
-      if (!MEHR) return false;
-      var drin = MEHR.contains(document.activeElement);
-      MEHR.remove(); MEHR = null;
-      ELN.mehrKnopf.setAttribute("aria-expanded", "false");
-      ELN.mehrKnopf.dataset.an = "0";
-      if (drin && document.activeElement) document.activeElement.blur();
-      return true;
-    }
-    if (MEHR) return true;
-    tafelUm(false); blattUm(false); klBlatt(false); farbwahlUm(false);
-    var m = schwebend("ts-sp-mehr", gross(wort("more", "more")));
-    m.setAttribute("role", "menu");
-    var spalten = [];
-    for (var g in MEHR_GRUPPEN) {
-      var liste = MEHR_LISTE.filter(function (e) { return e.gruppe === g && (!e.da || e.da()); });
-      if (!liste.length) continue;
-      bau("h4", "", m).textContent = wort(MEHR_GRUPPEN[g][0], MEHR_GRUPPEN[g][1]);
-      var kasten = bau("div", "ts-sp-mehrgruppe", m);
-      if (liste.length < 5) kasten.dataset.schmal = "1";
-      spalten.push(liste.length < 5 ? "1fr" : "2fr");
-      liste.forEach(function (e) {
-        var k = knopfBauen(kasten, e.zeichen, gross(wort(e.wort[0], e.wort[1])), function () {
-          mehrUm(false); e.tun();
-        }, "ts-sp-mehrpunkt");
-        k.setAttribute("role", e.an ? "menuitemcheckbox" : "menuitem");
-        if (e.an) k.setAttribute("aria-checked", String(!!e.an()));
-        if (e.an && e.an()) wzBild(k, "haken");
-        if (e.taste) bau("kbd", "", k).textContent = e.taste;
-      });
-    }
-    m.style.setProperty("--gruppen", spalten.join(" "));
-    MEHR = m;
-    ELN.mehrKnopf.setAttribute("aria-expanded", "true");
-    ELN.mehrKnopf.dataset.an = "1";
-    mehrLegen();
-    return true;
-  }
-  // Wohin: rechts ueber die Notizspalte, hochkant und darunter in die Breite von
-  // `breit` an den rechten Rand. Ist der Streifen unter der Folie dafuer zu
-  // flach, liegen die Gruppen nebeneinander ueber seine ganze Breite. Nur in einem
-  // sehr kleinen Fenster reicht das Menue bis unter den Kopf.
-  function mehrLage(r, breit) { MEHR_ORT = { r: r, breit: breit }; mehrLegen(); }
-  function mehrLegen() {
-    farbwahlLegen();
-    var unten = ELN.wzTraeger.getBoundingClientRect().top - LUFT;
-    if (TASTENTAFEL) TASTENTAFEL.style.bottom = Math.max(RAND, innerHeight - unten) + "px";
-    var blatt = KLB ? KLB.el : BLATT && !BLATT.el.hidden && BLATT.el;
-    if (!(MEHR || blatt) || !MEHR_ORT) return;
-    var r = MEHR_ORT.r, w = MEHR_ORT.breit;
-    if (blatt) { klLegen(blatt, r, w, unten); return; }
-    var oben = r ? r[1] : ELN.buehne.getBoundingClientRect().bottom + LUFT;
-    var s = MEHR.style, flach = unten - oben < 300;
-    if (flach) { MEHR.dataset.flach = "1"; w = innerWidth; } else delete MEHR.dataset.flach;
-    if (unten - oben < 150 || flach && innerWidth < 900) {
-      delete MEHR.dataset.flach;
-      w = 518; oben = ELN.kopf.getBoundingClientRect().bottom + LUFT;
-    }
-    var b = w ? Math.min(w, innerWidth - 2 * RAND) : r[2];
-    s.left = (w ? innerWidth - RAND - b : r[0]) + "px"; s.top = oben + "px";
-    s.width = b + "px"; s.height = (unten - oben) + "px";
-  }
-  // „Klasse“ und „Ansicht anpassen“ am selben Platz. Wer dort schreibt, hat unten
-  // die Tastatur.
-  function klLegen(el, r, w, unten) {
-    var vv = window.visualViewport, s = el.style;
-    var oben = r ? r[1] : ELN.buehne.getBoundingClientRect().bottom + LUFT;
-    if (vv && KLB && document.activeElement === KLB.feld) unten = Math.min(unten, vv.offsetTop + vv.height - LUFT);
-    if (unten - oben < 300) oben = ELN.kopf.getBoundingClientRect().bottom + LUFT;
-    // Hochkant steht unter der Folie die ganze Breite frei.
-    var b = Math.min(w ? innerWidth > innerHeight ? Math.min(w, 440) : innerWidth : r[2], innerWidth - 2 * RAND);
-    s.left = (w ? innerWidth - RAND - b : r[0]) + "px"; s.top = oben + "px";
-    s.width = b + "px"; s.height = (unten - oben) + "px";
-  }
-  document.addEventListener("pointerdown", function (e) {
-    if (MEHR && !MEHR.contains(e.target) && !ELN.mehrKnopf.contains(e.target)) mehrUm(false);
-    if (FARBWAHL && !FARBWAHL.contains(e.target) && !ELN.plus.contains(e.target)) farbwahlUm(false);
-  }, true);
 
-  // ── Alle Tasten ───────────────────────────────────────────────────────────
+  // ── Bausteine der Blaetter ────────────────────────────────────────────────
   //
-  // Bleibt stehen, bis man sie schliesst. Dieselbe Liste wie die Tastenleiste.
-  var TASTENTAFEL = null;
-  function tafelUm(offen) {
-    if (ROLLE !== "speaker" || !gebaut) return false;
-    var soll = offen == null ? !TASTENTAFEL : offen;
-    if (!soll) {
-      if (!TASTENTAFEL) return false;
-      TASTENTAFEL.remove(); TASTENTAFEL = null;
-      return true;
-    }
-    if (TASTENTAFEL) return true;
-    mehrUm(false); blattUm(false); klBlatt(false); farbwahlUm(false);
-    var t = TASTENTAFEL = schwebend("ts-sp-tafel", gross(wort("mKeys", "All keys")));
-    t.setAttribute("role", "dialog");
-    var kopf = bau("div", "ts-sp-tafelkopf", t);
-    bau("b", "", kopf).textContent = gross(wort("mKeys", "All keys"));
-    knopfBauen(kopf, "zu", "", function () { tafelUm(false); }, "ts-sp-blatt-zu").setAttribute("aria-label", wort("viewClose", "close"));
-    var leib = bau("div", "ts-sp-tafelleib", t);
+  // `an` und `da` sind Funktionen; `blattMalen` fragt sie.
+  function blattStand(k, an, da) {
+    k.tsStand = function () {
+      if (an) k.setAttribute("aria-pressed", String(!!an()));
+      if (da) k.disabled = !da();
+    };
+    k.tsStand();
+    return k;
+  }
+  function blattZeile(wohin, zeichen, text, tun, o) {
+    o = o || {};
+    var k = knopfBauen(wohin, zeichen, gross(text), tun, "ts-sp-zl");
+    if (o.an) wzBild(k, "haken").classList.add("ts-sp-hk");
+    if (o.taste) bau("kbd", "", k).textContent = o.taste;
+    return blattStand(k, o.an, o.da);
+  }
+  function blattTaste(wohin, text, tun, an, da, zeichen) {
+    return blattStand(knopfBauen(wohin, zeichen, text, tun, "ts-sp-taste"), an, da);
+  }
+  function blattSeg(wohin, name, l) {
+    var s = bau("div", "ts-sp-seg", wohin);
+    s.setAttribute("role", "group");
+    s.setAttribute("aria-label", name);
+    l.forEach(function (a) { a[4] = blattTaste(s, a[0], a[1], a[2], null, a[3]); });
+    return s;
+  }
+  function spalten(o) { return bau("div", "ts-sp-spalten", o); }
+
+  // ── Mehr ──────────────────────────────────────────────────────────────────
+  function mehrBauen(o) {
+    var s = spalten(o);
+    function z(zeichen, text, tun, e) { return blattZeile(s, zeichen, text, tun, e); }
+    function blatt(n) { return function () { blattOeffnen(n); }; }
+    function zu(tun) { return function () { blattZu(); tun(); }; }
+    z("eis", pw("freeze"), zu(function () { tasteSenden("e"); }), { taste: "e", an: function () { return EIS; } });
+    if (DA.length) z("tablet", dw("collect") + " \u2026", function () { saUm(true, saDran()); }, { da: function () { return modulZeigt("values") && !!saDran(); } });
+    z("luecke", pw("gaps") + " \u2026", blatt("luecken"), { da: function () { return lueckenHier().length > 0; } });
+    z("leute", kw("label") + " \u2026", blatt("klasse"), { taste: "\u21e7K" });
+    z("folien", pw("allSlides"), zu(function () { tasteSenden("o"); }), { taste: "o" });
+    z("pdf", kw("pdf") + " \u2026", blatt("pdf"));
+    z("licht", pw("light"), lichtUm, { taste: "\u21e7L" });
+    z("regler", wort("viewTitle", "View") + " \u2026", blatt("ansicht"));
+    z("tasten", pw("keys") + " \u2026", blatt("tasten"), { taste: "?" });
+  }
+
+  function tastenBauen(o) {
+    var s = spalten(o);
     tastenListe(hilfeKlasse(W.helpSpeaker || W.help || "")).forEach(function (g) {
-      var d = bau("div", "", leib);
+      var d = bau("div", "", s);
       bau("h4", "", d).textContent = g.name;
       g.tasten.forEach(function (x) {
         var z = bau("div", "ts-sp-tafelzeile", d);
@@ -10024,8 +9671,226 @@
         bau("span", "", z).textContent = x[1];
       });
     });
-    mehrLegen();
-    return true;
+  }
+
+  // ── Zeichnen einstellen ───────────────────────────────────────────────────
+  function zeichnenBauen(o) {
+    var s = spalten(o), g = grundArt(stiftGrund());
+    // Drei Reihen, je ein Werkzeug. Sie lassen das Blatt offen; was schon dasteht,
+    // aendert sich nicht.
+    function reihe(name, werk, l) {
+      var z = bau("div", "ts-sp-werkreihe", s);
+      bau("span", "", z).textContent = pw(name);
+      return blattSeg(z, pw(name), l.map(function (x) {
+        return [x[1], function () { WERK[werk] = x[0]; standMerken(); leisteMalen(); }, function () { return WERK[werk] === x[0]; }];
+      }));
+    }
+    ["stift", "marker"].forEach(function (werk) {
+      [].forEach.call(reihe(werk === "stift" ? "pen" : "marker", werk, [[0, ""], [1, ""], [2, ""]]).children, function (t, i) {
+        // So dick, wie der Strich auf der Folie am Pult wird.
+        var b = bau("i", "", t);
+        b.style.height = Math.max(1, STAERKE[werk][i] * B.clientWidth / CFG.width) + "px";
+        if (werk === "marker") b.style.background = MARKER[MFARBE];
+        t.title = pw(["wFine", "wMedium", "wBroad"][i]);
+        t.setAttribute("aria-label", t.title);
+      });
+    });
+    reihe("eraser", "rad", [["", pw("eraseStroke")], ["stelle", pw("eraseSpot")]]);
+    var r = bau("div", "ts-sp-farbreihe", s);
+    WAHLFARBEN.forEach(function (x) {
+      var n = g && x[4] || x[0], t = knopfBauen(r, "", "", function () { blattZu(); eigenSetzen(x[1], true); }, "ts-sp-tupf");
+      bau("i", "", t).style.background = x[1 + g];
+      t.title = gross(wort(n[0], n[1]));
+      t.setAttribute("aria-label", t.title);
+      blattStand(t, function () { return x[1] === EIGEN.f; });
+    });
+    var z = bau("label", "ts-sp-zl", s), fleck = bau("i", "", z), feld = bau("input", "", z);
+    bau("span", "", z).textContent = pw("own");
+    // Ein echtes Farbfeld ueber der ganzen Zeile, kein Knopf, der eines anklickt: iPadOS oeffnet die
+    // Farbauswahl nur auf den eigenen Tipp. Waehrend der Auswahl faerbt die
+    // Farbe nur hier; an die Buehne geht sie, wenn die Wahl steht.
+    feld.type = "color";
+    fleck.style.background = feld.value = farben()[FARBE].slice(0, 7);
+    feld.addEventListener("input", function () { fleck.style.background = feld.value; eigenSetzen(feld.value); });
+    feld.addEventListener("change", function () { eigenSetzen(feld.value, true); });
+    blattZeile(s, "undo", wort("penRemove", "Remove own colour"), function () { eigenSetzen(null, true); }, { da: function () { return !!EIGEN.f; } });
+    blattZeile(s, "finger", pw("finger"), function () { FINGER = !fingerMalt(); standMerken(); leisteMalen(); }, { an: fingerMalt });
+    blattZeile(s, "leer", pw("wipe"), function () { blattZu(); tinteLeeren(); }, { taste: "x", da: function () { return strichMenge().l.length > 0; } });
+  }
+
+  // ── Luecken einzeln ───────────────────────────────────────────────────────
+  function lueckenBlatt(o) {
+    var s = spalten(o), l = lueckenHier();
+    function hier(n) { return lueckenHier().filter(function (x) { return x.n === n; })[0] || {}; }
+    function alle(auf) {
+      return function () { lueckenHier().forEach(function (x) { if (x.da && x.auf !== auf) eintragSetzen("luecken", x.n, { auf: auf }); }); };
+    }
+    l.forEach(function (x) {
+      blattZeile(s, "luecke", lueckenName(x.el), function () { eintragSetzen("luecken", x.n, { auf: !hier(x.n).auf }); },
+        { an: function () { return hier(x.n).auf; }, da: function () { return hier(x.n).da; }, taste: x.nr < 10 ? String(x.nr) : "" }).dataset.oft = "1";
+    });
+    var r = bau("div", "ts-sp-zweier", s);
+    [["showAll", true], ["hideAll", false]].forEach(function (a) {
+      blattTaste(r, pw(a[0]), alle(a[1]), null, function () { return lueckenHier().some(function (x) { return x.da && x.auf !== a[1]; }); });
+    });
+  }
+
+  // ── Tafeln ────────────────────────────────────────────────────────────────
+  function tafelnBauen(o) {
+    var l = [];
+    bau("p", "ts-sp-zusatz", o).textContent = pw("paper");
+    for (var g in TAFEL_GRUND) (function (g) {
+      l.push([gross(wort(TAFEL_GRUND[g][0], TAFEL_GRUND[g][1])), function () { if (TAFEL) eintragSetzen("tafeln", TAFEL, { grund: g }); },
+              function () { return (ST.dok.tafeln[TAFEL] || {}).grund === g; }, g === "leer" ? "blanko" : g]);
+    })(g);
+    blattSeg(o, pw("paper"), l).dataset.hoch = "1";
+    bau("div", "ts-sp-tafeln", o);
+    blattZeile(o, "leer", pw("boardDrop"), function () {
+      frage(pw("askDrop"), pw("drop"), function () {
+        var id = TAFEL, t = tafelListe(), i = t.indexOf(id), n = t[i + 1] || t[i - 1];
+        tinteSenden({ b: "loesch", ids: sicht("tafel:" + id).map(function (s) { return s.i; }) });
+        tafelSagen(n || null);
+      });
+    }, { da: function () { return !!TAFEL && tafelVoll(TAFEL); } });
+  }
+  function tafelnMalen() {
+    var o = BLATT.querySelector(".ts-sp-tafeln"), l = tafelListe();
+    var bild = JSON.stringify([TAFEL, l.map(function (id) { return [id, ST.dok.tafeln[id], sicht("tafel:" + id).length]; })]);
+    if (!TAFEL) { blattZu(); return; }
+    if (o.tsBild === bild) return;
+    o.tsBild = bild;
+    o.textContent = "";
+    l.forEach(function (id, i) {
+      var k = bau("button", "ts-sp-tafelbild", o), b = bau("span", "", k);
+      k.type = "button";
+      b.style.aspectRatio = CFG.width + "/" + CFG.height;
+      tafelGrund(id, "", b);
+      tinteSvg("tafel:" + id, "ts-sp-tafeltinte").forEach(function (t) { b.appendChild(t); });
+      bau("b", "", k).textContent = pw("boardOf", i + 1, l.length);
+      // Mit ihrem Titel: Die gedruckte Nummer zaehlt manche Folie nicht mit.
+      var f = SCHLUESSEL.indexOf(ST.dok.tafeln[id].nach);
+      bau("small", "", k).textContent = pw("boardTo", f + 1);
+      if (f >= 0 && SLIDES[f].dataset.titel) bau("small", "", k).textContent = SLIDES[f].dataset.titel;
+      k.setAttribute("aria-pressed", String(id === TAFEL));
+      k.addEventListener("click", function () { tafelOeffnen(id); });
+    });
+  }
+
+  // ── Uhr: die Klassenuhr, darunter Stunde und Ziel ─────────────────────────
+  var UHR_MIN = 5, FELD_ART = "voll";
+  function zahlFeld(wohin, klasse, name, setze) {
+    var f = bau("input", klasse, wohin);
+    f.type = "text"; f.inputMode = "numeric"; f.maxLength = 3; f.enterKeyHint = "done"; f.autocomplete = "off";
+    f.setAttribute("aria-label", name);
+    f.addEventListener("focus", function () { f.select(); });
+    function nimm() { setze(Math.max(0, parseInt(f.value, 10) || 0)); }
+    f.addEventListener("input", nimm);
+    f.addEventListener("keydown", function (ev) {
+      if (feldDurchreichen(ev, function () { f.blur(); })) return;
+      // Dieselbe Taste noch einmal schliesst; andere Buchstaben sind keine Zahl.
+      if (/^[a-z]$/i.test(ev.key) && !kuerzel(ev)) {
+        if (/[dt]/i.test(ev.key)) blattZu();
+        ev.preventDefault(); ev.stopPropagation(); return;
+      }
+      if (ev.key !== "Enter" && ev.key !== "Escape") return;
+      if (ev.key === "Enter") nimm();
+      if (ev.key === "Enter" && f === ELN.uhrFeld) uhrStarten(UHR_MIN, FELD_ART);
+      f.blur();
+      ev.preventDefault(); ev.stopPropagation();
+    });
+    return f;
+  }
+  function uhrBauen(o) {
+    var s = spalten(o), u = bau("div", "ts-sp-uhr", s), r = bau("div", "ts-sp-uhrzahl", u);
+    UHR_MIN = geplanteUhr() || UHR_MIN;
+    FELD_ART = SAAL_SEK ? SAAL_ART : geplanteUhr() ? "fest" : FELD_ART;
+    function frei() { return !SAAL_SEK; }
+    function lauft() { return SAAL_SEK > 0; }
+    function stufe(wo, zeichen, name, tun, da) {
+      var k = blattTaste(wo, zeichen, tun, null, da);
+      k.dataset.oft = "1"; k.setAttribute("aria-label", name);
+      return k;
+    }
+    stufe(r, "\u2212", "\u22121 min", function () { UHR_MIN = Math.max(1, UHR_MIN - 1); uhrMalen(); }, frei);
+    ELN.uhrRest = bau("b", "", r);
+    ELN.uhrPaar = bau("label", "", r);
+    ELN.uhrFeld = zahlFeld(ELN.uhrPaar, "ts-sp-uhrfeld", nw("minutes"), function (n) { UHR_MIN = Math.max(1, n); });
+    bau("span", "", ELN.uhrPaar).textContent = "min";
+    stufe(r, "+", "+1 min", function () { UHR_MIN = Math.min(600, UHR_MIN + 1); uhrMalen(); }, frei);
+    blattSeg(u, pw("clock"), [["voll", "full"], ["fest", "pinned"]].map(function (a) {
+      return [gross(wort(a[1], a[1])), function () {
+        FELD_ART = a[0];
+        if (SAAL_SEK) { SAAL_ART = a[0]; sichtSenden(); }
+        uhrZeigen();
+      }, function () { return (SAAL_SEK ? SAAL_ART : FELD_ART) === a[0]; }];
+    }));
+    var d = bau("div", "ts-sp-dreier", u);
+    blattTaste(d, pw("stop"), function () { uhrSaalAus(); }, null, lauft);
+    stufe(d, pw("plusOne"), pw("plusOne"), function () { uhrSaalMehr(60); }, lauft);
+    ELN.uhrLos = blattTaste(d, pw("start"), function () { uhrStarten(UHR_MIN, FELD_ART); }, null, frei);
+
+    var t = bau("div", "", s), z1 = bau("div", "ts-sp-wert", t), z2 = bau("div", "ts-sp-wert", t);
+    bau("span", "", z1).textContent = pw("running");
+    ELN.zeit = bau("b", "", z1);
+    var null_ = blattTaste(z1, "", stundeZurueck, null, function () { return UHR_START || STUNDE_ALT; }, "undo");
+    null_.title = pw("reset") + "  (r)"; null_.setAttribute("aria-label", pw("reset"));
+    if (SPV.target !== false) {
+      bau("span", "", z2).textContent = pw("goal");
+      stufe(z2, "\u2212", pw("goal") + " \u22125", function () { zielSetzen(Math.max(0, ZIEL_MIN - 5)); });
+      var zl = bau("label", "", z2);
+      ELN.ziel = zahlFeld(zl, "ts-sp-ziel", pw("goal"), zielSetzen);
+      ELN.ziel.placeholder = "\u2013";
+      bau("span", "", zl).textContent = "min";
+      stufe(z2, "+", pw("goal") + " +5", function () { zielSetzen(ZIEL_MIN + 5); });
+      ELN.takt = bau("p", "ts-sp-zusatz", t);
+    }
+    blattZeile(t, "zeit", pw("times"), function () {
+      var an = !SICHTBAR.elapsed;
+      SICHTBAR.elapsed = SICHTBAR.target = an ? 1 : 0;
+      PULT_PRESET = voreinstellungJetzt();
+      pultAnwenden(); standMerken();
+    }, { taste: "d", an: function () { return SICHTBAR.elapsed; } });
+  }
+  function zielSetzen(n) { ZIEL_MIN = Math.min(600, n); standMerken(); sprecherUhr(); uhrMalen(); }
+  function uhrMalen() {
+    if (BLATT_NAME !== "uhr") return;
+    var an = SAAL_SEK > 0, f = document.activeElement;
+    da(ELN.uhrRest, an); da(ELN.uhrPaar, !an);
+    ELN.uhrRest.textContent = !an ? "" : GETRENNT ? "\u2014" : (SAAL_REST < 0 ? "+" : "") + mmss(Math.abs(SAAL_REST));
+    ELN.uhrRest.toggleAttribute("data-saal", an && !SCHWARZ);
+    if (f !== ELN.uhrFeld) ELN.uhrFeld.value = String(UHR_MIN);
+    ELN.uhrLos.toggleAttribute("data-rahmen", !an);
+    if (SPV.target !== false && f !== ELN.ziel) ELN.ziel.value = ZIEL_MIN ? String(ZIEL_MIN) : "";
+  }
+
+  // ── Ansicht ───────────────────────────────────────────────────────────────
+  function ansichtBauen(o) {
+    var namen = {
+      next: "modNext", notes: "modNotes", elapsed: "modElapsed", progress: "modProgress", target: "modTarget",
+      clock: "modClock", tools: "modTools", media: "modMedia", solution: "modSolution"
+    }, s;
+    blattSeg(o, wort("viewPresets", "presets"), [["full", "presetFull", "Full"], ["lesson", "presetLesson", "Lesson"], ["minimal", "presetMinimal", "Minimal"]].map(function (p) {
+      return [wort(p[1], p[2]), function () { voreinstellungSetzen(p[0]); }, function () { return PULT_PRESET === p[0]; }];
+    }));
+    s = spalten(o);
+    PULT_MODULE.forEach(function (m) {
+      if (m === "slide") return;
+      var k = blattZeile(s, "", namen[m] ? wort(namen[m], m) : DW.modValues, function () { modulSetzen(m, !SICHTBAR[m]); },
+        { an: function () { return modulDa(m) && SICHTBAR[m]; }, da: function () { return modulDa(m); } });
+      k.id = "ts-sp-modul-" + m;
+      k.dataset.oft = "1";
+      if (!modulDa(m)) bau("small", "", k).textContent = m === "notes" ? wort("viewNoNotes", "no notes in this deck") : wort("viewOff", "switched off in this deck");
+    });
+    var ort = [["side", "notesSide", "right"], ["below", "notesBelow", "below"]].map(function (p) {
+      return [wort("viewNotesAt", "note") + " " + wort(p[1], p[2]), function () { notizOrtSetzen(p[0]); }];
+    });
+    blattSeg(o, wort("viewNotesAt", "note"), ort);
+    ort.forEach(function (a, i) {
+      a[4].dataset.ort = i ? "below" : "side";
+      blattStand(a[4], function () { return !!PLAN.unten === !!i && PLAN.form !== "hoch" || PLAN.form === "hoch" && !!i; }, function () { return PLAN.kannUnten; });
+    });
+    if (!SPEICHER_FEST) bau("p", "ts-sp-zusatz", o).textContent = wort("viewNotStored", "settings are not saved in this browser");
+    blattTaste(o, wort("viewReset", "reset everything"), function () { pultZuruecksetzen(); hint(wort("viewResetDone", "view reset")); }).classList.add("ts-sp-blattreset");
   }
 
   // ── Die Klasse am Pult ────────────────────────────────────────────────────
@@ -10038,9 +9903,8 @@
   //   KLB        das offene Blatt, sonst null
   //   KL_FRAGE   was gerade zu beantworten ist: {art, …}, sonst null
   //   KL_MELD    der Satz zum letzten Griff, {wo: "wahl"|"pdf"|"mehr", text}
-  //   KL_SICHER  der Knopf, der ein zweites Mal gedrueckt werden will
-  var KLB = null, KLB_VORHER = null, KL_FRAGE = null, KL_MELD = null, KL_SICHER = "";
-  var KL_MEHR = false, KL_RUHT = false, KL_PDF_ALT = null, KL_PDF_BIS = 0;
+  var KLB = null, KLB_VORHER = null, KL_FRAGE = null, KL_MELD = null;
+  var KL_RUHT = false, KL_PDF_ALT = null, KL_PDF_BIS = 0;
 
   function klHatInhalt() { return dokVoll(dokAbschrift(ST)); }
   function klWieviel(n, t, w) {
@@ -10059,8 +9923,7 @@
 
   // ── Schild ──
   function schildBauen() {
-    var p = ELN.kopfplatz, k = ELN.schild = bau("button", "ts-kl-schild", p);
-    p.hidden = false;
+    var p = ELN.kopf, k = ELN.schild = bau("button", "ts-kl-schild", p);
     k.type = "button";
     k.setAttribute("aria-haspopup", "dialog");
     k.setAttribute("aria-expanded", "false");
@@ -10127,21 +9990,23 @@
     var s = KLASSE.stand(), hier = !z.neu && z.id === s.k && (s.z === "fest" || s.z === "ohne");
     if (KL_RUHT) return;
     tbZu(); saFertig();
-    if (hier && !z.beiseite) { KLASSE.bestaetige(); if (!z.pdf) klBlatt(false); return; }
+    // Wer vor dem Eintippen oder Sammeln gefragt wurde, macht danach dort weiter.
+    function fertig() { var dann = SA_DANN; klBlatt(false); if (dann) dann(); }
+    if (hier && !z.beiseite) { KLASSE.bestaetige(); if (!z.pdf) fertig(); return; }
     var wie = { mit: z.mit, beiseite: z.beiseite, frag: z.mit == null };
     klTu("wahl", z.neu ? KLASSE.neu(z.name, wie) : KLASSE.waehle(z.id, wie), function (a) {
       if (a.frage) { klFrage({ art: "wechsel", z: z }); return; }
-      if (a.ok) { if (z.pdf) klStunde(); else klBlatt(false); return; }
+      if (a.ok) { if (z.pdf) klStunde(); else fertig(); return; }
       if (a.fehler === "kaputt" || a.fehler === "neuer") klFrage({ art: "kaputt", z: z, fehler: a.fehler });
       else klBlatt(true);
       return a.fehler === "kaputt" || a.fehler === "neuer";
     });
   }
-  function klFrage(f) { KL_FRAGE = f; KL_MELD = null; klBlatt(true); klMalen(); klFokus(); }
+  function klFrage(f) { KL_FRAGE = f; KL_MELD = null; if (!KLB) klBlatt(true); klMalen(); klFokus(); }
   // Eine Bitte hinaus; solange sie laeuft, nimmt das Blatt keine zweite an.
   // Sagt `dann` nichts, steht bei einem Fehler sein Satz am Ort `wo`.
   function klTu(wo, zusage, dann) {
-    KL_RUHT = true; KL_FRAGE = null; KL_MELD = null; KL_SICHER = "";
+    KL_RUHT = true; KL_FRAGE = null; KL_MELD = null;
     klMalen();
     zusage.then(function (a) {
       KL_RUHT = false;
@@ -10187,15 +10052,6 @@
     r.dataset.spalten = r.childElementCount > 4 && k.clientWidth > 380 ? 3 : 2;
     if (e) knopfBauen(k, "", klEntwurfSatz(e), function () { klBlatt(true); }, "ts-kl-zeile");
   }
-  function karteLegen(x, y, b, hoch) {
-    var k = ELN.karte;
-    k.hidden = false;
-    legen(k, [x, y, b, 0]);
-    k.style.height = "auto"; k.style.maxHeight = hoch + "px";
-    k.toggleAttribute("data-eng", hoch < 200);
-    karteMalen();
-    return k.offsetHeight;
-  }
   function klEntwurfSatz(e) {
     var d = new Date(e.tag + "T12:00");
     return kw("draft") + ": " + (isNaN(d) ? "" : d.toLocaleDateString(document.documentElement.lang || undefined,
@@ -10204,52 +10060,52 @@
 
   // ── Blatt ──
   function klBlatt(auf, ziel) {
-    var pult = ROLLE === "speaker";
-    if (pult && !gebaut) return false;
+    if (ROLLE === "speaker") {
+      if (auf == null) auf = BLATT_NAME !== "klasse";
+      if (auf) { if (blattOeffnen("klasse") && ziel) klFokus(ziel); } else if (KLB) return blattZu();
+      return !!auf && gebaut;
+    }
     if (auf == null) auf = !KLB;
     if (!auf) {
       if (!KLB) return false;
-      var drin = KLB.el.contains(document.activeElement), z = KLB_VORHER;
-      KLB.el.remove(); KLB = KLB_VORHER = KL_FRAGE = KL_MELD = null; KL_SICHER = "";
-      if (pult) ELN.schild.setAttribute("aria-expanded", "false");
+      var el = KLB.el, drin = el.contains(document.activeElement), z = KLB_VORHER;
+      klWeg(); el.remove();
       if (drin && z && z !== document.body && document.contains(z)) z.focus();
       return true;
     }
-    if (KLB) { if (ziel) klFokus(ziel); return true; }
-    tafelUm(false); mehrUm(false); blattUm(false); farbwahlUm(false); tbZu();
+    if (KLB) return true;
+    tbZu();
     KLB_VORHER = document.activeElement;
-    if (pult && ohneFolie()) KL_MEHR = true;
-    var el = schwebend((pult ? "ts-sp-mehr" : "ts-kl-saal") + " ts-kl-blatt", kw("label"));
-    el.setAttribute("role", "dialog");
-    var kopf = bau("div", "ts-sp-tafelkopf", el);
-    bau("b", "", kopf).textContent = pult ? kw("label") : kw("ask");
-    var zu = knopfBauen(kopf, "zu", "", function () { klBlatt(false); }, "ts-sp-blatt-zu");
-    zu.setAttribute("aria-label", wort("viewClose", "close"));
-    zu.dataset.t = "zu";
-    KLB = { el: el, saal: !pult, bild: "", nr: KL.nr };
-    ["oben", "wahl", "neu", "frage", "pdf", "mehr"].forEach(function (n) { KLB[n] = bau("div", "ts-kl-" + n, el); });
-    // Das Feld bleibt beim Neuzeichnen stehen, sonst verloere es den Fokus.
+    var b = schwebend("ts-kl-saal", kw("label")), kopf = bau("div", "ts-sp-blattkopf", b);
+    b.setAttribute("role", "dialog");
+    bau("b", "", kopf).textContent = kw("ask");
+    var zu = knopfBauen(kopf, "zu", "", function () { klBlatt(false); }, "ts-sp-blattzu");
+    zu.setAttribute("aria-label", pw("close"));
+    b.addEventListener("click", function (e) { e.stopPropagation(); });
+    klBauen(b, ["wahl", "neu", "frage"]);
+    klMalen();
+    klFokus(ziel);
+    return true;
+  }
+  function klWeg() { KLB = KLB_VORHER = KL_FRAGE = KL_MELD = SA_DANN = null; }
+  // `teile` sagt, was von der Klasse dasteht: am Beamer nur die Wahl.
+  function klBauen(el, teile) {
+    KLB = { el: el, saal: ROLLE !== "speaker", bild: "", nr: KL.nr };
+    KL_PDF_BIS = 0;
+    teile.forEach(function (n) { KLB[n] = bau("div", "ts-kl-" + n, el); });
+    if (!KLB.neu) return;
     var f = KLB.feld = bau("input", "", KLB.neu);
     f.placeholder = kw("new"); f.setAttribute("aria-label", kw("new"));
     f.maxLength = 24; f.autocomplete = "off"; f.autocapitalize = "off"; f.spellcheck = false;
     f.enterKeyHint = "done";
     knopfBauen(KLB.neu, "", kw("create"), klAnlegen).dataset.t = "neu";
     f.addEventListener("input", function () { if (KL_MELD) { KL_MELD = null; klMalen(); } });
-    f.addEventListener("focus", function () { setTimeout(klFeldSichtbar, 300); });
-    f.addEventListener("blur", function () { setTimeout(klFeldSichtbar, 50); });
-    el.addEventListener("keydown", function (e) {
-      if (e.key === "Escape") klBlatt(false);
-      else if (e.key === "Enter" && e.target === f) klAnlegen();
-      else { if (e.target === f) e.stopPropagation(); return; }
-      e.preventDefault(); e.stopPropagation();
+    f.addEventListener("focus", function () { setTimeout(function () { if (f.isConnected) f.scrollIntoView({ block: "nearest" }); }, 350); });
+    f.addEventListener("keydown", function (e) {
+      e.stopPropagation();
+      if (e.key === "Escape") klBlatt(false); else if (e.key === "Enter") klAnlegen(); else return;
+      e.preventDefault();
     });
-    // Auf der Buehne blaettert ein Klick; dieser nicht.
-    el.addEventListener("click", function (e) { e.stopPropagation(); });
-    if (pult) { ELN.schild.setAttribute("aria-expanded", "true"); KL_PDF_BIS = 0; }
-    klMalen();
-    if (pult) mehrLegen();
-    klFokus(ziel);
-    return true;
   }
   function klFokus(ziel) {
     if (!KLB) return;
@@ -10257,13 +10113,6 @@
     if (z) z.focus({ preventScroll: !ziel });
     if (z && ziel) z.scrollIntoView({ block: "nearest" });
   }
-  // Ueber der Bildschirmtastatur, nicht darunter.
-  function klFeldSichtbar() {
-    if (!KLB || KLB.saal) return;
-    mehrLegen();
-    if (document.activeElement === KLB.feld) KLB.feld.scrollIntoView({ block: "nearest" });
-  }
-  if (window.visualViewport) visualViewport.addEventListener("resize", klFeldSichtbar);
 
   function klAnlegen() {
     var n = klKennung(KLB.feld.value);
@@ -10280,20 +10129,21 @@
     if (!KLB) return;
     var s = KLASSE.stand(), hier = folieHier() + 1;
     // Inzwischen eine andere Klasse: Die Frage von vorhin gilt nicht mehr.
-    if (KLB.nr !== KL.nr) { KLB.nr = KL.nr; KL_SICHER = ""; KL_MELD = null; if (!klPdfFrage()) KL_FRAGE = null; }
+    if (KLB.nr !== KL.nr) { KLB.nr = KL.nr; KL_MELD = null; if (!klPdfFrage()) KL_FRAGE = null; }
     if (s.z === "laedt") s = Object.assign(s, KLB.zuletzt ? { z: KLB.zuletzt } : {}); else KLB.zuletzt = s.z;
-    var bild = JSON.stringify([s, KLASSE.liste(), KL_FRAGE && Object.assign({}, KL_FRAGE, { text: 0 }), KL_MELD, KL_SICHER,
-      KL_MEHR, KL_RUHT, hier, s.offen, KLASSE.entwuerfe()]);
+    var bild = JSON.stringify([s, KLASSE.liste(), KL_FRAGE && Object.assign({}, KL_FRAGE, { text: 0 }), KL_MELD,
+      KL_RUHT, hier, s.offen, KLASSE.entwuerfe()]);
     if (bild === KLB.bild) return;
     KLB.bild = bild;
     var a = document.activeElement, war = KLB.el.contains(a) && a.dataset.t, rollt = KLB.el.scrollTop;
     KLB.el.toggleAttribute("data-ruht", KL_RUHT);
-    ["oben", "wahl", "frage", "pdf", "mehr"].forEach(function (n) { KLB[n].textContent = ""; });
-    if (!KLB.saal) klOben(KLB.oben, s);
-    if (!KL_FRAGE || KL_FRAGE.art !== "pdf") klRaster(KLB.wahl, 99);
+    ["oben", "wahl", "frage", "pdf", "mehr"].forEach(function (n) { if (KLB[n]) KLB[n].textContent = ""; });
+    if (KLB.oben) klOben(KLB.oben, s);
+    if (KLB.wahl) klRaster(KLB.wahl, 99);
     if (KL_FRAGE && KL_FRAGE.art !== "pdf") klFrageMalen(KLB.frage);
-    klMelden(KLB.frage, "wahl");
-    if (!KLB.saal) { klPdfMalen(KLB.pdf, s, hier); klMehrMalen(KLB.mehr, s); }
+    klMelden(KLB.frage, "wahl"); if (!KLB.mehr) klMelden(KLB.frage, "mehr");
+    if (KLB.pdf) klPdfMalen(KLB.pdf, s, hier);
+    if (KLB.mehr) klMehrMalen(KLB.mehr, s);
     if (war) {
       var z = [].filter.call(KLB.el.querySelectorAll("[data-t]"), function (x) { return x.dataset.t === war; })[0];
       if (z) z.focus({ preventScroll: true });
@@ -10316,19 +10166,9 @@
     if (knoepfe) knoepfe.forEach(function (k) { knopfBauen(d, "", k[0], k[1]).dataset.t = k[2] || k[0]; });
     return d;
   }
-  // Zweimal druecken, bevor etwas weg ist.
-  var KL_FRIST = 0;
-  function klZweimal(id, name, tun, frage) {
-    var fragt = KL_SICHER === id;
-    return [fragt ? frage || kw("confirm") : name, function () {
-      if (!fragt) {
-        KL_SICHER = id; klMalen();
-        clearTimeout(KL_FRIST);
-        KL_FRIST = setTimeout(function () { KL_SICHER = ""; klMalen(); }, 5000);
-        return;
-      }
-      KL_SICHER = ""; tun();
-    }, id];
+  // Was sich nicht zuruecknehmen laesst, fragt im Blatt nach.
+  function klFragt(id, name, tun, satz) {
+    return [name, function () { frage(satz || kw("confirm"), name, tun); }, id];
   }
 
   // Oben genau eine Lage: der eine Fehler oder wo es liegt.
@@ -10346,8 +10186,8 @@
     }
     if (s.spaet) bau("p", "ts-sp-zusatz", o).textContent = kw("late");
     if (s.weg) klSatzMit(o, kw("gone", name), [[kw("undo"), function () { klTu("mehr", KLASSE.zurueck()); }]]);
-    KLASSE.entwuerfe().slice(0, KL_MEHR ? 5 : 1).forEach(function (e) {
-      var k = [klZweimal("e:" + e.ep, kw("drop"), function () { klTu("wahl", KLASSE.entwurf(e.ep, { weg: 1 })); })];
+    KLASSE.entwuerfe().slice(0, 5).forEach(function (e) {
+      var k = [klFragt("e:" + e.ep, kw("drop"), function () { klTu("wahl", KLASSE.entwurf(e.ep, { weg: 1 })); })];
       if (s.z === "fest") k.unshift([kw("to-class", s.name), function () { klTu("wahl", KLASSE.entwurf(e.ep)); }, "zu:" + e.ep]);
       klSatzMit(o, klEntwurfSatz(e), k);
     });
@@ -10399,17 +10239,19 @@
       return;
     }
     // Ein iPad an einer aelteren App: Es kann weder drucken noch darum bitten.
-    if (!s.app && FORM_APP) { bau("p", "ts-kl-titel", o).textContent = kw("pdf"); klSatzMit(o, kw("onmac")); return; }
-    if (!s.app) bau("p", "ts-kl-titel", o).textContent = kw("pdf");
-    var los = knopfBauen(o, "pdf", s.app ? kw("pdf") : kw("print"), klStunde, "ts-sp-kn ts-kl-druck");
+    if (!s.app && FORM_APP) { klSatzMit(o, kw("onmac")); return; }
+    // Erst der Umfang, dann die Tat. Wer zu frueh abgeschnitten hat, kommt zurueck;
+    // steht er weiter vorn als die Grenze, geht auch „nur bis hier“.
+    var ganz = !s.bis || s.bis.nr >= SLIDES.length, n = ganz ? hier : s.bis.nr;
+    function bis(i) { return function () { klTu("pdf", KLASSE.bis(KLASSE.schluessel(i - 1))); }; }
+    var l = [[gross(kw("all")), bis(SLIDES.length), function () { return ganz; }],
+             [gross(kw("until", n)), bis(n), function () { return !ganz; }]];
+    if (n !== hier) l.push([gross(kw("until-here", hier)), bis(hier), function () { return false; }]);
+    [].forEach.call(blattSeg(o, kw("pdf"), l).children, function (k, i) { k.dataset.t = ["alle", "bis", "hier"][i]; });
+    var los = knopfBauen(o, "pdf", s.app ? kw("make") : kw("print"), klStunde, "ts-sp-kn ts-kl-druck");
     los.dataset.t = "pdf";
     los.disabled = !!(p && p.laeuft);
-    var bis = bau("div", "ts-kl-bis", o);
-    bau("span", "", bis).textContent = s.bis ? kw("until", s.bis.nr) : kw("all");
-    if (!s.bis || s.bis.nr !== hier) knopfBauen(bis, "", kw("until-here", hier), function () {
-      klTu("pdf", KLASSE.bis(KLASSE.schluessel(hier - 1)));
-    }).dataset.t = "bis";
-    for (var n in DA_DEF) if (daVoll(ST.dok.sammlungen[n]) && !saLage(n).gezeigt && DA.some(function (el) {
+    for (n in DA_DEF) if (daVoll(ST.dok.sammlungen[n]) && !saLage(n).gezeigt && DA.some(function (el) {
       return el.dataset.daName === n && (!s.bis || SLIDES.indexOf(el.closest(".ts-slide")) < s.bis.nr);
     })) bau("p", "ts-sp-zusatz", o).textContent = nw("hidden", n);
     if (!s.app) knopfBauen(o, "", kw("command"), klBefehl).dataset.t = "befehl";
@@ -10429,15 +10271,7 @@
 
   // ── „Mehr“ im Blatt ──
   function klMehrMalen(o, s) {
-    var offen = KLASSE.offen(), n = offen.length, touch = navigator.maxTouchPoints > 0;
-    var k = knopfBauen(o, "", kw("more") + (n ? " (" + n + ")" : ""), function () {
-      KL_MEHR = !KL_MEHR; KL_SICHER = ""; klMalen();
-      if (KL_MEHR) KLB.mehr.scrollIntoView({ block: "nearest" });
-    }, "ts-kl-zeile");
-    k.dataset.t = "mehr";
-    k.setAttribute("aria-expanded", String(KL_MEHR));
-    wzBild(k, "unten");
-    if (!KL_MEHR) { klMelden(o, "mehr"); return; }
+    var offen = KLASSE.offen(), touch = navigator.maxTouchPoints > 0;
     if (offen.some(function (x) { return x.art !== "anzahl"; })) bau("p", "ts-kl-titel", o).textContent = kw("orphans");
     offen.forEach(function (x) {
       if (x.art === "anzahl") {
@@ -10448,7 +10282,7 @@
           [kw("yes"), function () { klTu("mehr", KLASSE.bestaetige(x.id)); }, "ja:" + x.id]]);
         return;
       }
-      var tun = [klZweimal("w:" + x.id, kw("drop"), function () { klTu("mehr", KLASSE.verwerfen(x.id)); })], f = KLASSE.schluessel(folieHier());
+      var tun = [klFragt("w:" + x.id, kw("drop"), function () { klTu("mehr", KLASSE.verwerfen(x.id)); })], f = KLASSE.schluessel(folieHier());
       if (KLASSE.passt(x, f)) tun.unshift([kw("assign"), function () { klTu("mehr", KLASSE.zuweisen(x.id, f)); }, "an:" + x.id]);
       // An der alten Stelle steht meist dieselbe Folie, nur anders benannt.
       if (x.nr && x.nr <= SLIDES.length && x.nr - 1 !== folieHier()) tun.unshift([kw("look") + " (" + x.nr + ")", function () {
@@ -10467,7 +10301,7 @@
       knopfBauen(r, "", kw("load"), klOeffnen).dataset.t = "laden";
     }
     if (s.z !== "fragt" && klHatInhalt()) {
-      var l = klZweimal("leeren", s.z === "fest" ? kw("clear", s.name) : kw("clear-all"), function () { klTu("mehr", KLASSE.leeren()); },
+      var l = klFragt("leeren", s.z === "fest" ? kw("clear", s.name) : kw("clear-all"), function () { klTu("mehr", KLASSE.leeren()); },
         s.z === "fest" ? kw("clear-sure", s.name) : "");
       knopfBauen(o, "leer", l[0], l[1]).dataset.t = "leeren";
     }
@@ -10477,7 +10311,7 @@
 
   // ── Dateien ──
   function klDatei() {
-    KLASSE.sichern().then(function (a) { KL_MELD = { wo: KL_MEHR ? "mehr" : "wahl", text: kw("written", a.name) }; klMalen(); });
+    KLASSE.sichern().then(function (a) { KL_MELD = { wo: "mehr", text: kw("written", a.name) }; klMalen(); });
   }
   function klOeffnen() {
     var f = document.createElement("input");
@@ -10553,114 +10387,78 @@
   function sprecherAufbau() {
     if (ROLLE !== "speaker" || !SPRECHERBOX) return;
 
-    // Oben der Kopf, unten die Leiste, dazwischen der Leib: Folie, Notiz,
-    // Vorschau und Material, in der Anordnung "darunter" auch die Zahlkacheln.
+    // Die eigene App bringt Pfeile mit. Zurueck und Weiter wuerden sich dort
+    // verdoppeln; ihre Plaetze bleiben leer.
     if (FORM_APP) SPRECHERBOX.dataset.app = "1";
     SPRECHERBOX.addEventListener("keydown", knopfTasten);
-    kopfBauen();
+    ELN.k = {};
     LEIB = bau("div", "ts-sp-leib", SPRECHERBOX);
+    kopfBauen();
 
-    // Nach einem Klick gehoert die Tastatur wieder dem Vortrag. Ein Knopf, der
-    // den Fokus behielte, naehme der naechsten Leertaste ihr Blaettern, ein
-    // Zeitregler den Pfeilen. Mit der Tastatur ausgeloest (`detail` 0) bleibt er,
-    // und ein Eingabefeld auch. Vor dem Knopf selbst (`true`): was er oeffnet,
-    // darf den Fokus dann nehmen, und keiner kann den Klick vorher aufhalten.
+    // Nach einem echten Klick gibt der Knopf den Fokus wieder her: Die Leertaste
+    // blaettert, und in Safari landete der erste Klick sonst auf dem Knopf von eben.
+    // Mit der Tastatur ausgeloest (`detail` 0) bleibt der Fokus stehen.
     SPRECHERBOX.addEventListener("click", function (ev) {
       var a = document.activeElement;
       if (!ev.detail || !a || !SPRECHERBOX.contains(a)) return;
-      if (a.tagName === "BUTTON" || a.type === "range" || a === ELN.material) a.blur();
+      if (a.tagName === "BUTTON" || a === ELN.material) a.blur();
     }, true);
 
-    // 1. Die laufende Folie. Sie ist zugleich die Zeichenflaeche: die Buehne
-    //    faehrt hierher, statt nachgebaut zu werden.
-    var kb = bau("div", "ts-sp-kachel ts-sp-buehne", LEIB);
-    kb.dataset.modul = "slide";
-    ELN.buehne = kb;
-    PLATZ = bau("div", "ts-sp-platz", kb);
+    ELN.buehne = bau("div", "ts-sp-buehne", LEIB);
+    PLATZ = bau("div", "ts-sp-platz", ELN.buehne);
+    zeileBauen();
 
-    // 2. Die Notiz. Sie bekommt die ganze zweite Spalte statt eines
-    //    Streifens unter der Folie: sie ist das Einzige in dieser Ansicht,
-    //    das man wirklich liest.
-    var nk = kachel(LEIB, "ts-sp-notizkasten", gross(wort("note", "note")));
-    nk.dataset.modul = "notes";
-    ELN.notizKasten = nk;
-    // Die Groesse stellt man dort, wo man sie braucht. `+` und `-` tun dasselbe.
-    // Ausserhalb der Marke, die ihren Text sonst mit den Knoepfen teilte.
-    var nkopf = ELN.notizKopf = bau("div", "ts-sp-notizkopf", nk);
-    nkopf.appendChild(nk.firstChild);
-    // Erst die Loesung, nur auf Folien, die eine tragen. An derselben Stelle steht
-    // dann "Zudecken": ein Druck auf, ein Druck zu, kein Halten.
-    ELN.lsgKnopf = bau("button", "ts-sp-lsgknopf", nkopf);
-    ELN.lsgKnopf.type = "button";
-    ELN.lsgKnopf.hidden = true;
-    wzBild(ELN.lsgKnopf, "schloss");
-    ELN.lsgWort = bau("span", "", ELN.lsgKnopf);
-    ELN.lsgKnopf.addEventListener("click", function () { loesungUm(); });
-    [["A\u2212", TB_WORTE.smaller || "smaller text", "-", -2],
-     ["A+", TB_WORTE.bigger || "larger text", "+", 2]].forEach(function (a) {
-      var k = bau("button", "ts-sp-notizknopf", nkopf);
-      k.type = "button";
-      k.dataset.um = a[3];
-      k.textContent = a[0];
-      k.title = a[1] + "  (" + a[2] + ")";
-      k.setAttribute("aria-label", a[1]);
-      k.addEventListener("click", function () { notizGroesse(a[3]); });
-    });
-    ELN.augeKnopf = bau("button", "ts-sp-notizknopf", nkopf);
-    ELN.augeKnopf.type = "button";
-    knopfWort(ELN.augeKnopf, "auge", wort("coverAll", "cover note and solution"));
-    ELN.augeKnopf.addEventListener("click", function () { zudecken(true); });
-    ELN.grossKnopf = bau("button", "ts-sp-notizknopf ts-sp-grossknopf", nkopf);
-    ELN.grossKnopf.type = "button";
-    ELN.grossKnopf.addEventListener("click", function () { GROSS = !GROSS; MAT_GROSS = false; fit(); });
+    ELN.vorMarke = bau("div", "ts-sp-vormarke", LEIB);
+    ELN.vorMarke.textContent = pw("next");
+    ELN.vorBild = bau("div", "ts-sp-vorbild", LEIB);
+    ELN.info = bau("div", "ts-sp-info", LEIB);
+
+    var nk = ELN.notizKasten = bau("div", "ts-sp-notizkasten", LEIB);
+    bau("div", "ts-sp-marke", nk).textContent = gross(wort("note", "note"));
+    platzKnopf(nk, "loesung", "schloss", wort("solution", "Solution"), wort("solution", "Solution") + "  (\u21e7S)", function () { loesungUm(); });
+    platzKnopf(nk, "kleiner", "am", "", (TB_WORTE.smaller || "smaller text") + "  (-)", function () { notizGroesse(-2); }, 1);
+    platzKnopf(nk, "groesser", "ap", "", (TB_WORTE.bigger || "larger text") + "  (+)", function () { notizGroesse(2); }, 1);
+    platzKnopf(nk, "auge", "auge", "", wort("coverAll", "cover note and solution"), function () { zudecken(); });
+    platzKnopf(nk, "gross", "gross", "", wort("noteLarge", "enlarge note"), function () { GROSS = !GROSS; MAT_GROSS = false; fit(); });
     ELN.notiz = bau("div", "ts-sp-notiz", nk);
-    notizNachFenster();
     ELN.notiz.addEventListener("scroll", notizStand);
-    // Ein Tipp auf eine Zeile vergroessert sie, ein zweiter gibt sie zurueck.
+    // Ein Tipp auf eine Zeile zeigt sie ganz; noch einmal, und es gilt wieder der
+    // Schritt der Folie.
     ELN.notiz.addEventListener("click", function (e) {
       var z = e.target.closest && e.target.closest(".ts-nz-zeile");
-      if (!z || SPRECHERBOX.dataset.notizort !== "side") return;
+      if (!z) return;
       GUCK = GUCK === +z.dataset.i ? null : +z.dataset.i;
-      notizMalen();
+      seiteLegen();
     });
-    // Zugedeckt: statt der Notiz ein Wort und der Weg zurueck.
+    // Was statt der Notiz dasteht, wenn sie zugedeckt ist.
     var decke = bau("div", "ts-sp-decke", nk);
     wzBild(decke, "auge");
     ELN.deckeWort = bau("b", "", decke);
     ELN.deckeSatz = bau("span", "", decke);
-    var wieder = ELN.deckeAuf = bau("button", "ts-sp-kn", decke);
-    wieder.type = "button";
+    ELN.deckeAuf = bau("button", "ts-sp-kn", decke);
+    ELN.deckeAuf.type = "button";
     deckeSagen();
-    wieder.addEventListener("click", function () { zudecken(false); });
+    ELN.deckeAuf.addEventListener("click", function () { zudecken(false); });
 
-    // Die Karte der Loesung und die Materialkachel. Leer und versteckt, bis
-    // jemand sie braucht.
-    var lk = bau("div", "ts-sp-loesung", LEIB);
+    // Die Karte der Musterloesung. Ihr Inhalt entsteht erst beim Aufklappen.
+    var lk = ELN.loesung = bau("div", "ts-sp-loesung", LEIB);
     lk.hidden = true;
     lk.setAttribute("role", "region");
     lk.setAttribute("aria-label", wort("solution", "Solution"));
-    ELN.loesung = lk;
-    var lkopf = bau("div", "ts-sp-lsgkopf", lk);
-    wzBild(lkopf, "schloss");
-    bau("b", "", lkopf).textContent = wort("solution", "Solution");
-    bau("span", "ts-sp-zusatz", lkopf).textContent = wort("onlyHere", "visible only here");
-    // Beim Schreiben fehlt der Notizkopf und mit ihm der Knopf.
-    var lzu = bau("button", "ts-sp-kn", lkopf);
-    lzu.type = "button";
-    lzu.textContent = wort("cover", "Cover");
-    // Der Fokus bleibt dabei im Textfeld, sonst ginge es zu.
+    bau("span", "ts-sp-zusatz", lk).textContent = wort("onlyHere", "visible only here");
+    // Wer in ein Textfeld schreibt, darf Notiz und Loesung bedienen, ohne dass
+    // das Feld zugeht: Der Klick nimmt ihm den Fokus nicht.
     [nk, lk].forEach(function (k) {
       k.addEventListener("mousedown", function (e) { if (TB_OFFEN) e.preventDefault(); });
     });
-    lzu.addEventListener("click", function () { loesungUm(false); });
     ELN.loesungLeib = bau("div", "ts-sp-lsgleib", lk);
     ELN.loesungLeib.addEventListener("scroll", function () { mehrZeigen(ELN.loesungLeib, lk); });
-    if (DA.length) saBauen();
     ELN.karte = bau("div", "ts-kl-karte", LEIB);
     ELN.karte.hidden = true;
     ELN.karte.setAttribute("role", "region");
     ELN.karte.setAttribute("aria-label", kw("ask"));
     ELN.material = bau("div", "ts-sp-material", LEIB);
+    ELN.material.dataset.wort = gross(wort("note", "note"));
     ELN.material.hidden = true;
     ELN.material.setAttribute("role", "button");
     ELN.material.tabIndex = 0;
@@ -10670,270 +10468,30 @@
       if (!e.repeat) { MAT_GROSS = !MAT_GROSS; fit(); }
       e.preventDefault(); e.stopPropagation();
     });
+    // Offen bleibt nichts, wenn das Fenster den Fokus verliert.
     addEventListener("blur", function () { setTimeout(loesungBeimWechsel, 0); });
     document.addEventListener("visibilitychange", loesungBeimWechsel);
-    if (window.visualViewport) visualViewport.addEventListener("resize", function () { if (TB_OFFEN) fit(); });
-    // Traegt das Deck ueberhaupt Notizen? Entschieden wird das *einmal* fuer
-    // das ganze Deck und nicht je Folie. Je Folie waere naeher an der Sache --
-    // die Titelfolie hat selten eine Notiz --, aber eine Buehne, die bei jedem
-    // Blaettern ihre Groesse wechselt, ist schlimmer als der leere Platz, den
-    // sie ersetzt. Ein Deck ohne Notizen bekommt so die Notizkachel gar nicht
-    // erst; gemessen waren das 25,9 % der Ansicht fuer zwei Woerter.
-    var hatNotiz = false;
-    // Auch eine, die nur aus einem Bild besteht. Eine Loesung allein zaehlt nicht:
-    // Ihr Knopf steht dann ueber der Vorschau.
-    for (var iN = 0; iN < SLIDES.length; iN++) {
-      if (notiz(iN) || PULT_ROH[iN].notiz) { hatNotiz = true; break; }
-    }
-    if (!hatNotiz) LEIB.dataset.notiz = "keine";
-    // Der Griff nur da, wo es etwas zu teilen gibt -- und dort gar nicht
-    // erst gebaut statt bloss ausgeblendet: ein Element mit `display:none`
-    // findet `querySelector` genauso, und ohne Notizen traegt die zweite
-    // Zeile nur noch die Vorschau. Dieselbe Entscheidung wie eine Zeile
-    // darueber, aus derselben Zaehlung.
-    if (hatNotiz) {
-      ELN.teiler = teilerBauen();
-      ELN.spaltenteiler = spaltenteilerBauen();
-    }
 
-    // 3. Die Zahlkacheln.
-    var uhren = bau("div", "ts-sp-uhren", LEIB);
-    ELN.uhren = uhren;
-
-    // Verstrichene Zeit, und klein darunter die Uhrzeit an der Wand. Ohne
-    // Sekunden: am Pult ist der Sekundenzeiger nie die Frage, und eine Zahl,
-    // die viermal je Sekunde zappelt, zieht den Blick, ohne ihn zu belohnen.
-    // So macht es reveal.js auch.
-    var kZeit = kachel(uhren, "", wort("elapsed", "elapsed"));
-    kZeit.dataset.modul = "elapsed";
-    // Ein Klick auf die verstrichene Zeit setzt sie zurueck -- dieselbe
-    // Wirkung wie `r`.
-    ELN.zeit = hauptKnopf(kZeit, wort("resetTip", "reset elapsed"), stundeZurueck);
-    ELN.uhr = neben(bau("div", "ts-sp-neben ts-sp-wanduhr", kZeit), wort("clock", "clock"));
-
-    // Folie und Schritt, mit dem Fortschrittsbalken am Fuss der Kachel.
-    var kOrt = kachel(uhren, "", wort("slide", "slide"));
-    kOrt.dataset.modul = "progress";
-    ELN.fort = haupt(kOrt);
-    ELN.fortSchritt = neben(bau("div", "ts-sp-neben", kOrt), wort("step", "step"));
-    ELN.balken = balken(kOrt);
-
-    // Die Zieldauer. Sie ist das einzige Bedienfeld der Ansicht und sah
-    // bisher aus wie eine Luecke: ein leerer 51-Pixel-Kasten mit einer
-    // Marke, die niemand las. Jetzt steht sie da wie die anderen Zahlen,
-    // in derselben Groesse, und `d` geht hinein. Rest und Plan stehen klein
-    // darunter -- beides gibt es nur, wenn eine Dauer gesetzt ist.
-    var kZiel = kachel(uhren, "", wort("target", "target (min)"));
-    kZiel.dataset.modul = "target";
-    var inp = document.createElement("input");
-    inp.type = "number"; inp.min = "0"; inp.step = "1";
-    inp.className = "ts-sp-ziel"; inp.id = "ts-sp-ziel";
-    inp.setAttribute("aria-label", wort("target", "target (min)"));
-    inp.placeholder = "–";
-    kZiel.appendChild(inp);
-    inp.addEventListener("input", function () {
-      ZIEL_MIN = Math.max(0, +inp.value || 0);
-      standMerken();
-      sprecherUhr();
-    });
-    // Without this way out, the field would be a trap: `tippt` keeps the
-    // arrow keys from paging, and without a mouse there would be no way
-    // out. Enter takes the value, Escape leaves it standing too; both give
-    // the keyboard back. `stopPropagation`, so Escape does not also pop
-    // open the overview on the side.
-    inp.addEventListener("keydown", function (ev) {
-      if (feldDurchreichen(ev, function () { inp.blur(); })) return;
-      // `d` hat das Feld geoeffnet und schliesst es wieder, rechts samt den
-      // Vortragszeiten.
-      if (ev.key === "d" && !kuerzel(ev)) {
-        inp.blur();
-        if (imKopf()) zeitenUm(false);
-        ev.preventDefault(); ev.stopPropagation();
-        return;
-      }
-      if (ev.key !== "Enter" && ev.key !== "Escape") return;
-      inp.blur();
-      ev.preventDefault();
-      ev.stopPropagation();
-    });
-    inp.addEventListener("blur", function () { zielVoruebergehend(false); });
-    ELN.ziel = inp;
-    var zZeile = bau("div", "ts-sp-neben", kZiel);
-    ELN.rest = neben(zZeile, wort("left", "remaining"));
-    ELN.takt = neben(zZeile, wort("pace", "pace"));
-    ELN.restPaar = ELN.rest.parentNode;
-    ELN.taktPaar = ELN.takt.parentNode;
-
-    // Die Uhr der Klasse. Sie bekam bisher 0,1 Prozent der Flaeche und war
-    // der kleinste Text der Ansicht -- eine Pille in der Fusszeile, neben
-    // `schwarz` und `eingefroren`, gleich laut wie beide. Sie ist die
-    // einzige Zahl hier, auf die ausserhalb des Pults jemand wartet.
-    //
-    // Die Sorge, die sie dorthin gebracht hatte, war richtig: zwei grosse
-    // Zahlen nebeneinander, die Verschiedenes meinen, werden verwechselt.
-    // Aufgeloest wird sie hier durch Bauart und nicht durch Verstecken --
-    // die Zieldauer ist ein Feld mit ganzen Minuten, das man einmal je
-    // Vortrag setzt, die Klassenuhr eine laufende `m:ss` mit einem Balken,
-    // der leerlaeuft. Sie sehen verschieden aus, sie ticken verschieden,
-    // und sie heissen verschieden.
-    var kUhr = kachel(uhren, "ts-sp-uhrkachel", wort("timer", "class clock"));
-    kUhr.dataset.modul = "clock";
-    ELN.uhrKachel = kUhr;
-    ELN.uhrMarke = kUhr.firstChild;
-    wzBild(kUhr, "schirm");            // im Kopf: diese Zeit sieht die Klasse
-    // Laeuft die Uhr, beendet ein Klick sie; steht sie, klappt er das
-    // Minutenfeld auf. Beides wie ein zweites `t`.
-    ELN.saal = hauptKnopf(kUhr, wort("clockTip", "set or stop the class clock"),
-      function () {
-        if (SAAL_SEK && imKopf()) { uhrAufklappen(!UHR_AUF); return ""; }
-        if (uhrSaalAus()) return wort("clockDone", "class clock stopped");
-        uhrFeldAuf("voll");
-        return "";
-      });
-    // Das Minutenfeld sass in der Fusszeile, damit es nicht neben der
-    // Zieldauer stuende. Jetzt sitzt es in der Kachel, um die es geht, und
-    // nimmt den Platz der Zahl ein, die es gleich setzt.
-    var uf = document.createElement("input");
-    uf.type = "number"; uf.min = "1"; uf.step = "1";
-    uf.className = "ts-sp-uhrfeld";
-    uf.inputMode = "numeric";
-    uf.setAttribute("aria-label", nw("minutes"));
-    uf.style.display = "none";
-    kUhr.appendChild(uf);
-    uf.addEventListener("keydown", function (ev) {
-      if (feldDurchreichen(ev, uhrFeldZu)) return;
-      // Enter nimmt den Wert, Escape laesst ihn liegen; beide geben die
-      // Tastatur zurueck. `stopPropagation`, damit Escape nicht nebenbei die
-      // Uebersicht aufklappt -- derselbe Ausweg wie beim Zielfeld.
-      // Ein leeres Feld ist ein Ruecktritt und keine Uhr ueber eine Minute:
-      // wer die Zahl loescht und die Eingabetaste drueckt, meint nichts.
-      if (ev.key === "Enter") {
-        if (+uf.value > 0) uhrStarten(+uf.value, FELD_ART);
-        uhrFeldZu();
-      }
-      else if (ev.key === "Escape") { uhrFeldZu(); }
-      else return;
-      ev.preventDefault();
-      ev.stopPropagation();
-    });
-    uf.addEventListener("blur", uhrFeldZu);
-    ELN.uhrFeld = uf;
-    // Welche Uhr der naechste Start bringt. Man sah es der Ansicht nicht an:
-    // `t` und `⇧t` starten Verschiedenes, und der Unterschied stand nirgends
-    // ausser in der Tastenzeile. Jetzt steht er in der Kachel, um die es geht
-    // -- als Wahl zwischen zweien, und die getroffene ist umgedreht.
-    var artZeile = bau("div", "ts-sp-uhrart", kUhr);
-    // Das Feld behielte seinen Fokus sonst nicht und ginge vor dem Klick zu.
-    artZeile.addEventListener("mousedown", function (ev) { ev.preventDefault(); });
-    ELN.uhrArt = {};
-    [["voll", "full"], ["fest", "pinned"]].forEach(function (a) {
-      var k = bau("button", "ts-sp-art", artZeile);
-      k.type = "button";
-      k.textContent = wort(a[1], a[1]);
-      k.dataset.art = a[0];
-      k.addEventListener("click", function () {
-        // Laeuft schon eine, wechselt sie die Art im Lauf -- eine Pause, die
-        // man zudecken wollte und dann doch nicht, soll nicht neu beginnen.
-        // Steht das Feld offen, gilt die Wahl dem, was gleich startet.
-        if (SAAL_SEK && !ELN.uhrKachel.dataset.feld) { SAAL_ART = a[0]; sichtSenden(); uhrZeigen(); return; }
-        uhrFeldAuf(a[0]);
-      });
-      ELN.uhrArt[a[0]] = k;
-    });
-    // Mit dem Finger gibt es keine Eingabetaste, die man blind trifft.
-    var los = bau("button", "ts-sp-kn ts-sp-uhrlos", artZeile);
-    los.type = "button";
-    wzBild(los, "haken");
-    los.setAttribute("aria-label", wort("clockGo", "start"));
-    los.addEventListener("click", function () {
-      if (+uf.value > 0) uhrStarten(+uf.value, FELD_ART);
-      uhrFeldZu();
-    });
-    // Aufgeklappt: verlaengern und beenden. Nur im Kopf.
-    var auf = bau("div", "ts-sp-uhrauf", kUhr);
-    knopfBauen(auf, "", wort("clockMore", "+1 min"), function () { uhrSaalMehr(60); uhrZeigen(); });
-    knopfBauen(auf, "", wort("clockEnd", "End"), function () { uhrSaalAus(); uhrZeigen(); });
-    // Was das Deck fuer diese Folie vorsieht, mit einem Tipp.
-    ELN.uhrPlan = knopfBauen(kUhr, "uhr", "", function () { uhrStarten(geplanteUhr(), "fest"); uhrZeigen(); });
-    ELN.uhrPlan.classList.add("ts-sp-uhrplan");
-    ELN.saalBalken = balken(kUhr);
-    ELN.zahlen = [kZeit, kOrt, kZiel, kUhr];
-    // 4. Der naechste Schritt, als fuenfte Kachel neben den vier Zahlen.
-    //    Die Vorschau ist ein Blick und keine zweite Buehne; sie steht
-    //    deshalb nicht mehr in einer eigenen Spalte, deren Rest leer blieb.
-    var vor = kachel(LEIB, "ts-sp-naechst", "");
-    vor.dataset.modul = "next";
-    ELN.vorMarke = vor.firstChild;
-    ELN.vorBild = bau("div", "ts-sp-vorbild", vor);
-
+    // Ob ueberhaupt eine Folie eine Notiz hat, entscheidet sich einmal je Deck.
+    if (!SLIDES.some(function (f, i) { return notiz(i) || PULT_ROH[i].notiz; })) LEIB.dataset.notiz = "keine";
+    ELN.teiler = teilerBauen();
     leisteBauen();
+    blattBauen();
+    if (DA.length) saBauen();
 
-    var fuss = bau("div", "ts-sp-fuss", SPRECHERBOX);
-    ELN.fuss = fuss;
-    ELN.hilfe = bau("div", "ts-sp-hilfe", fuss);
-    // Die ganze Tastenzeile, nicht die kurze Fassung: die Leiste ist breit
-    // genug fuer alles, und eine Auswahl daraus zwingt nur dazu, sich den Rest
-    // zu merken. Jede Taste steht als kleiner Kasten da -- was man drueckt,
-    // sieht aus wie etwas, das man drueckt, und hebt sich damit vom Wort ab,
-    // das sagt, was dabei geschieht.
-    tastenzeile(ELN.hilfe, hilfeKlasse(W.helpSpeaker) || W.helpSpeakerShort || W.help || "");
-
-    // ── Was das Deck abbestellt hat ─────────────────────────────────────
-    //
-    // Gebaut wird alles, entfernt wird danach. Der Grund ist Buchhaltung: an
-    // der Uhrkachel haengen dreissig Schreibzugriffe, an der Zielkachel elf,
-    // und keiner davon fragt, ob es sie gibt. Wuerde die Kachel gar nicht
-    // erst entstehen, muessten alle einundvierzig eine Schranke bekommen --
-    // einundvierzig Gelegenheiten, eine zu vergessen. So schreiben sie
-    // weiter, nur in einen Knoten, der an keinem Dokument mehr haengt: das
-    // kostet nichts und kann nicht schiefgehen.
-    //
-    // Die Tasten gehen mit. Eine Uhr, die man nicht sieht, aber mit ⇧T
-    // starten kann, waere schlimmer als gar keine.
-    //
-    // Das ist die *harte* Ebene. Die weiche -- was die Lehrkraft am Pult
-    // ausblendet -- entfernt nichts und schaltet keine Taste ab, sie setzt
-    // nur `hidden` (siehe `pultSichtbarkeit`).
-    //
-    // `tools:false` nimmt den Stift und seine Palette, nicht die Leiste.
-    if (SPV.clock === false) { ELN.uhrKachel.tsAus = 1; ELN.uhrKachel.remove(); }
-    if (SPV.target === false && ELN.ziel) {
-      var zk = ELN.ziel.closest(".ts-sp-kachel");
-      if (zk) { zk.tsAus = 1; zk.remove(); }
-    }
-    if (SPV.tools === false) { ELN.palette.remove(); ELN.werkzeug.stift.remove(); }
-
-    // The sound belongs in the hall, not at the speaker's seat: the stage
-    // runs along here in full, video included. Seeing it is desired,
-    // hearing it twice is not.
+    // Der Ton gehoert auf die Buehne.
     document.querySelectorAll("video,audio").forEach(function (v) { v.muted = true; });
 
     tasten();
     zeichnen();
     festZiehen();
-    eigenZeigen();
     farbeSetzen(0);
     modusSetzen("stift");
-    // Was vor dem Neuladen dastand, steht danach wieder da -- nach dem
-    // Aufbau, denn erst jetzt gibt es das Feld, in das die Zieldauer gehoert.
-    //
-    // Dort laeuft auch die Rangfolge der Pulteinstellungen (Vorgabe < Typst
-    // < Speicher); die Notizgroesse rechnet danach mit der gemerkten
-    // Abweichung neu, und die Medienzeile fragt die Auswahl neu.
     standErinnern();
-    notizNachFenster();
-    ELN.fuss.hidden = ELN.hilfe.hidden = !HILFE_AN;
-    SPRECHERBOX.dataset.fuss = HILFE_AN ? "an" : "aus";
-    medienZeigen();
-    if (ELN.ziel && ZIEL_MIN) ELN.ziel.value = String(ZIEL_MIN);
     gebaut = 1;
     document.documentElement.dataset.tsFertig = "1";
 
-    // The clock runs as soon as something moves on the other side, not
-    // already when the talk merely reports where it stands. This report is
-    // the reply to the check-in, and the check-in repeats until it
-    // arrives: so what is counted is not how often a report came in, but
-    // whether it carries a different number than the previous one.
+    // Blaettert die Buehne von sich aus, laeuft die Stunde.
     var fern = null;
     horch("schritt", function (d) {
       if (d.sitzung !== undefined) { stundeAbgleich(d); return; }   // a greeting, not a step
@@ -10941,14 +10499,13 @@
       fern = d.n;
     });
 
-    // Zuletzt, damit der erste Griff im Dokument der alte bleibt; ohne Notiz gibt
-    // es keinen.
-    if (LEIB.dataset.notiz !== "keine") ELN.seitenteiler = seitenteilerBauen();
     setInterval(sprecherUhr, 250);
+    fit();
     sprecherStand();
     sprecherUhr();
-    fit();
-    frageStellen();
+    uhrZeigen();
+    // `shortcuts: true` im Deck: alle Tasten gleich zu Beginn.
+    if (SPV.shortcuts === true) blattOeffnen("tasten");
   }
 
   // Pen or pointer. Everything that hangs off it is one attribute on the
@@ -10956,23 +10513,15 @@
   // step: in pointer mode the colour swatches step back, and an embed that
   // mirrors itself gets the pointer locally (see the style sheet).
   function modusSetzen(m) {
-    MODUS = (m === "zeiger" || m === "radier") ? m : "stift";
+    MODUS = /^(zeiger|radier|marker)$/.test(m) ? m : "stift";
+    if (STAERKE[MODUS]) MALWERK = MODUS;
     document.documentElement.dataset.tsModus = MODUS;
     // A half-drawn stroke and a held press must not survive the switch.
     MALT = 0; ZEIGT = 0; RADIERT = 0; LETZT = null; OFFEN = null; GESETZT = 0;
     // Und der Punkt auch nicht: er gehoert zum Zeigermodus, und wer zum
     // Stift greift, zeigt nicht mehr.
     if (MODUS !== "zeiger" && (PUNKT_AN || partner())) zeigerSenden({ t: "weg" });
-    // Der Radierer gehoert zum Stift: Der Knopf bleibt an, die Palette offen.
-    if (ELN.werkzeug) {
-      var an = { stift: MODUS !== "zeiger", radier: MODUS === "radier" };
-      for (var w in an) {
-        ELN.werkzeug[w].dataset.an = an[w] ? "1" : "0";
-        ELN.werkzeug[w].setAttribute("aria-pressed", String(an[w]));
-      }
-      farbeSetzen(FARBE);
-      if (gebaut) { objektZeigen(); fit(); }
-    }
+    if (ELN.k) { farbeSetzen(FARBE); leisteMalen(); }
     // Die Meldung stand frueher in `modusUm` und damit nur am Tastenweg:
     // gemessen sagte `m` "nichts zu zeigen", der Knopf daneben schwieg. Sie
     // steht jetzt hier, wo beide Wege durchkommen -- und sie ist nur noch
@@ -10990,60 +10539,20 @@
   // steht auch die Meldung. Vorher hing sie an dieser Stelle und damit nur
   // an der Taste.
   function modusUm() {
-    modusSetzen(MODUS === "zeiger" ? "stift" : "zeiger");
+    modusSetzen(MODUS === "stift" ? "zeiger" : "stift");
   }
+
+  function markerUm() { modusSetzen(MODUS === "marker" ? "stift" : "marker"); }
 
   function farbeSetzen(i) {
-    var l = farben();
-    FARBE = i % l.length;
-    if (!ELN.tupf) return;
-    for (var k = 0; k < ELN.tupf.length; k++) {
-      var an = k === FARBE && MODUS !== "radier";
-      // `aria-pressed` neben dem Halo: die Auswahl steht damit auch dort,
-      // wo niemand hinsieht, sondern zugehoert wird.
-      ELN.tupf[k].style.setProperty("--tupf", l[k]);
-      ELN.tupf[k].setAttribute("aria-pressed", String(an));
-      if (an) ELN.tupf[k].dataset.an = "1";
-      else delete ELN.tupf[k].dataset.an;
-    }
+    FARBE = i % farben().length;
+    leisteMalen();
   }
 
-  // As long as no one has chosen the size by hand, it follows the window:
-  // 21px is right on a large screen and too big in a small window, where
-  // only four lines would remain. The window also opens small and is often
-  // only resized afterward. A press of + or - shifts the size against the
-  // automatic one; it keeps following the window, by that many pixels
-  // larger or smaller.
-  //
-  // Gemerkt wird, was die Hand gegen die Automatik verstellt hat, nicht die
-  // Pixelzahl selbst (`NOTIZ_DELTA`, gespeichert als `noteDelta`): 24 px,
-  // am grossen Schirm von Hand eingestellt, waeren im kleinen Fenster des
-  // Laptops zu viel, "zwei Stufen groesser als ueblich" ist es nirgends.
-  // `null` heisst: niemand hat gedrueckt, die Groesse folgt allein dem
-  // Fenster.
-  var NOTIZ_DELTA = null;
-  function notizAuto() {
-    return Math.max(15, Math.min(24, Math.round(innerHeight / 34)));
-  }
-  function notizNachFenster() {
-    if (!ELN.notiz) return;
-    var neu = NOTIZ_DELTA == null ? notizAuto()
-            : Math.max(12, Math.min(64, notizAuto() + NOTIZ_DELTA));
-    if (SPRECHERBOX.dataset.notizort === "side" || neu === NOTIZ_PX) return;
-    NOTIZ_PX = neu;
-    ELN.notiz.style.fontSize = NOTIZ_PX + "px";
-  }
+  // `+` und `-` verschieben die Groesse, die `notizMalen` von selbst findet.
   function notizGroesse(d) {
-    if (SPRECHERBOX.dataset.notizort === "side") {
-      LUPE_DELTA = Math.max(-10, Math.min(30, LUPE_DELTA + d));
-      fit(); standMerken();
-      return;
-    }
-    NOTIZ_PX = Math.max(12, Math.min(64, NOTIZ_PX + d));
-    NOTIZ_DELTA = NOTIZ_PX - notizAuto();
-    if (ELN.notiz) notizMalen();
-    notizStand();
-    standMerken();
+    LUPE_DELTA = Math.max(-10, Math.min(30, LUPE_DELTA + d));
+    seiteLegen(); standMerken();
   }
   // A line that is simply cut off at the bottom edge reads as if the note
   // had ended. Hence a gradient and an arrow as soon as more is coming, and
@@ -11060,18 +10569,8 @@
     else if (breit - n.scrollLeft > 4) kasten.dataset.mehr = "\u2192";
     else delete kasten.dataset.mehr;
   }
-  function notizRollen(richtung) {
-    if (!ELN.notiz) return;
-    ELN.notiz.scrollTop += richtung * Math.max(40, ELN.notiz.clientHeight * 0.6);
-    notizStand();
-  }
 
-  // ── Die Notiz rechts neben der Folie ──────────────────────────────────────
-  //
-  // Die Vorgabe seit 0.6.0 (`notesAt: "side"`): eine Spalte ueber die ganze
-  // Hoehe, Tabelle und Abbildung daneben in einer eigenen Kachel, die Loesung in
-  // einer zweiten Karte. "Notiz darunter" bleibt waehlbar und rechnet weiter in
-  // `sprecherSpalten`; hier steht die zweite, getrennte Rechnung (`seitePlan`).
+  // ── Die Notiz ─────────────────────────────────────────────────────────────
   //
   //   GUCK        die Zeile, die jemand angetippt hat, sonst null
   //   GROSS       Notiz gross, Folie klein
@@ -11084,340 +10583,12 @@
   // Keiner dieser Zustaende ueberlebt ein Neuladen.
   var GUCK = null, GROSS = false, MAT_GROSS = false, ZU = false;
   var LSG_AUF = false, LSG_FELD = "";
-  // Was von der Notiz gerade gemalt ist, damit ein Fensterzug nicht je Bild neu
-  // misst, und wie gross die Zeilen dabei wurden.
-  var NOTIZ_BILD = "", NOTIZ_ART = "", LSG_BILD = "", MAT_BILD = "";
-  // Die Fensterhoehe ohne Bildschirmtastatur.
-  var HOEHE_FREI = 0, BREITE_FREI = 0;
+  // Was gerade gemalt ist, damit ein Fensterzug nicht je Bild neu misst.
+  var NOTIZ_BILD = "", LSG_BILD = "", MAT_BILD = "";
 
   function folieHier() { return (STEPS[current] || STEPS[0] || { slide: 0 }).slide; }
   function schrittHier() { return (STEPS[current] || { step: 1 }).step; }
   function loesungDa(i) { return !!(PULT_ROH[i] && PULT_ROH[i].loesung.length && loesungen(i).length); }
-
-  // Steht die Notiz gerade rechts? Gewuenscht ist das eine, Platz das andere: In
-  // einem kleinen Fenster bliebe fuer eine zweite Spalte nichts Lesbares, dann
-  // gilt die Anordnung "darunter", bis es wieder groesser ist. Beim Schreiben
-  // nimmt die Tastatur die Hoehe weg, und das zaehlt nicht.
-  function seitlich() {
-    return (NOTIZ_ORT === "side" || !modulZeigt("notes"))
-      && innerWidth >= 700 && Math.max(innerHeight, tastaturHoch() ? HOEHE_FREI : 0) >= 520;
-  }
-
-  // Wie viel unten die Bildschirmtastatur zudeckt. Nur solange jemand schreibt:
-  // sonst ist ein kleinerer Ausschnitt ein Zoom.
-  function tastaturHoch() {
-    var vv = window.visualViewport;
-    var h = vv ? Math.min(innerHeight, vv.height) : innerHeight;
-    if (!TB_OFFEN || innerWidth !== BREITE_FREI) {
-      if (!TB_OFFEN) { HOEHE_FREI = innerHeight; BREITE_FREI = innerWidth; }
-      return 0;
-    }
-    var t = HOEHE_FREI - h;
-    return t > 120 ? t : 0;
-  }
-
-  // Wo was steht, als [links, oben, breit, hoch]. `b`, `h` das Fenster, `v` das
-  // Seitenverhaeltnis der Folie, `fuss` die Hoehe der Leiste,
-  // `tast` die der Bildschirmtastatur. Die Masse sind die der freigegebenen
-  // Skizze: 1180, 1440 quer und 820 hochkant treffen sie genau.
-  //
-  // `ohne` heisst, es steht keine Notiz da, im ganzen Deck oder weil jemand sie
-  // ausgeblendet hat: Dann ist die Folie so gross, wie es daneben oder darunter
-  // geht. Fuer eine einzelne Folie ohne Notiz gilt das nicht, sonst wechselte die
-  // Zeichenflaeche beim Blaettern ihre Groesse. `neben`: So breit will mindestens
-  // sein, was neben ihr steht, Vorschau, Klassenkarte oder Loesung.
-  var KOPF_UNTEN = 68, RAND = 12, LUFT = 10;
-  function seitePlan(b, h, v, fuss, tast, ohne, neben) {
-    var breit = b - 2 * RAND, y = KOPF_UNTEN;
-    var ende = h - RAND - (fuss ? fuss + LUFT : 0);
-    // Die Folie misst sich an der Leiste ohne ihre zweite Zeile: Kommt die dazu,
-    // gibt die Vorschau nach. Eine Folie, die beim Schreiben waechst und
-    // schrumpft, traefe der Stift nicht.
-    var ruhig = ende + (fuss > 72 ? 70 : 0);
-    var hochkant = h + (tast || 0) > b * 1.05;
-    var L = { kopf: [RAND, 10, breit, 48], fuss: [RAND, h - RAND - fuss, breit, fuss],
-              form: hochkant ? "hoch" : "quer" };
-    var fw, fz;
-    if (ohne) {
-      if (tast) { L.folie = [RAND, y, breit, h - LUFT - y]; return L; }
-      if (hochkant) {
-        fz = Math.round(Math.min(breit / v, (ende - y) * (neben ? 0.7 : 1)));
-        L.folie = [RAND, y, breit, fz];
-        L.unten = [y + fz + 12, ende - y - fz - 12];
-        L.vor = [RAND, L.unten[0], breit, L.unten[1]];
-        return L;
-      }
-      fw = Math.round(Math.min(neben ? breit - LUFT - neben : breit, (ruhig - 70 - y) * v));
-      fz = Math.round(fw / v);
-      if (!neben) { L.folie = [RAND, y, breit, ende - y]; L.rechts = [b - RAND - 340, y, 340, ende - y]; return L; }
-      var rb = breit - fw - LUFT;
-      L.folie = [RAND, y, fw, fz];
-      L.rechts = [RAND + fw + LUFT, y, rb, ende - y];
-      L.vor = [L.rechts[0], y, rb, Math.min(Math.round(rb / v) + 40, ende - y)];
-      return L;
-    }
-    if (tast) {
-      ende = h - LUFT;
-      if (hochkant) {
-        fw = Math.min(breit, (ende - y - 160) * v); fz = Math.round(fw / v);
-        L.folie = [RAND, y, breit, fz];
-        L.rechts = [RAND, y + fz + LUFT, breit, ende - y - fz - LUFT];
-      } else {
-        fw = Math.round(Math.min(breit / 2, (ende - y) * v)); fz = Math.round(fw / v);
-        L.folie = [RAND, y, fw, fz];
-        L.rechts = [RAND + fw + LUFT, y, breit - fw - LUFT, ende - y];
-      }
-      return L;
-    }
-    if (hochkant) {
-      if (GROSS) {
-        fw = Math.round(breit * 0.49); fz = Math.round(fw / v);
-        L.folie = [RAND, y, fw, fz];
-        L.vor = [RAND + fw + LUFT, y, breit - fw - LUFT, fz];
-        L.rechts = [RAND, y + fz + 12, breit, ende - y - fz - 12];
-        return L;
-      }
-      // Fast quadratisch naehme die Folie sonst alles.
-      fz = Math.round(Math.min(breit / v, (ende - y) * 0.62));
-      var y2 = y + fz + 12, hh = ende - y2, nb = Math.round(breit * 0.6533);
-      var vh = Math.min(Math.round((breit - nb - LUFT - 26) / v) + 55, Math.round(hh * 0.45));
-      L.folie = [RAND, y, breit, fz];
-      L.unten = [y2, hh];
-      L.rechts = [RAND, y2, nb, hh];
-      L.vor = [RAND + nb + LUFT, y2, breit - nb - LUFT, vh];
-      L.mat = [RAND + nb + LUFT, y2 + vh + LUFT, breit - nb - LUFT, hh - vh - LUFT];
-      return L;
-    }
-    if (GROSS) {
-      fw = b > 1300 ? 380 : Math.min(300, Math.round(breit * 0.3)); fz = Math.round(fw / v);
-      var oben = y + 2 * fz + 56;
-      L.folie = [RAND, y, fw, fz];
-      L.vor = [RAND, y + fz + LUFT, fw, fz + 36];
-      if (ende - oben > 60) L.mat = [RAND, oben, fw, ende - oben];
-      L.rechts = [RAND + fw + LUFT, y, breit - fw - LUFT, ende - y];
-      return L;
-    }
-    // Die Folie: 694 von 1180, 866 von 1440. Von Hand gezogen gilt der Anteil,
-    // nur bleiben fuer beide Seiten mindestens 300 px und unter der Folie Platz
-    // fuer die Vorschau.
-    fw = b < 1180 ? b * 694 / 1180 : 694 + (b - 1180) * 172 / 260;
-    // Auch mit der zweiten Zeile bleibt die Vorschau zu erkennen: 70 fuer die
-    // Zeile, 90 fuer das Bild samt Ueberschrift.
-    var decke = Math.min((ruhig - y) * 0.68, ruhig - y - 160);
-    if (SEITE_ANTEIL > 0) { fw = b * SEITE_ANTEIL; decke = ruhig - y - 160; }
-    SEITE_MIN = Math.min(300, breit * 0.4);
-    SEITE_MAX = Math.max(SEITE_MIN, Math.min(breit - LUFT - Math.min(300, breit * 0.4), decke * v));
-    fw = Math.round(Math.max(SEITE_MIN, Math.min(SEITE_MAX, fw)));
-    fz = Math.round(fw / v);
-    var vy = y + fz + LUFT, uh = ende - vy;
-    var vb = Math.min(Math.round((uh - 46) * v) + 26, Math.round(fw * 0.52));
-    L.folie = [RAND, y, fw, fz];
-    L.vor = [RAND, vy, vb, uh];
-    L.mat = [RAND + vb + LUFT, vy, fw - vb - LUFT, uh];
-    L.rechts = [RAND + fw + LUFT, y, breit - fw - LUFT, ende - y];
-    return L;
-  }
-  // Die Grenzen des Teilers, aus dem letzten Lauf.
-  var SEITE_MIN = 0, SEITE_MAX = 0;
-
-  function legen(el, r) {
-    if (!el) return;
-    var s = el.style;
-    s.position = "absolute";
-    s.left = r[0] + "px"; s.top = r[1] + "px";
-    s.width = Math.max(0, r[2]) + "px"; s.height = Math.max(0, r[3]) + "px";
-  }
-  function loesen(el) {
-    if (!el) return;
-    ["position", "left", "top", "width", "height"].forEach(function (k) { el.style[k] = ""; });
-  }
-
-  // Die eine Stelle, die zwischen den Anordnungen wechselt. Die Uhr der Klasse
-  // und die Vortragszeiten stehen rechts im Kopf und darunter als Kacheln.
-  function ortStellen() {
-    var s = seitlich(), wert = s ? "side" : "below";
-    var flach = !s && innerHeight < 480;
-    if (SPRECHERBOX.dataset.notizort === wert && !!SPRECHERBOX.dataset.flach === flach) return s;
-    SPRECHERBOX.dataset.notizort = wert;
-    if (flach) SPRECHERBOX.dataset.flach = "1"; else delete SPRECHERBOX.dataset.flach;
-    ELN.zahlen.forEach(function (k) {
-      if (k.tsAus) return;
-      if ((s || flach) && k.dataset.modul !== "progress") ELN.kopfzeiten.appendChild(k);
-      else ELN.uhren.appendChild(k);
-    });
-    if (UHR_AUF) uhrAufklappen(false);
-    [ELN.buehne, ELN.notizKasten, ELN.vorBild.parentNode, ELN.wzTraeger,
-     ELN.loesung, ELN.karte, ELN.material, ELN.werte].forEach(loesen);
-    ELN.wzTraeger.style.gridRow = "";
-    if (!s) {
-      delete LEIB.dataset.seite;
-      ELN.material.hidden = true;
-      if (ELN.seitenteiler) ELN.seitenteiler.hidden = true;
-    }
-    NOTIZ_BILD = LSG_BILD = MAT_BILD = "";
-    delete ELN.notiz.dataset.wer;
-    delete ELN.notiz.dataset.art;
-    return s;
-  }
-
-  function sprecherSeite(v) {
-    if (ELN.teiler) ELN.teiler.hidden = true;
-    if (ELN.spaltenteiler) ELN.spaltenteiler.hidden = true;
-    LEIB.style.gridTemplateRows = LEIB.style.gridTemplateColumns = "";
-    LEIB.dataset.wz = "weit";
-    pultSichtbarkeit();
-    if (ELN.uhren) delete ELN.uhren.dataset.breit;
-    var b = LEIB.clientWidth, h = LEIB.clientHeight, tast = tastaturHoch();
-    var w = ELN.wzTraeger, fuss = leisteStellen(b, h, h + (tast || 0) > b * 1.05);
-    if (tast) {
-      // Schrumpft der Browser das Fenster selbst, ist die Tastatur schon abgezogen.
-      h -= Math.max(0, tast - (HOEHE_FREI - innerHeight));
-    }
-    var ohne = !modulZeigt("notes"), karteAn = !tast && karteDa(), werteAn = SA_AUF && !ZU && !tast;
-    var i = folieHier(), offen = LSG_AUF && !ZU && loesungDa(i);
-    var frei = ohne && !tast && modulZeigt("solution");
-    var L = seitePlan(b, h, v, fuss, tast, ohne, ohne && (offen || werteAn) ? 380 : frei || modulZeigt("next") || karteAn ? 240 : 0);
-    // Eine Zeile fuer den Knopf „Loesung“, auf jeder Folie, damit nichts springt.
-    lsgKnopfNach(frei && LEIB);
-    if (frei) {
-      var q = L.unten ? L.unten : [L.rechts[1], L.rechts[3]];
-      legen(ELN.lsgKnopf, [0, q[0], 0, 44]);
-      ELN.lsgKnopf.style.left = "auto"; ELN.lsgKnopf.style.width = "auto";
-      if (L.unten) L.unten = [q[0] + 50, q[1] - 50];
-      else L.rechts = [L.rechts[0], q[0] + 50, L.rechts[2], q[1] - 50];
-      if (L.vor) { L.vor[1] += 50; L.vor[3] = Math.min(L.vor[3], q[0] + q[1] - L.vor[1]); }
-    }
-    LEIB.dataset.seite = L.form;
-    if (GROSS) LEIB.dataset.gross = "1"; else delete LEIB.dataset.gross;
-    if (tast) LEIB.dataset.tippt = "1"; else delete LEIB.dataset.tippt;
-    legen(w, L.fuss);
-
-    legen(ELN.buehne, L.folie);
-
-    // Rechts die Notiz, darunter -- hochkant daneben -- die Loesung.
-    var notiz = ohne ? null : L.rechts, karte = null;
-    // Oder das Werteblatt. Es braucht die Hoehe; was uebrig ist, behaelt die Notiz.
-    if (ELN.werte) ELN.werte.hidden = !werteAn;
-    if (werteAn) {
-      var wk = ohne ? (L.unten ? [RAND, L.unten[0], L.kopf[2], L.unten[1]] : L.rechts) : notiz;
-      if (!ohne && L.unten) {
-        var wb = Math.round((L.kopf[2] - LUFT) / 2);
-        notiz = [RAND, L.unten[0], wb, L.unten[1]];
-        wk = [RAND + wb + LUFT, L.unten[0], L.kopf[2] - wb - LUFT, L.unten[1]];
-        L.mat = null;
-      } else if (!ohne) {
-        var wh = wk[3] - 600 - LUFT < 150 ? wk[3] : 600;
-        notiz = wh === wk[3] ? null : [wk[0], wk[1], wk[2], wk[3] - wh - LUFT];
-        wk = [wk[0], wk[1] + wk[3] - wh, wk[2], wh];
-      }
-      if (ohne || L.unten) L.vor = null;
-      legen(ELN.werte, wk);
-      saMalen();
-    }
-    if (offen && ohne) {
-      karte = tast ? null : L.unten ? [RAND, L.unten[0], L.kopf[2], L.unten[1]] : L.rechts;
-      L.vor = null;
-    } else if (offen && tast) { karte = notiz; notiz = null; }
-    else if (offen && L.unten) {
-      var halb = Math.round((L.kopf[2] - LUFT) / 2);
-      notiz = [RAND, L.unten[0], halb, L.unten[1]];
-      karte = [RAND + halb + LUFT, L.unten[0], L.kopf[2] - halb - LUFT, L.unten[1]];
-      L.vor = L.mat = null;
-    } else if (offen) karte = [notiz[0], notiz[1], notiz[2], Math.round(notiz[3] * 0.6)];
-    ELN.loesung.hidden = !karte;
-    if (karte) {
-      legen(ELN.loesung, karte);
-      loesungMalen(i, karte[3], !tast && !L.unten);
-      if (!tast && !L.unten && notiz) {
-        var kh = ELN.loesung.offsetHeight;
-        notiz = [notiz[0], notiz[1], notiz[2], notiz[3] - kh - LUFT];
-        ELN.loesung.style.top = (notiz[1] + notiz[3] + LUFT) + "px";
-      }
-    } else loesungWeg();
-    // An derselben Stelle die Frage nach der Klasse, so hoch, wie sie ist.
-    ELN.karte.hidden = !karteAn;
-    if (karteAn && L.unten) {
-      var hb = Math.round((L.kopf[2] - LUFT) / 2), x2 = RAND + hb + LUFT, u = L.unten;
-      var kh2 = karteLegen(x2, u[0], L.kopf[2] - hb - LUFT, u[1]);
-      if (notiz) notiz = [RAND, u[0], hb, u[1]];
-      if (ohne) L.vor = [RAND, u[0], hb, u[1]];
-      else if (L.vor) L.vor = [x2, u[0] + kh2 + LUFT, L.kopf[2] - hb - LUFT, u[1] - kh2 - LUFT];
-      L.mat = null;
-      if (L.vor && L.vor[3] < 110) L.vor = null;
-    } else if (karteAn && notiz) {
-      var kh3 = karteLegen(notiz[0], notiz[1], notiz[2], Math.round(notiz[3] * 0.6));
-      notiz = [notiz[0], notiz[1], notiz[2], notiz[3] - kh3 - LUFT];
-      ELN.karte.style.top = (notiz[1] + notiz[3] + LUFT) + "px";
-    } else if (karteAn) {
-      var ky = modulZeigt("next") ? L.vor[1] + L.vor[3] + LUFT : L.rechts[1];
-      karteLegen(L.rechts[0], ky, L.rechts[2], L.rechts[1] + L.rechts[3] - ky);
-    }
-    notizWeg(ELN.notizKasten, !notiz);
-    if (notiz) { legen(ELN.notizKasten, notiz); notizMalen(); }
-
-    // Vorschau und Material liegen frei auf dem Grund.
-    var stoff = notizModell(i).material, zeigM = !!(stoff.length && L.mat && !ZU && !tast);
-    var vor = ELN.vorBild.parentNode, vorAn = !!(L.vor && !tast && modulZeigt("next"));
-    notizWeg(vor, !vorAn);
-    delete vor.dataset.mitte;
-    if (vorAn) {
-      var r = L.vor;
-      // Ohne Material gehoert ihr die ganze Breite unter der Folie.
-      if (!zeigM && L.form === "quer" && !GROSS && !ohne) {
-        r = [r[0], r[1], L.folie[2], r[3]]; vor.dataset.mitte = "1";
-      }
-      legen(vor, r);
-    }
-    if (zeigM && !vorAn) {
-      L.mat = L.form === "quer" && !GROSS ? [RAND, L.mat[1], L.folie[2], L.mat[3]]
-        : [L.mat[0], L.vor[1], L.mat[2], L.mat[1] + L.mat[3] - L.vor[1]];
-    }
-    var gross = MAT_GROSS && stoff.length && !ZU && !tast && !ohne;
-    ELN.material.hidden = !(zeigM || gross);
-    if (gross) { legen(ELN.material, L.rechts); materialMalen(stoff, i, L.rechts[2] - 40, L.rechts[3] - 72, 30, true); }
-    else if (zeigM) { legen(ELN.material, L.mat); materialMalen(stoff, i, L.mat[2] - 26, L.mat[3] - 20, 22, false); }
-    else { ELN.material.textContent = ""; MAT_BILD = ""; }
-
-    seitenteilerStellen(L);
-    if (ohne && L.form === "hoch") vor.dataset.mitte = "1";
-    vorschauBreite(v);
-    mehrLage(L.rechts || (L.unten ? [0, L.unten[0]] : [0, KOPF_UNTEN]), L.form === "hoch" || ohne ? 518 : 0);
-  }
-  // Ein Teil, das nur gerade keinen Platz hat. Nicht `hidden`: Das gehoert der
-  // Auswahl der Module.
-  function notizWeg(el, weg) { el.style.display = weg ? "none" : ""; }
-
-  // Das Werteblatt dort: neben der Folie, wo sie Platz laesst, sonst unter ihr.
-  function werteDarunter() {
-    var l = LEIB.getBoundingClientRect(), f = ELN.buehne.getBoundingClientRect(), w = ELN.wzTraeger.getBoundingClientRect();
-    var unten = w.top > f.top + 80 ? w.top - LUFT : l.bottom, v = CFG.width / CFG.height;
-    // Die Folie fuellt ihren Kasten nicht immer: Gemessen wird sie selbst.
-    var fb = Math.min(f.width, f.height * v), rechts = f.left + (f.width + fb) / 2 + LUFT, frei = l.right - RAND - rechts;
-    if (frei >= 300) { var b = Math.min(frei, 460); legen(ELN.werte, [l.right - RAND - b - l.left, f.top - l.top, b, unten - f.top]); }
-    else {
-      var oben = f.top + (f.height + fb / v) / 2 + LUFT, hb = Math.min(l.width - 2 * RAND, 460);
-      legen(ELN.werte, [l.width - RAND - hb, oben - l.top, hb, Math.max(200, unten - oben)]);
-    }
-    saMalen();
-  }
-  // Die Karte der Loesung in der Anordnung "darunter": ueber der Vorschau, wo es
-  // sie daneben gibt, sonst ueber der unteren Haelfte der Notiz.
-  function loesungDarunter() {
-    var i = folieHier(), offen = LSG_AUF && !ZU && loesungDa(i);
-    ELN.loesung.hidden = !offen;
-    ELN.karte.hidden = true;
-    if (!offen) loesungWeg();
-    if (ELN.werte) ELN.werte.hidden = !SA_AUF || ZU;
-    if (SA_AUF && !ZU) { werteDarunter(); return; }
-    if (!offen && !karteDa()) return;
-    var l = LEIB.getBoundingClientRect();
-    var vor = ELN.vorBild.parentNode, n = ELN.notizKasten.getBoundingClientRect();
-    var r = vor.hidden || LEIB.dataset.form === "hochkant" ? null : vor.getBoundingClientRect();
-    if (!r || r.width < 220) r = { left: n.left + n.width * 0.4, top: n.top, width: n.width * 0.6, height: n.height };
-    if (!offen) { karteLegen(r.left - l.left, r.top - l.top, r.width, r.height); return; }
-    legen(ELN.loesung, [r.left - l.left, r.top - l.top, r.width, r.height]);
-    loesungMalen(i, r.height, false);
-  }
 
   function passt(e) { return e.scrollHeight <= e.clientHeight + 1 && e.scrollWidth <= e.clientWidth + 1; }
 
@@ -11451,47 +10622,37 @@
   //
   //   ganz    alle Zeilen ungekuerzt; jetzt 30 bis 24 px, die uebrigen 4 px
   //           kleiner und nie unter 20. Ohne Schritte alles gleich, 30 bis 22.
-  //   lupe    der Teil zum Schritt ganz (28 bis 24), die uebrigen einzeilig;
+  //   lupe    der Teil zum Schritt ganz (28 bis 24), die uebrigen zwei- oder einzeilig;
   //           bleibt Platz, wird die naechste Zeile wieder ganz.
   //   rollt   der Rest. Der Teil zum Schritt wird herangerollt.
   //
   // `+` und `-` verschieben das Ergebnis um `LUPE_DELTA`. Gesucht wird ohne
   // sie: Sonst waehlte die Suche nach `+` einfach die naechstkleinere Stufe,
   // und auf dem Schirm geschaehe nichts.
-  function notizMalen() {
-    var n = ELN.notiz, seite = SPRECHERBOX.dataset.notizort === "side";
-    var i = folieHier(), m = notizModell(i), z = m.zeilen, schritt = schrittHier();
+  function notizMalen(mitStoff) {
+    var n = ELN.notiz, i = folieHier(), m = notizModell(i), z = m.zeilen, schritt = schrittHier();
     var mitS = z.some(function (t) { return t.at != null; });
-    notizKopfStellen(i);
-    var bild = [i, mitS ? schritt : 0, GUCK, seite, LUPE_DELTA, seite ? 0 : NOTIZ_PX,
-                n.clientWidth, n.clientHeight].join();
+    var bild = [i, mitS ? schritt : 0, GUCK, LUPE_DELTA, mitStoff, n.clientWidth, n.clientHeight].join();
     if (bild === NOTIZ_BILD) return;
-    var neueFolie = NOTIZ_FOLIE !== i, oben = n.scrollTop;
-    var wer = [i, mitS ? schritt : 0, GUCK].join();
-    var neuerTeil = n.dataset.wer !== wer;
-    n.dataset.wer = wer;
-    NOTIZ_FOLIE = i;
-
+    NOTIZ_BILD = bild;
     n.textContent = "";
-    delete ELN.notizKasten.dataset.lang;
-    n.style.fontSize = seite ? "" : NOTIZ_PX + "px";
-    if (mitS) n.dataset.schritte = "1"; else delete n.dataset.schritte;
-    if (!m.teile.length || (seite && !z.length)) {
-      n.dataset.leer = "1";
+    delete ELN.notizKasten.dataset.lang; delete n.dataset.eng;
+    n.toggleAttribute("data-schritte", mitS);
+    var teile = mitStoff ? m.teile : z;
+    n.toggleAttribute("data-leer", !teile.length);
+    if (!teile.length) {
       n.textContent = W.noNote || "no note";
-      NOTIZ_ART = "leer";
+      n.dataset.art = "leer";
       notizStand();
-      NOTIZ_BILD = bild;
       return;
     }
-    delete n.dataset.leer;
 
     var jetzt = GUCK != null && z[GUCK] ? [z[GUCK]]
               : mitS ? z.filter(function (t) { return t.at === schritt; }) : [];
     var kn = [], kasten = null, vorigerAt = null;
     function malen() {
       n.textContent = ""; kn = []; kasten = null; vorigerAt = null;
-      (seite ? z : m.teile).forEach(function (t) {
+      teile.forEach(function (t) {
         if (t.art !== "zeile") {
           kasten = null;
           var g = t.art === "bild" ? papier(t, n) : bau("div", "ts-sp-tabelle", n);
@@ -11508,7 +10669,6 @@
         if (t.tief) d.style.marginLeft = t.tief * 1.1 + "em";
         if (t.nr) bau("span", "ts-nz-nr", d).textContent = t.nr + ". ";
         d.appendChild(teilBauen(t));
-        // Die Schrittzahl nur an der ersten Zeile ihres Schritts.
         if (t.at != null && t.at !== vorigerAt) bau("span", "ts-nz-schritt", d).textContent = t.at;
         vorigerAt = t.at;
         d.dataset.i = z.indexOf(t);
@@ -11519,69 +10679,64 @@
       kn.forEach(function (d) {
         var j = d.dataset.lage === "jetzt";
         d.style.fontSize = Math.max(14, (j ? gj : gr) + LUPE_DELTA) + "px";
-        if (kurz && !j) d.dataset.kurz = "1"; else delete d.dataset.kurz;
+        if (kurz && !j) d.dataset.kurz = kurz; else delete d.dataset.kurz;
       });
       return passt(n);
     }
     malen();
-    if (!seite) {
-      NOTIZ_ART = "darunter";
-      notizStand();
-      if (mitS && neuerTeil) heranrollen(n);
-      else if (neueFolie) n.scrollTop = 0;
-      else n.scrollTop = oben;
-      notizStand();
-      NOTIZ_BILD = bild;
-      return;
-    }
-
-    var d0 = LUPE_DELTA, art = "", gj, gr;
+    // In einer schmalen Spalte ist 30 px kein Text mehr, sondern ein Plakat.
+    var eng = n.clientWidth < 400 ? 5 : 0;
+    var d0 = LUPE_DELTA, art = "", kurz = 1, gj, gr;
     LUPE_DELTA = 0;
-    for (gj = 30; gj >= (jetzt.length ? 24 : 22); gj--) {
-      gr = jetzt.length ? Math.max(20, gj - 4) : gj;
+    for (gj = 30 - eng; gj >= (jetzt.length ? 24 : 22) - eng; gj--) {
+      gr = jetzt.length ? Math.max(20 - eng, gj - 4) : gj;
       if (groesse(gj, gr, false)) { art = "ganz"; break; }
     }
-    if (!art) {
-      // Ohne Schritte beginnt die Lupe oben.
+    if (!art && z.length) {
       if (!jetzt.length) { jetzt = [z[0]]; malen(); }
-      for (gj = 28; gj >= 24; gj--) {
-        gr = Math.max(20, gj - 6);
-        if (groesse(gj, gr, true)) { art = "lupe"; break; }
+      // Von den uebrigen zwei Zeilen, wo Platz ist, sonst eine.
+      for (kurz = 2; kurz && !art; kurz -= !art) for (gj = 28 - eng; gj >= 24 - eng; gj--) {
+        gr = Math.max(20 - eng, gj - 6);
+        if (groesse(gj, gr, kurz)) { art = "lupe"; break; }
       }
     }
-    if (!art) { art = "rollt"; gj = 24; gr = 20; }
+    if (!art) {
+      gj = 24 - eng; gr = 20 - eng; n.dataset.eng = "1";
+      if (groesse(gj, gr, kurz = 1)) art = "lupe"; else { art = "rollt"; delete n.dataset.eng; }
+    }
     LUPE_DELTA = d0;
     if (d0) {
-      var ok = groesse(gj, gr, art !== "ganz");
-      if (!ok && art === "ganz") {
-        if (!jetzt.length) { jetzt = [z[0]]; malen(); }
-        art = "lupe"; ok = groesse(gj, gr, true);
+      var ok = groesse(gj, gr, art !== "ganz" && kurz);
+      if (!ok && art !== "rollt") {
+        if (!jetzt.length && z.length) { jetzt = [z[0]]; malen(); }
+        art = "lupe"; ok = groesse(gj, gr, 1);
       }
       if (!ok) art = "rollt";
     }
     if (art === "lupe") {
       var ks = n.querySelector(".ts-nz-jetzt"), nach = ks && ks.nextElementSibling;
       if (nach && nach.dataset.kurz) {
+        var war = nach.dataset.kurz;
         delete nach.dataset.kurz;
-        if (!passt(n)) nach.dataset.kurz = "1";
+        if (!passt(n)) nach.dataset.kurz = war;
       }
     }
-    NOTIZ_ART = art;
     NOTIZ_PX = Math.max(14, gj + d0);
     n.dataset.art = art;
-    if (art !== "rollt") n.scrollTop = 0;
-    else { notizStand(); heranrollen(n); }
+    if (art !== "rollt") n.scrollTop = 0; else heranrollen(n);
     notizStand();
-    NOTIZ_BILD = bild;
   }
   // Der Teil zum Schritt nach oben. Er beginnt auf der Kante seiner Zeile, sonst
   // stuende darueber eine halbe.
   function heranrollen(n) {
     var j = n.querySelector(".ts-nz-jetzt");
-    var y = j && j.previousElementSibling ? j.offsetTop - n.offsetTop - 2 : 0;
-    // Laesst sich nicht so weit rollen, bliebe oben doch eine halbe Zeile. Steht
-    // der Teil auch ohne Rollen ganz da, dann lieber von oben.
-    n.scrollTop = y > n.scrollHeight - n.clientHeight && y + j.offsetHeight < n.clientHeight ? 0 : y;
+    var y = j && j.previousElementSibling ? Math.round(j.getBoundingClientRect().top - n.getBoundingClientRect().top + n.scrollTop) - 2 : 0;
+    // Laesst sich nicht so weit rollen, bliebe oben eine halbe Zeile: Dann kommt unten
+    // Luft dazu. Steht der Teil auch ohne Rollen ganz da, dann lieber von oben.
+    var fehlt = y - (n.scrollHeight - n.clientHeight);
+    if (fehlt > 0 && y + j.offsetHeight < n.clientHeight) y = 0;
+    else if (fehlt > 0) n.lastElementChild.style.paddingBottom = fehlt + 8 + "px";
+    n.scrollTop = y;
   }
   // ↑ ↓ rechts: die naechste Zeile vergroessern statt zu rollen.
   function notizGucken(richtung) {
@@ -11608,10 +10763,10 @@
     var tab = stoff.filter(function (t) { return t.art === "tabelle"; });
     var bilder = stoff.filter(function (t) { return t.art !== "tabelle"; });
     // In einer flachen Kachel nebeneinander, je Art ein Stapel.
-    var neben = tab.length && bilder.length && b / h > 2.1;
+    var neben = tab.length && bilder.length && b / h > 1.4;
     if (neben) m.dataset.neben = "1"; else delete m.dataset.neben;
     var links = bau("div", "ts-sp-stapel", m), rechts = neben ? bau("div", "ts-sp-stapel", m) : links;
-    var bb = neben ? Math.min(h * 1.1, b * 0.45) : b, tb = neben ? b - bb - 8 : b;
+    var bb = b, tb = b;
     // Was die Tabellen brauchen, bekommen sie, solange jeder Abbildung ein
     // Mindestmass bleibt. Alle tragen dieselbe Schrift. In der kleinen Kachel darf
     // sie unter 14 px fallen: Sie ist dann ein Bild, das man antippt, und gross
@@ -11623,6 +10778,12 @@
       d.appendChild(teilBauen(t));
       return d;
     });
+    if (neben) {
+      // Lesbare Tabellen zuerst, die Abbildung nimmt den Rest, mindestens 106.
+      links.style.fontSize = "14px";
+      bb = Math.max(106, Math.min(h * 1.1, b - 8 - Math.max.apply(null, kn.map(function (d) { return d.firstChild.offsetWidth; }))));
+      tb = b - bb - 8;
+    }
     function hoehe() { return kn.reduce(function (s, d) { return s + d.offsetHeight; }, 0); }
     for (var g = schrift; g >= (gross ? 14 : 8); g--) {
       links.style.fontSize = g + "px";
@@ -11644,13 +10805,10 @@
   //
   // Offen haengt sie in `#ts-speaker`, und zu heisst: der Inhalt ist fort und
   // nicht nur versteckt. `folgt` stellt die Karte so hoch wie ihren Inhalt.
-  function loesungMalen(i, hoch, folgt) {
+  function loesungMalen(i, hoch) {
     var k = ELN.loesung, schritt = schrittHier();
-    var bild = [i, schritt, LSG_FELD, k.clientWidth, hoch, folgt, LUPE_DELTA].join();
-    if (bild === LSG_BILD) {
-      if (folgt) k.style.height = k.dataset.hoch + "px";
-      return;
-    }
+    var bild = [i, schritt, LSG_FELD, k.clientWidth, hoch, LUPE_DELTA].join();
+    if (bild === LSG_BILD) return;
     LSG_BILD = bild;
     var leib = ELN.loesungLeib, liste = loesungen(i, LSG_FELD), da = 0;
     leib.textContent = "";
@@ -11685,11 +10843,6 @@
                       Math.max(100, p.offsetHeight - 16 - Math.ceil(zuviel / bilder.length)));
       });
     }
-    if (folgt) {
-      var e = leib.lastElementChild, unten = e ? e.offsetTop + e.offsetHeight : 0;
-      k.dataset.hoch = Math.min(hoch, Math.max(150, unten + (da ? 14 : 12)));
-      k.style.height = k.dataset.hoch + "px";
-    }
     mehrZeigen(leib, k);
     var j = leib.querySelector('[data-lage="jetzt"]');
     if (j && !passt(leib)) leib.scrollTop = Math.max(0, j.offsetTop - leib.offsetTop - 2);
@@ -11712,7 +10865,7 @@
     if (soll && ZU) { zuSagen(); return false; }
     if (soll === LSG_AUF) return soll;
     LSG_AUF = soll;
-    if (soll) { MAT_GROSS = false; saUm(false); }
+    if (soll) MAT_GROSS = false;
     fit();
     return soll;
   }
@@ -11724,7 +10877,7 @@
     if (ZU) { LSG_AUF = false; MAT_GROSS = false; saUm(false); }
     if (SPIEGEL) try { sessionStorage.setItem("ts-spiegel", ZU ? "" : SPIEGEL); } catch (x) {}
     fit();
-    lageZeigen();
+    uhrZeigen();
   }
 
   // Der Schirm mit diesem Pult wird gespiegelt oder uebertragen. Das wissen nur
@@ -11750,7 +10903,7 @@
     if (nr && !ZU && auf !== String(nr)) { zudecken(true); ZU_SPIEGEL = true; }
     else if (!nr && ZU_SPIEGEL) zudecken(false);
     deckeSagen();
-    lageZeigen();
+    uhrZeigen();
   }
   function deckeSagen() {
     ELN.deckeWort.textContent = SPIEGEL ? SPIEGEL_WORTE[0] : wort("covered", "Covered");
@@ -11759,179 +10912,38 @@
   }
   // Loesung und Werte bleiben zu, solange zugedeckt ist. Der Knopf sagt, warum.
   function zuSagen() { hint(SPIEGEL ? SPIEGEL_WORTE[1] : wort("covered", "Covered")); }
-  // `Escape` schliesst, was am Pult offen liegt, und sonst nichts. Schwarz und
-  // Eingefroren hebt nur auf, wer es ausdruecklich will: Sonst stuende die Folie
-  // vor der Klasse, weil jemand am Pult aufraeumt.
   function pultSchliessen() {
     if (ROLLE !== "speaker") return false;
-    if (farbwahlUm(false) || tafelUm(false) || mehrUm(false) || klBlatt(false)) return true;
+    // Beim Sammeln erst den Code vom Beamer, dann das Blatt.
+    if (BLATT_NAME === "werte" && !FRAGE && slKarteZu()) return true;
+    if (blattZu(true)) return true;
     if (MAT_GROSS) { MAT_GROSS = false; fit(); return true; }
     if (slKarteZu()) return true;
-    if (SA_AUF) return saZu();
     if (LSG_AUF) { loesungUm(false); return true; }
     if (TAFEL) { tafelSagen(null); return true; }
     return false;
   }
 
-  function knopfWort(k, zeichen, name) {
-    if (k.dataset.zeichen !== zeichen) {
-      var alt = k.querySelector("svg");
-      if (alt) alt.remove();
-      k.insertBefore(wzBild(null, zeichen), k.firstChild);
-      k.dataset.zeichen = zeichen;
-    }
-    k.title = name;
-    k.setAttribute("aria-label", name);
-  }
-  function lsgKnopfStellen(i) {
-    ELN.lsgKnopf.hidden = !(modulZeigt("solution") && loesungDa(i));
-    ELN.lsgWort.textContent = LSG_AUF ? wort("cover", "Cover") : wort("solution", "Solution");
-    ELN.lsgKnopf.title = ELN.lsgWort.textContent + "  (\u21e7S)";
-    ELN.lsgKnopf.setAttribute("aria-expanded", String(LSG_AUF));
-  }
-  // Ohne Notizspalte steht der Knopf der Loesung ueber der Vorschau, `wohin` ist
-  // der Leib oder ihre Kachel. Ohne `wohin` zurueck in den Kopf der Notiz.
-  function lsgKnopfNach(wohin) {
-    var k = ELN.lsgKnopf, ziel = wohin || ELN.notizKopf;
-    if (k.parentNode !== ziel) { loesen(k); ziel.insertBefore(k, wohin === LEIB ? null : ziel.children[1]); }
-    LEIB.toggleAttribute("data-lsgfrei", !!wohin && wohin !== LEIB);
-    if (wohin) lsgKnopfStellen(folieHier());
-  }
-  function notizKopfStellen(i) {
-    var k = ELN.notizKasten;
-    if (ZU) k.dataset.zu = "1"; else delete k.dataset.zu;
-    lsgKnopfStellen(i);
-    knopfWort(ELN.grossKnopf, GROSS ? "klein" : "gross",
-              GROSS ? wort("noteSmall", "note at normal size") : wort("noteLarge", "enlarge note"));
-  }
-
-  // Beim Folienwechsel deckt sich die Loesung zu; auf derselben Folie bleibt sie
-  // offen und zieht nur die Zeile zum Schritt nach.
+  // Bei jedem Schritt. Hat die Notiz keine Teile je Schritt, bleibt sie stehen,
+  // wo sie steht: Wer hinuntergerollt hat, soll nicht nach oben springen.
   function notizNachSchritt(neueFolie) {
     var mitS = notizModell(folieHier()).zeilen.some(function (t) { return t.at != null; });
     if (neueFolie || mitS) GUCK = null;
     MAT_GROSS = false;
-    var warAuf = LSG_AUF;
     if (neueFolie) { LSG_AUF = false; LSG_FELD = ""; }
-    // Kein `fit`: Die Folie ist mitten im Uebergang, und ihr Platz aendert sich
-    // nicht. Nur eine Notiz, die allein fuer die Karte dastand, geht wieder.
-    var da = karteDa(), weg = da !== KL_KARTE_WAR;
-    KL_KARTE_WAR = da;
-    if (weg || warAuf && !LSG_AUF && !SICHTBAR.notes) fit();
-    else if (SPRECHERBOX.dataset.notizort === "side") sprecherSpalten();
-    else if (SPRECHERBOX.dataset.notizort) { loesungDarunter(); notizMalen(); notizStand(); }
+    KL_KARTE_WAR = karteDa();
+    seiteLegen();
   }
-  // Wer das Fenster oder die App wechselt, zeigt vielleicht gerade den Schirm. Ein
-  // Klick in einen eingebetteten Rahmen nimmt dem Fenster auch den Fokus; dann
-  // hat das Dokument ihn noch.
   function loesungBeimWechsel() {
     if (LSG_AUF && (document.hidden || !document.hasFocus())) loesungUm(false);
   }
-
-  function seitenteilerBauen() {
-    var g = bau("div", "ts-sp-teiler ts-sp-seitenteiler", LEIB), zug = null, takt = 0;
-    g.setAttribute("role", "separator");
-    g.setAttribute("aria-orientation", "vertical");
-    g.setAttribute("aria-label", wort("split", "slide / note split"));
-    g.title = wort("sideSplitTip", "drag left for more note · double-click resets");
-    g.tabIndex = 0;
-    g.hidden = true;
-    function setzen(px) {
-      SEITE_ANTEIL = Math.max(SEITE_MIN, Math.min(SEITE_MAX, px)) / LEIB.clientWidth;
-      if (takt) return;
-      takt = requestAnimationFrame(function () { takt = 0; fit(); });
-    }
-    function fertig(e) {
-      if (!zug || e.pointerId !== zug.id) return;
-      zug = null; delete g.dataset.zieht;
-      if (takt) { cancelAnimationFrame(takt); takt = 0; }
-      fit(); standMerken();
-    }
-    g.addEventListener("pointerdown", function (e) {
-      if (e.button || zug || OVERVIEW.dataset.on) return;
-      // Die Decke haengt daran, ob gezogen wurde: vorher einmal mit Anteil rechnen.
-      zug = { id: e.pointerId, x: e.clientX, b: ELN.buehne.offsetWidth };
-      SEITE_ANTEIL = zug.b / LEIB.clientWidth; fit();
-      try { g.setPointerCapture(e.pointerId); } catch (x) {}
-      g.dataset.zieht = "1";
-      e.preventDefault();
-    });
-    g.addEventListener("pointermove", function (e) {
-      if (zug && e.pointerId === zug.id) setzen(zug.b + e.clientX - zug.x);
-    });
-    g.addEventListener("pointerup", fertig);
-    g.addEventListener("pointercancel", fertig);
-    function zurueck() { SEITE_ANTEIL = 0; fit(); standMerken(); }
-    g.addEventListener("dblclick", zurueck);
-    g.addEventListener("keydown", function (e) {
-      if (kuerzel(e)) return;
-      var px = ELN.buehne.offsetWidth, s = e.shiftKey ? 64 : 16;
-      if (e.key === "Enter") zurueck();
-      else {
-        if (e.key === "ArrowLeft") px -= s;
-        else if (e.key === "ArrowRight") px += s;
-        else if (e.key === "Home") px = 0;
-        else if (e.key === "End") px = 1e5;
-        else return;
-        if (!(SEITE_ANTEIL > 0)) { SEITE_ANTEIL = ELN.buehne.offsetWidth / LEIB.clientWidth; fit(); }
-        setzen(px); cancelAnimationFrame(takt); takt = 0; fit(); standMerken();
-      }
-      e.preventDefault(); e.stopPropagation();
-    });
-    return g;
-  }
-  function seitenteilerStellen(L) {
-    var g = ELN.seitenteiler, da = L.form === "quer" && !GROSS && !LEIB.dataset.tippt && modulZeigt("notes");
-    if (!g) return;
-    g.hidden = !da;
-    if (!da) return;
-    legen(g, [L.rechts[0] - LUFT, L.rechts[1], LUFT + 6, L.rechts[3]]);
-    var p = function (x) { return String(Math.round(x / LEIB.clientWidth * 100)); };
-    g.setAttribute("aria-valuemin", p(SEITE_MIN));
-    g.setAttribute("aria-valuemax", p(SEITE_MAX));
-    g.setAttribute("aria-valuenow", p(L.folie[2]));
-  }
-
-  // Rechts oder darunter. Gibt zurueck, was gewuenscht ist.
   function notizOrtSetzen(ort) {
     if (ort !== "side" && ort !== "below") return NOTIZ_ORT;
     NOTIZ_ORT = ort;
-    frageWeg();
     MAT_GROSS = false; GUCK = null;
-    notizNachFenster();
     pultAnwenden();
     standMerken();
     return NOTIZ_ORT;
-  }
-
-  // Wer seinen Teiler selbst verschoben hatte, hat sich die Anordnung "darunter"
-  // eingerichtet. Er bekommt genau einmal gesagt, wo die Notiz jetzt steht, und
-  // den Weg zurueck. Gemerkt wird es mit dem Zeigen, nicht mit der Antwort.
-  function frageStellen() {
-    var s = pultLesen(), t = s.split;
-    if (s.notesAt || !t || typeof t !== "object" || !seitlich() || !modulZeigt("notes")) return;
-    if (!(+t.slide > 0 || (+t.notes > 0 && Math.abs(t.notes - 0.65) > 0.0005))) return;
-    pultSchreiben({ notesAt: "side" });
-    var f = ELN.frage = bau("div", "ts-sp-frage");
-    f.setAttribute("role", "status");
-    bau("span", "", f).textContent = wort("sideHint", "The note is on the right now.");
-    [[wort("sideBack", "Put it back below"), function () { notizOrtSetzen("below"); }],
-     [wort("sideKeep", "Keep"), frageWeg]].forEach(function (a) {
-      var k = bau("button", "ts-sp-kn", f);
-      k.type = "button";
-      k.textContent = a[0];
-      k.addEventListener("click", a[1]);
-    });
-    ELN.notizKasten.insertBefore(f, ELN.notiz);
-    NOTIZ_BILD = "";
-    fit();
-  }
-  function frageWeg() {
-    if (!ELN.frage) return;
-    ELN.frage.remove();
-    ELN.frage = null;
-    NOTIZ_BILD = "";
-    fit();
   }
 
   // ── Die Vollbilduhr, von der Sprecheransicht aus ──────────────────────────
@@ -11981,7 +10993,7 @@
   // zu spaet.
   // Ohne `p`, aus demselben Grund wie oben in `TASTEN_DECK`.
   var SAALTASTEN = {
-    b: 1, e: 1, m: 1, x: 1, z: 1, c: 1, o: 1, f: 1, n: 1,
+    b: 1, e: 1, m: 1, M: 1, x: 1, z: 1, c: 1, o: 1, f: 1, n: 1,
     ArrowLeft: 1, ArrowRight: 1, PageUp: 1, PageDown: 1, Home: 1, End: 1
   };
   function feldDurchreichen(ev, zu) {
@@ -11997,48 +11009,18 @@
     return true;
   }
 
-  // Was das Deck fuer die laufende Folie an Minuten vorgesehen hat, oder 0.
-  // Ein Vorschlag und kein Befehl: das Feld steht mit der Zahl offen, und wer
-  // eine andere will, tippt sie.
+  // Was die Folie als Minuten vorsieht (`slide(clock: 5)`).
   function geplanteUhr() {
     if (current < 0 || !STEPS[current]) return 0;
     var f = SLIDES[STEPS[current].slide];
     return f ? Math.max(0, +attr(f, "clock") || 0) : 0;
   }
-
-  var FELD_ART = "voll";      // welche Art das offene Minutenfeld startet
-  function uhrFeldAuf(art) {
-    if (!ELN.uhrFeld) return;
-    FELD_ART = art === "fest" ? "fest" : "voll";
-    ELN.uhrKachel.dataset.art = FELD_ART;
-    ELN.uhrKachel.dataset.feld = "1";
-    if (UHR_AUF) uhrAufklappen(false);
-    uhrZeigen();
-    var geplant = FELD_ART === "fest" ? geplanteUhr() : 0;
-    if (geplant) ELN.uhrFeld.value = String(geplant);
-    ELN.uhrFeld.style.display = "";
-    ELN.saal.style.display = "none";
-    ELN.uhrFeld.value = ELN.uhrFeld.value || "5";
-    // Vor dem Fokus: ein Feld in einer ausgeblendeten Kachel nimmt keinen
-    // an, und die Ziffern liefen dann ins Leere statt ins Feld.
-    uhrVoruebergehend();
-    ELN.uhrFeld.focus();
-    ELN.uhrFeld.select();
-  }
-  // "+1 min" und "Beenden" neben der laufenden Uhr im Kopf.
-  var UHR_AUF = false;
-  function uhrAufklappen(an) {
-    UHR_AUF = !!an;
-    if (UHR_AUF) ELN.uhrKachel.dataset.auf = "1"; else delete ELN.uhrKachel.dataset.auf;
-    ELN.saal.setAttribute("aria-expanded", String(UHR_AUF));
-  }
-  function uhrFeldZu() {
-    if (!ELN.uhrFeld) return;
-    ELN.uhrFeld.style.display = "none";
-    delete ELN.uhrKachel.dataset.feld;
-    ELN.saal.style.display = "";
-    ELN.uhrFeld.blur();
-    uhrZeigen();
+  // Zieldauer (`d`) und Klassenuhr (`t`) stehen in demselben Blatt.
+  function uhrBlatt(feld, art) {
+    blattOeffnen("uhr");
+    if (art) { FELD_ART = art; leisteMalen(); }
+    var f = ELN[feld];
+    if (f && f.isConnected) f.focus({ preventScroll: true });
   }
 
   // ── The speaker view's keys ───────────────────────────────────────────────
@@ -12086,12 +11068,11 @@
         if (SAAL_ART !== "fest") uhrSaalAus();
         uhrAn(); return;
       }
-      // Up and down are free in the shared control. Beside the slide they
-      // enlarge the next line of the note, below it they scroll. In the talk
-      // window this receiver does not exist.
+      // Up and down are free in the shared control: they enlarge the next line
+      // of the note. In the talk window this receiver does not exist.
       if (k === "ArrowDown" || k === "ArrowUp") {
         var hin = k === "ArrowDown" ? 1 : -1;
-        if (SPRECHERBOX.dataset.notizort === "side") notizGucken(hin); else notizRollen(hin);
+        notizGucken(hin);
         e.preventDefault(); return;
       }
       // Die Loesung. Gehalten flackerte sie auf und zu; und der Klicker schickt
@@ -12115,7 +11096,7 @@
       // Eine abbestellte Uhr nimmt ihre Tasten mit. Eine Uhr, die man
       // nicht sieht, aber mit ⇧T starten kann, waere schlimmer als keine.
       else if ((k === "t" || k === "T") && SPV.clock !== false) {
-        if (!uhrSaalAus()) uhrFeldAuf(e.shiftKey ? "fest" : "voll");
+        if (!uhrSaalAus()) uhrBlatt("uhrFeld", e.shiftKey ? "fest" : "voll");
         e.preventDefault();
       }
       else if (k === "e") { if (!e.repeat) { EIS = EIS ? 0 : 1; sichtSenden(); } }
@@ -12123,15 +11104,15 @@
       // duree, in allen drei Sprachen derselbe Buchstabe. Der gute Buchstabe
       // gehoert dem, was man oft drueckt: die Zieldauer wird einmal je Vortrag
       // gesetzt, die Klassenuhr mehrmals je Stunde.
-      else if (k === "d") { zeitenUm(true); e.preventDefault(); }
-      // Sagt, was es getan hat. `r` liegt auf einer Tastatur neben `t` und
-      // `z`, und es loeschte den Stundenzaehler ohne ein Wort.
+      else if (k === "d") { uhrBlatt("ziel"); e.preventDefault(); }
+      // `r` liegt neben `t` und `z`; ein zweites `r` holt die Zeit zurueck.
       else if (k === "r") {
         stundeZurueck();
       }
       else if (k === "L") { lichtUm(); }
       else if (k === "m" && SPV.tools !== false) { modusUm(); }
-      else if (k === "c" && SPV.tools !== false) { farbeNehmen(FARBE + 1); }
+      else if (k === "M" && SPV.tools !== false) { markerUm(); }
+      else if (k === "c" && SPV.tools !== false) { farbeNehmen((MALWERK === "marker" ? MFARBE : FARBE) + 1); }
       else if (k === "z" && SPV.tools !== false) {
         tinteZurueck();
       }
@@ -12140,11 +11121,10 @@
       // -- eine Taste, die eine Zeichnung loescht, die man gar nicht machen
       // konnte, und das ohne Knopf, der zeigt, dass es sie gibt.
       else if (k === "x" && SPV.tools !== false) {
-        tinteRaeumen();
+        tinteLeeren();
       }
       else if (k === ",") {
-        // Mit der Tastatur geoeffnet, geht es mit ihr weiter.
-        if (mehrUm() && MEHR) MEHR.querySelector("button").focus();
+        blattUm("mehr");
         e.preventDefault();
       }
       else if (k === "+" || k === "=") { notizGroesse(2); }
@@ -12225,7 +11205,8 @@
       var neu = !GESETZT;
       if (neu) STRICH_ID = strichKennung();
       GESETZT = 1;
-      tinteSenden(strichPunkt(STRICH_ID, farben(null, ZIEL.el && grundVon(ZIEL.el))[FARBE], p.x, p.y, ZIEL.an));
+      tinteSenden(strichPunkt(STRICH_ID, ZUG_WZ === "marker" ? MARKER[MFARBE] : farben(null, ZIEL.el && grundVon(ZIEL.el))[FARBE],
+        p.x, p.y, ZIEL.an, ZUG_WZ));
       // Wo die Kamera beim Ansetzen stand: Papier rechnet damit zurueck.
       if (neu && ST.nach[STRICH_ID] && /^folie:/.test(ZIEL.an)) ST.nach[STRICH_ID].k = kameraAusschnitt();
     }
@@ -12240,47 +11221,102 @@
     // Die Klasse wechselt mitten im Zug: der Strich endet noch bei der alten,
     // und bis zum Loslassen zeichnet diese Hand nichts mehr.
     zugAus = function () {
+      radiereJetzt();
       strichAb();
       MALT = 0; RADIERT = 0; LETZT = null; OFFEN = null;
       if (FIT_SPAETER) fit();
     };
-    // Was der Radiergummi beruehrt. Verglichen wird in Pixeln dieses Fensters:
-    // So misst jeder Traeger gleich, auch eine kleine Luecke, und der Radierer
-    // ist ein Kreis. Hinaus geht nur, welcher Strich weg ist.
-    //
-    // Verglichen wird mit der Linie und nicht mit ihren Punkten: Eine zuegig
-    // gezogene hat weite Luecken, und quer hindurch traf er nichts. Dasselbe
-    // gilt fuer den Radierer selbst, darum auch sein Weg seit dem letzten
-    // Ereignis.
+    // Was der Radierer beruehrt: alles, was naeher als sein Radius an dem Weg liegt,
+    // den er seit dem letzten Mal nahm. Gerechnet wird mit Linien und nicht mit
+    // Punkten: Ein zuegiger Strich hat weite Luecken, ein zuegiger Radierer auch.
+    // Hoechstens alle 50 ms geht etwas hinaus, je Strich ein Ereignis, das ihn ganz
+    // traegt. So ist jeder Zwischenstand gueltig, auch wenn der Zug abbricht.
+    // Auf jeder Folie ist es ein eigener Griff, auch wenn jemand mitten im Zug blaettert.
+    var RAD_WEG = [], RAD_GR = "", RAD_ZEIT = 0, RAD_FRIST = 0, RAD_AN = "";
     function radiere(e) {
-      var p = { x: e.clientX, y: e.clientY }, von = LETZT || p, grob = 0.018 * B.getBoundingClientRect().width;
-      if (!grob) return;
+      var p = { x: e.clientX, y: e.clientY };
+      if (RAD_AN !== traegerHier()) { RAD_AN = traegerHier(); RAD_GR = strichKennung(); RAD_WEG = []; LETZT = null; }
+      RAD_WEG.push([LETZT || p, p]);
       LETZT = p;
-      var orte = traegerMenge().map(function (z) { var o = ortVon(z); o.an = z.an; return o; });
-      var weit = Math.hypot(p.x - von.x, p.y - von.y);
-      for (var i = 1, n = Math.max(1, Math.ceil(weit / grob)); i <= n; i++) {
-        radierePunkt(von.x + (p.x - von.x) * i / n, von.y + (p.y - von.y) * i / n, grob, orte);
-      }
+      clearTimeout(RAD_FRIST);
+      if (Date.now() - RAD_ZEIT >= 50) radiereJetzt(); else RAD_FRIST = setTimeout(radiereJetzt, 50);
     }
-    function abstand(x, y, a, b, o) {
-      var ax = o.x + a.x * o.b, ay = o.y + a.y * o.h, dx = (b.x - a.x) * o.b, dy = (b.y - a.y) * o.h;
-      var q = dx * dx + dy * dy;
-      var t = q ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / q)) : 0;
-      return Math.hypot(ax + t * dx - x, ay + t * dy - y);
+    function radiereJetzt() {
+      var weg = RAD_WEG, b = B.getBoundingClientRect().width, r = Math.max(6, (WERK.rad ? .012 : .018) * b);
+      clearTimeout(RAD_FRIST);
+      RAD_WEG = []; RAD_ZEIT = Date.now();
+      if (!b || !weg.length) return;
+      traegerMenge().forEach(function (z) {
+        var o = ortVon(z), mass = traegerMass(z.an), f = o.b / mass[0];
+        var w = weg.map(function (s) { return s.map(function (p) { return [(p.x - o.x) / f, (p.y - o.y) / f]; }); });
+        sicht(z.an).slice().forEach(function (s) {
+          // An dem zeichnet gerade ein anderes Pult.
+          if (!s.fertig && s.i.slice(0, 6) !== FENSTER && Date.now() - PUNKT_ZULETZT < 2000) return;
+          var rest = w.reduce(function (l, c) { return schneide(l, c[0], c[1], r / f + s.w / 2, s.w); },
+            stuecke(s.punkte).map(function (t) { return t.map(function (p) { return [p.x * mass[0], p.y * mass[1]]; }); }));
+          if (!rest.neu) return;
+          var nl = strichZuletzt(rest.length ? [] : [s.i]);
+          if (!rest.length) { tinteSenden({ b: "radier", i: s.i, gr: RAD_GR, nl: nl }); return; }
+          var q = strichPacken(kopie(strichDraht(s)), rest.map(function (t) {
+            return t.map(function (p) { return { x: p[0] / mass[0], y: p[1] / mass[1] }; });
+          }), mass);
+          delete q.o;
+          q.r = (q.r || 0) + 1;
+          tinteSenden({ b: "ende", strich: q, gr: RAD_GR, nl: nl });
+        });
+      });
     }
-    function radierePunkt(x, y, grob, orte) {
-      for (var j = orte.length - 1; j >= 0; j--) {
-        var l = sicht(orte[j].an);
-        for (var i = l.length - 1; i >= 0; i--) {
-          var pt = l[i].punkte || [];
-          for (var k = 0; k < pt.length; k++) {
-            if (abstand(x, y, pt[k], pt[k + 1] || pt[k], orte[j]) < grob) {
-              tinteSenden({ b: "radier", i: l[i].i });
-              return;
-            }
-          }
+    // Was von den Stuecken bleibt, wenn der Radierer von `c` nach `d` faehrt; `neu`
+    // steht daran, wenn er etwas traf. Ein ganzer Strich geht stueckweise.
+    function schneide(teile, c, d, r, breit) {
+      var aus = [];
+      aus.neu = teile.neu;
+      teile.forEach(function (t) {
+        var lauf = [t[0]], stueck = [], hit = false;
+        function ab() {
+          var l = 0;
+          for (var i = 1; i < lauf.length; i++) l += Math.hypot(lauf[i][0] - lauf[i - 1][0], lauf[i][1] - lauf[i - 1][1]);
+          if (l >= breit / 2) stueck.push(lauf);
+          lauf = [];
         }
+        for (var i = 0; i < Math.max(1, t.length - 1); i++) {
+          var a = t[i], b = t[i + 1] || a, w = treffer(a, b, c, d, r);
+          if (!w) { if (!lauf.length) lauf.push(a); lauf.push(b); continue; }
+          hit = true;
+          if (w[0] > 0) { if (!lauf.length) lauf.push(a); lauf.push(auf(a, b, w[0])); }
+          ab();
+          if (w[1] < 1) lauf = [auf(a, b, w[1]), b];
+        }
+        if (!hit) { aus.push(t); return; }
+        aus.neu = true;
+        ab();
+        if (WERK.rad) aus.push.apply(aus, stueck);
+      });
+      return aus;
+    }
+    function auf(a, b, t) { return [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]; }
+    // Welcher Abschnitt der Strecke a-b liegt naeher als `r` an der Strecke c-d? Der
+    // Abstand ist konvex: Gesucht wird erst die naechste Stelle, dann beide Raender.
+    function treffer(a, b, c, d, r) {
+      var x = d[0] - c[0], y = d[1] - c[1], q = x * x + y * y;
+      function f(t) {
+        var p = auf(a, b, t), u = q ? Math.max(0, Math.min(1, ((p[0] - c[0]) * x + (p[1] - c[1]) * y) / q)) : 0;
+        return Math.hypot(p[0] - c[0] - u * x, p[1] - c[1] - u * y);
       }
+      var a0 = f(0), b0 = f(1), u = 0, v = 1;
+      if (a0 + b0 - Math.hypot(b[0] - a[0], b[1] - a[1]) >= 2 * r) return null;
+      for (var i = 0; i < 30; i++) {
+        var p = u + (v - u) / 3, s = v - (v - u) / 3;
+        if (f(p) < f(s)) v = s; else u = p;
+      }
+      var m = a0 < f(u) ? 0 : b0 < f(u) ? 1 : u;
+      // Ein Zehntel Spiel: Der gerundete Rand von eben ist kein neuer Treffer.
+      if (f(m) >= r - .15) return null;
+      function rand(o, i) {
+        for (var k = 0; k < 20; k++) { var n = (o + i) / 2; if (f(n) < r) i = n; else o = n; }
+        return i;
+      }
+      return [a0 < r ? 0 : rand(0, m), b0 < r ? 1 : rand(1, m)];
     }
 
     // Ein Schweben erzeugt mehr Ereignisse, als ein Bild zeigen kann.
@@ -12321,7 +11357,7 @@
     function werkzeugFuer(e) {
       if (e.pointerType === "pen") {
         PEN_DA = true;
-        return MODUS === "zeiger" && SPV.tools !== false ? "stift" : MODUS;
+        return MODUS === "zeiger" && SPV.tools !== false ? MALWERK : MODUS;
       }
       if (e.pointerType === "touch" && !fingerMalt()) return "zeiger";
       return MODUS;
@@ -12365,7 +11401,6 @@
     function fremd(e) { return zugLaeuft() && e.pointerId !== ZUG; }
 
     B.addEventListener("pointerdown", function (e) {
-      if (ROLLE === "speaker" && ELN.uhrFeld && ELN.uhrKachel.dataset.feld) uhrFeldZu();
       if (e.button !== 0) return;
       var feld = textfeld(e);
       // Ein offenes Feld behaelt seine Beruehrungen: dort steht der Schreibfleck.
@@ -12383,13 +11418,13 @@
       // macht daraus einen Strich.
       TIPP = feld ? { el: feld, x: e.clientX, y: e.clientY } : null;
       // Eine Tabelle oder ein Diagramm oeffnet nur, wer nicht den Stift haelt.
-      if (!feld && ZUG_WZ === "stift" && e.pointerType !== "pen") {
+      if (!feld && STAERKE[ZUG_WZ] && e.pointerType !== "pen") {
         var da = saTreffer(e.clientX, e.clientY);
         if (da) TIPP = { da: da, x: e.clientX, y: e.clientY };
       }
       if (feld && ZUG_WZ === "zeiger") return;
       if (ZUG_WZ === "radier") {
-        RADIERT = 1; LETZT = null;
+        RADIERT = 1; RAD_AN = ""; RAD_ZEIT = 0;
         try { B.setPointerCapture(e.pointerId); } catch (x) {}
         radiere(e);
         e.preventDefault();
@@ -12405,7 +11440,7 @@
         return;
       }
       MALT = 1; LETZT = null; DRAUSSEN = 0; OFFEN = null; GESETZT = 0;
-      ZIEL = traegerUnter(e.clientX, e.clientY);
+      ZIEL = traegerUnter(e.clientX, e.clientY, ZUG_WZ === "marker");
       // Without capture, the stroke would end as soon as the pointer leaves
       // the stage.
       try { B.setPointerCapture(e.pointerId); } catch (x) {}
@@ -12465,6 +11500,7 @@
         return;
       }
       if (ZUG_WZ === "radier") {
+        radiereJetzt();
         RADIERT = 0; LETZT = null;
         try { B.releasePointerCapture(e.pointerId); } catch (x) {}
         return;
@@ -12483,8 +11519,8 @@
       if (!MALT) return;
       // A held-back first point that was never followed by a second was a
       // click and not a stroke. It is dropped. Not so with the pen: there it
-      // is the dot on an i.
-      if (OFFEN && !GESETZT && e.type === "pointerup" && ZUG_ART === "pen") offenAb();
+      // is the dot on an i, nicht aber mit dem Marker.
+      if (OFFEN && !GESETZT && e.type === "pointerup" && ZUG_ART === "pen" && ZUG_WZ === "stift") offenAb();
       if (GESETZT) STRICH_ENDE = { t: Date.now(), x: e.clientX, y: e.clientY };
       strichAb();
       MALT = 0; LETZT = null; OFFEN = null;
@@ -12533,115 +11569,51 @@
     }, { passive: false });
   }
 
-  // ── The clock, four times a second ────────────────────────────────────────
   function sprecherUhr() {
     if (!gebaut) return;
     verbindungStand();
-    // Ohne Zieldauer gibt es weder einen Rest noch einen Plan. Statt zweimal
-    // einen einsamen Punkt neben einer lauten Marke zu zeigen, verschwinden
-    // beide Paare, bis eine Dauer gesetzt ist.
-    // Statt zu verschwinden: dastehen und einen Strich zeigen. Wer die
-    // Ansicht zum ersten Mal sieht, soll erkennen, *was* dort stehen wird --
-    // ein leerer Platz sagt nichts, ein Strich neben seinem Wort alles.
-    var gesetzt = ZIEL_MIN > 0 && STEPS.length > 0;
-    if (ELN.restPaar) ELN.restPaar.dataset.leer = gesetzt ? "0" : "1";
-    if (ELN.taktPaar) ELN.taktPaar.dataset.leer = gesetzt ? "0" : "1";
-    // Ohne Sekunden. Am Pult ist der Sekundenzeiger nie die Frage -- die
-    // Frage ist, wie viel Zeit noch bleibt --, und eine Zahl, die viermal
-    // je Sekunde neu gezeichnet wird, zieht den Blick, ohne ihn zu
-    // belohnen. reveal.js zeigt hour und minute und sonst nichts.
-    var j = new Date();
-    ELN.uhr.textContent = ELN.kopfzeit.textContent = zwei(j.getHours()) + ":" + zwei(j.getMinutes());
-    var v = UHR_START ? (Date.now() - UHR_START) / 1000 : 0;
-    ELN.zeit.textContent = mmss(v);
-    ELN.zeit.dataset.laeuft = UHR_START ? "1" : "0";
-    if (ZIEL_MIN > 0 && STEPS.length > 0) {
-      var plan = ZIEL_MIN * 60;
-      var rest = plan - v;
-      ELN.rest.textContent = mmss(rest);
-      ELN.rest.dataset.lage = rest < 0 ? "zurueck" : "";
-      // As long as the clock stands still, there is no plan to be ahead of
-      // or behind. "ahead of plan" would then merely be a consequence of
-      // the expected position being zero at zero seconds.
-      if (!UHR_START) {
-        ELN.takt.textContent = "\u2013:\u2013\u2013";
-        ELN.takt.dataset.lage = "";
-        return;
-      }
-      // This is how reveal.js computes it: the elapsed time relative to the
-      // planned duration, plotted onto the total step count. The distance
-      // between the expected and the actual step, times the time per step,
-      // is the lead in seconds.
-      var proSchritt = plan / STEPS.length;
-      var d = ((current + 1) - v / plan * STEPS.length) * proSchritt;
-      var gut = Math.abs(d) < proSchritt;
-      ELN.takt.textContent = (gut ? "" : mmss(Math.abs(d)) + " ") +
-        (gut ? wort("onplan", "on plan")
-             : d > 0 ? wort("ahead", "ahead") : wort("behind", "behind"));
-      ELN.takt.dataset.lage = gut ? "" : (d > 0 ? "vor" : "zurueck");
-    } else {
-      // Ein Strich in der Form, die hier stehen wird, statt eines
-      // Mittelpunkts: der las sich neben seinem Wort wie ein
-      // Aufzaehlungszeichen und nicht wie ein Wert, der noch fehlt.
-      ELN.rest.textContent = "\u2013:\u2013\u2013";
-      ELN.rest.dataset.lage = "";
-      ELN.takt.textContent = "\u2013:\u2013\u2013";
-      ELN.takt.dataset.lage = "";
+    var j = new Date(), v = UHR_START ? (Date.now() - UHR_START) / 1000 : 0, l = [], rest = ZIEL_MIN - Math.floor(v / 60);
+    ELN.kopfzeit.textContent = zwei(j.getHours()) + ":" + zwei(j.getMinutes());
+    // Seit wann, und wie lange noch; ueber dem Ziel, wie viel darueber.
+    if (modulZeigt("elapsed")) l.push(pw("since", Math.floor(v / 60)));
+    if (modulZeigt("target") && ZIEL_MIN) l.push(rest < 0 ? pw("over", -rest) : pw("left", rest));
+    if (ELN.info.innerText !== l.join("\n")) {
+      ELN.info.textContent = "";
+      l.forEach(function (t) { bau("div", "", ELN.info).textContent = t; });
     }
+    ELN.info.toggleAttribute("data-ueber", !!ZIEL_MIN && rest < 0);
+    if (BLATT_NAME !== "uhr") return;
+    ELN.zeit.textContent = mmss(v);
+    if (!ELN.takt) return;
+    // Ob der Vortrag im Plan liegt, gemessen an den Schritten.
+    var plan = ZIEL_MIN * 60, d = current + 1 - v / plan * STEPS.length, gut = Math.abs(d) < 1;
+    ELN.takt.textContent = !plan || !UHR_START ? "" : gut ? wort("onplan", "on plan")
+      : mmss(Math.abs(d) * plan / STEPS.length) + " " + (d > 0 ? wort("ahead", "ahead") : wort("behind", "behind"));
   }
 
-  // ── After every step ──────────────────────────────────────────────────────
   function sprecherStand() {
     if (ROLLE !== "speaker" || !SPRECHERBOX || !gebaut) return;
     var st = STEPS[current] || { slide: 0, step: 1 };
 
-    // Auf derselben Folie bleibt die Notiz stehen, wo die Lehrkraft sie
-    // hingerollt hat, ausser der Schritt hat einen eigenen Teil (`notizMalen`).
     var andereFolie = STAND_FOLIE !== st.slide;
     STAND_FOLIE = st.slide;
-
-    ELN.fort.textContent = (st.slide + 1) + " / " + SLIDES.length;
-    ELN.fortSchritt.textContent = (current + 1) + " / " + STEPS.length;
-    ortZeigen(st.slide);
+    if (andereFolie && BLATT_NAME) {
+      if (BLAETTER[BLATT_NAME].folie) blattZu(); else frageZu();
+    }
     schildMalen(KLASSE.stand());
-    if (andereFolie) { farbwahlUm(false); farbeSetzen(FARBE); }
+    // Eine Folie mit anderem Grund hat andere Stiftfarben.
+    if (andereFolie) farbeSetzen(FARBE);
     klMalen();
-    if (andereFolie) { UHR_AUF = false; uhrAufklappen(false); objektWeg("zurueck"); }
     uhrZeigen();
-    // The bar's right edge travels across it, so with less motion asked for
-    // it jumps to its new place instead of gliding there. Set here rather
-    // than as a media query in the stylesheet, so one predicate answers the
-    // question for the whole runtime and the two halves cannot drift apart.
-    // The empty string takes the inline value away again and hands the bar
-    // back to the rule in the stylesheet.
-    ELN.balken.style.transition = wenigerBewegung() ? "none" : "";
-    ELN.balken.style.width =
-      (STEPS.length < 2 ? 100 : (current * 100 / (STEPS.length - 1))) + "%";
 
-    // The preview costs a clone of the slide. So it is only rebuilt when it
-    // is supposed to show something different than it just did.
-    // Von der Tafel fuehrt Weiter auf die Folie zurueck, wie sie dasteht.
+    // An der Tafel ist der naechste Klick der zurueck zur Folie.
     var w = TAFEL ? { art: "tafel", slide: st.slide, step: st.step } : weiter(current);
     var schluessel = w.art + "|" + w.slide + "|" + w.step;
     if (schluessel !== VORSCHAU) {
       VORSCHAU = schluessel;
-      while (ELN.vorBild.firstChild) ELN.vorBild.removeChild(ELN.vorBild.firstChild);
-      if (w.art === "ende") {
-        ELN.vorMarke.textContent = gross(wort("next", "next"));
-        var kasten = bau("div", "ts-sp-ende", ELN.vorBild);
-        bau("span", "", kasten).textContent = wort("end", "end of talk");
-      } else {
-        // Only the number goes behind the label, not the word "slide" a
-        // second time: on a slide change it would otherwise literally say
-        // "next slide slide 2.1".
-        ELN.vorMarke.textContent = TAFEL ? wort("backToSlide", "Next: back to the slide") :
-          gross(w.art === "folie" ? wort("nextSlide", "next slide")
-                                  : wort("nextStep", "next click"))
-          // Ein Mittelpunkt und nicht drei Leerzeichen: die fasst der Browser
-          // zu einem zusammen, und dann steht da "NEXT SLIDE 5.1" in einem Zug.
-          + " · " + (w.slide + 1) + "." + w.step;
-        ELN.vorBild.appendChild(schrittBild(w.slide, w.step));
-      }
+      ELN.vorBild.textContent = "";
+      if (w.art === "ende") bau("span", "ts-sp-ende", ELN.vorBild).textContent = wort("end", "end of talk");
+      else ELN.vorBild.appendChild(schrittBild(w.slide, w.step));
     }
     notizNachSchritt(andereFolie);
     saNachSchritt(andereFolie);
@@ -12802,7 +11774,7 @@
       uhrAn();
     }
     melde(n);
-    objektStand();
+    leisteMalen();
     sprecherStand();
     tinteStand();
     punktFolie();
@@ -12894,7 +11866,7 @@
     return "inset(0 100% 0 0)";
   }
 
-  var OFFEN = "inset(0 0 0 0)";
+  var GANZ_ZU_SEHEN = "inset(0 0 0 0)";
   var RUND_AUF = "circle(75% at 50% 50%)";
   var RUND_ZU = "circle(0% at 50% 50%)";
 
@@ -12959,9 +11931,9 @@
       var zu = curtain(o.from);
       if (o.direction === "close") return {
         rein: [{ opacity: 1 }, { opacity: 1 }],
-        raus: [{ clipPath: OFFEN }, { clipPath: zu }], oben: "alt" };
+        raus: [{ clipPath: GANZ_ZU_SEHEN }, { clipPath: zu }], oben: "alt" };
       return {
-        rein: [{ clipPath: zu }, { clipPath: OFFEN }],
+        rein: [{ clipPath: zu }, { clipPath: GANZ_ZU_SEHEN }],
         raus: [{ opacity: 1 }, { opacity: 1 }], oben: "neu" };
     },
 
@@ -13314,49 +12286,6 @@
     if (feld) { feld.dataset.jetzt = "1"; MARK_FELD = feld; }
   }
 
-  // ── Scaling ────────────────────────────────────────────────────────────────
-  // Wie die Kacheln sich das Fenster teilen.
-  //
-  // Die laufende Folie ist die Zeichenflaeche und bekommt die groesste
-  // Kachel. Sie behaelt dabei ihr Seitenverhaeltnis, und daran haengen zwei
-  // Formen:
-  //
-  //   hoch      -- Folie links, Notiz rechts, die Kachelzeile darunter.
-  //                Der Regelfall, und er traegt vom breiten Schirm bis in
-  //                ein flaches Fenster hinein: die Notiz steht neben der
-  //                Folie und nicht unter ihr, also bleibt unter der Folie
-  //                auch kein Streifen uebrig, den man fuellen muesste.
-  //   hochkant  -- reicht die Hoehe fuer eine Folie ueber die volle Breite
-  //                und bleibt darunter noch Platz fuer eine Notiz, die
-  //                diesen Namen verdient, dann legt die Folie sich quer und
-  //                die Notiz darunter. Nebeneinander waeren in einem
-  //                stehenden Fenster beide unbrauchbar.
-  //
-  // Die dritte, alte Form (`flach`) gibt es nicht mehr. Sie war noetig,
-  // solange die Notiz *unter* der Folie stand: in einem flachen Fenster
-  // stand die Folie schon so hoch wie der Leib, und daneben blieb ein
-  // grosses Loch. Mit der Notiz *neben* der Folie ist der flache Fall der
-  // Regelfall geworden, und eine Form, die nichts mehr zu entscheiden hat,
-  // ist eine Form zu viel.
-  // Eine Zeile aus Tastenkappen. Die Vorlage nennt Taste und Bedeutung durch
-  // einen senkrechten Strich getrennt: wo die Taste aufhoert, kann man nicht
-  // raten -- "Ende zum Schluss" faengt mit einem Wort an, das selbst eine
-  // Taste ist.
-  function tastenzeile(wohin, text) {
-    if (!wohin) return;
-    while (wohin.firstChild) wohin.removeChild(wohin.firstChild);
-    // Eine Zeile aus Kappen, nach Gruppen geordnet; die Bedeutung haengt als Titel
-    // an der Taste und steht ausgeschrieben hinter `?`.
-    tastenListe(text).forEach(function (gr) {
-      var g = bau("div", "ts-sp-gruppe", wohin);
-      if (gr.name) bau("span", "ts-sp-gruppe-name", g).textContent = gr.name;
-      gr.tasten.forEach(function (t) {
-        var pr = bau("span", "ts-sp-taste-paar", g);
-        if (t[1]) pr.title = t[0] + " \u2014 " + t[1];
-        kappen(pr, t[0]);
-      });
-    });
-  }
   function kappen(wohin, tasten) {
     tasten.split(/\s+/).forEach(function (k) {
       if (k) bau("kbd", "ts-sp-kappe", wohin).textContent = k;
@@ -13415,326 +12344,6 @@
     return aus;
   }
 
-  function sprecherSpalten() {
-    if (ROLLE !== "speaker" || !LEIB || !PLATZ) return;
-    var r = LEIB.getBoundingClientRect();
-    if (!r.width || !r.height) return;
-    var v = CFG.width / CFG.height;
-    if (ortStellen()) { sprecherSeite(v); return; }
-    notizWeg(ELN.notizKasten, false);
-    notizWeg(ELN.vorBild.parentNode, false);
-    lsgKnopfNach(!modulZeigt("notes") && modulZeigt("solution") && ELN.vorBild.parentNode);
-    leisteStellen(LEIB.clientWidth, innerHeight, innerHeight > innerWidth * 1.05);
-    r = LEIB.getBoundingClientRect();
-
-    // Das Raster steht jetzt im Stilblatt: Folie ueber die volle Breite,
-    // darunter Notiz und Vorschau, darunter die Werkzeugzeile. Hier bleibt
-    // nur, was der Browser nicht von sich aus weiss -- wie hoch die untere
-    // Zeile wirklich sein will und wie viel Hoehe die Folie danach hat.
-    LEIB.style.maxWidth = "";
-    LEIB.style.gridTemplateColumns = "";
-    // Zum Messen ein neutrales Raster: die Folie in einer `1fr`-Zeile, die
-    // allen freien Platz schluckt, und Kachelzeile und Werkzeugleiste je in
-    // einer eigenen `auto`-Zeile darunter -- dort stehen sie auf ihrer
-    // natuerlichen Hoehe. Die Vorlage aus dem Stilblatt taugt dafuer nicht
-    // mehr, seit die Belegung inline steht: hochkant ist dort Zeile 2 die
-    // `1fr`-Zeile, und das `gridRow = 2`, das ein voriger Lauf (etwa mit
-    // `minimal` oder nur der Klassenuhr) Kachelzeile oder Leiste gegeben
-    // hatte, legte sie genau hinein. Gemessen wurde dann die gestreckte
-    // Hoehe: bei 480x800 mit nur `clock` eine 639 px hohe Kachelzeile und
-    // eine 52 px hohe Folie, die Buehne ragte aus Kachel und Fenster. Und
-    // ohne eigene Zeilen teilten sich hochkant beide die vierte Zeile und
-    // massen je die Hoehe der groesseren. Die richtige Belegung setzt der
-    // Schluss dieser Funktion.
-    //
-    // Notiz und Vorschau (Zeilen 2 und 3) duerfen dabei auf null: mit
-    // `auto` schoben sie in einem kleinen Fenster (640x480) das Raster ueber
-    // den Rand, die Zeilen darunter fielen auf ihre Mindesthoehe -- bei einer
-    // Kachel mit `overflow` weniger als ihr Inhalt --, und die Leiste wurde
-    // 4 px zu niedrig gemessen.
-    LEIB.style.gridTemplateRows = "minmax(0,1fr) minmax(0,auto) minmax(0,auto) auto auto";
-    var zeileMess = LEIB.querySelector(".ts-sp-uhren");
-    if (zeileMess) { zeileMess.style.gridRow = "4"; zeileMess.style.gridColumn = "1 / 3"; }
-    if (ELN.wzTraeger) { ELN.wzTraeger.style.gridRow = "5"; ELN.wzTraeger.style.gridColumn = "1 / 3"; }
-    // Fuenf Kacheln nebeneinander brauchen Platz, und die fuenfte ist keine
-    // Zahl: sie traegt drei Reihen Knoepfe statt einer Ziffer. Bleibt fuer
-    // sie weniger als ein knappes Fuenftel, bekommt sie eine eigene Zeile
-    // unter den Zahlen und legt sich darin quer -- dort ist Breite im
-    // Ueberfluss, waehrend in der Spalte keine mehr war. Gemessen stand die
-    // Kachel bei 560 px Fenster auf 102 px, und die Farbfelder ragten 51 px
-    // aus ihr heraus.
-    //
-    // Das steht *vor* dem Messen von `natur`, und das ist keine Kosmetik:
-    // die Lage entscheidet mit, wie hoch die Kachelzeile ist -- quer belegt
-    // sie eine vierte Rasterzeile. Gemessen wurde sonst die Hoehe der alten
-    // Lage und der neuen zugeschrieben. Wer das Fenster schmal zog und
-    // wieder breit, bekam eine 212 px hohe Zeile, wo frisch geladen 166
-    // standen, und sie blieb so.
-    LEIB.dataset.wz = r.width < 780 ? "schmal" : "weit";
-    // Hochkant heisst hier nur noch: die Vorschau passt nicht mehr neben die
-    // Notiz. Die Folie liegt in beiden Faellen oben und quer. Steht jetzt vor
-    // dem Messen, weil die Zeilenbelegung unten davon abhaengt.
-    LEIB.dataset.form = r.width < 520 ? "hochkant" : "hoch";
-    var hochkant = LEIB.dataset.form === "hochkant";
-
-    // Erst die Auswahl auf die Knoten, dann messen: was gemessen wird, muss
-    // schon so dastehen, wie es gleich stehen soll.
-    pultSichtbarkeit();
-    var notizAn = modulZeigt("notes"), vorAn = modulZeigt("next");
-    var zeile2 = notizAn && vorAn ? "beide" : notizAn ? "notiz"
-               : vorAn ? "naechst" : "keine";
-    LEIB.dataset.zeile2 = zeile2;
-
-    // Die Zahlenzeile selbst gesucht und nicht ueber eine ihrer Kacheln. Ein
-    // Deck kann die Uhr abbestellen; ihre Kachel haengt dann an keinem
-    // Dokument mehr, `parentNode` ist `null`, und die ganze Hoehenrechnung
-    // hier fiel aus. Gemessen: das Werkzeugband ragte 29 px aus dem Fenster.
-    var zeile = LEIB ? LEIB.querySelector(".ts-sp-uhren") : null;
-    // Breit heisst: die Unterzeile passt neben die grosse Zahl statt darunter.
-    // Untereinander verschenkt eine Kachel bei einem breiten Fenster die
-    // halbe Flaeche -- die Zahl steht klein in einem grossen Kasten, und
-    // rechts davon ist nichts. Nebeneinander wird die Zahl groesser und die
-    // Kachel niedriger, und die Folie darueber bekommt, was die Zeile abgibt.
-    // Eine ausgeblendete Kachelzeile ist keine: sie misst null und bekommt
-    // keine Rasterzeile, sonst bliebe ihr Zeilenabstand als Phantom stehen.
-    var zeileDa = !!(zeile && !zeile.hidden);
-    if (zeileDa) {
-      // Gemessen wird die erste *sichtbare* Kachel. Die erste ueberhaupt
-      // kann ausgeblendet sein und misst dann null -- die Zeile stuende
-      // fuer immer untereinander.
-      var k1 = zeile.firstElementChild;
-      while (k1 && k1.hidden) k1 = k1.nextElementSibling;
-      var breitGenug = k1 && k1.getBoundingClientRect().width >= 215;
-      if (breitGenug) zeile.dataset.breit = "1"; else delete zeile.dataset.breit;
-    }
-    var natur = zeileDa ? zeile.getBoundingClientRect().height : 0;
-    // Das Werkzeugband ist eine eigene Rasterzeile und will eigene Hoehe.
-    // Ohne diesen Posten rechnete der Rest so, als gaebe es nur die
-    // Zahlenzeile: alle Zeilen zusammen wurden hoeher als der Leib, und die
-    // letzte -- das Band -- wurde auf 18 px gedrueckt, waehrend sein Inhalt
-    // 64 px mass. Gemessen gleich nach dem Zuruecksetzen der Zeilen: nur
-    // jetzt steht das Band auf seiner natuerlichen Hoehe. Die 10 sind der
-    // Zeilenabstand des Rasters.
-    //
-    // Eine versteckte Leiste zaehlt gar nicht, auch nicht mit ihren 10 px
-    // Abstand: die Zeile gibt es dann nicht.
-    var leisteDa = !!(ELN.wzTraeger && ELN.wzTraeger.parentNode && !ELN.wzTraeger.hidden);
-    var band = leisteDa ? ELN.wzTraeger.getBoundingClientRect().height + 10 : 0;
-
-    // Hochkant mit Notiz *und* Vorschau steht die Vorschau in einer eigenen
-    // Zeile unter der Notiz, und die will ihre Hoehe genauso wie die
-    // Kachelzeile. Bisher stand sie dort ungezaehlt, und Kachelzeile und
-    // Werkzeugleiste teilten sich die vierte Rasterzeile -- uebereinander,
-    // gemessen bei 500x900 beide auf y=621.
-    //
-    // Ihre Hoehe wird gesetzt und nicht gemessen. Gemessen waere es die
-    // eigene Groesse von vorhin: die Vorschau richtet ihr Bild nach der
-    // Kachel (`vorschauBreite`), die Kachel ihre Hoehe nach dem Bild -- wer
-    // vorher "nur Vorschau" gewaehlt hatte, behielt beim Zurueckschalten eine
-    // 343 px hohe Vorschau, und fuer die Folie blieben 17 px.
-    var vorZeile = hochkant && zeile2 === "beide";
-    //
-    // Gedeckelt ausserdem auf ein Fuenftel dessen, was nach Kachelzeile und
-    // Leiste fuer Folie, Notiz und Vorschau zusammen bleibt. Mit dem festen
-    // Deckel allein (150 px oder 18 Prozent der Hoehe) war die Vorschau
-    // hochkant bei `full` hoeher als die Folie: bei 480x800 stand die Buehne
-    // auf 151x85, die Vorschau auf 126 px -- der Blick auf das Naechste
-    // groesser als das, was gerade an der Wand steht.
-    var vorRest = r.height - natur - band - 10 * ((zeileDa ? 1 : 0) + 2);
-    var vorSpur = vorZeile
-      ? Math.round(Math.max(0, Math.min(150, r.height * 0.18, vorRest * 0.2))) : 0;
-    var vorH = vorZeile ? vorSpur + 10 : 0;
-    // Die Zeilenabstaende, die nicht schon in `band` und `vorH` stecken: je
-    // einer zwischen Folie, zweiter Zeile und Kachelzeile, soweit es sie
-    // gibt. Mit allen Modulen sind das die 20 von frueher.
-    var luecken = 10 * ((zeile2 !== "keine" ? 1 : 0) + (zeileDa ? 1 : 0));
-
-    // Was die Notiz bekommt: was nach Folie und Kachelzeile uebrig ist,
-    // gedeckelt, damit sie in einem hohen Fenster nicht die Folie auffrisst.
-    var kr = PLATZ.parentNode.getBoundingClientRect();
-    var pr = PLATZ.getBoundingClientRect();
-    var randX = Math.max(0, kr.width - pr.width);
-    var randY = Math.max(0, kr.height - pr.height);
-    // So hoch waere die Folie, wenn nur die Breite sie begrenzte -- die
-    // Stelle, an der die Buehne aufhoert zu wachsen. `fit()` rechnet
-    // `bw = min(raumB, raumH * v)`; oberhalb davon ist sie breitenbegrenzt,
-    // und weiter zu ziehen naehme der Notiz Hoehe und gaebe sie niemandem.
-    var ideal = (r.width - randX) / v + randY;
-    var uebrig = Math.max(0, r.height - natur - band - vorH - luecken);
-    // Die Folie nimmt hoechstens 72 Prozent -- und laesst der Zeile darunter
-    // ausserdem einen Boden. Ohne den schrumpfte die Vorschau in einem
-    // kleinen Sprecherfenster auf 27x15 Pixel: ein Bild, das kleiner ist als
-    // seine eigene Beschriftung, sagt nichts mehr. Dass es vorher nicht
-    // auffiel, lag an einem Fehler, der es zudeckte -- `vorschauBreite` stieg
-    // bei zu wenig Platz aus, *ohne* die Masse von vorhin zurueckzunehmen,
-    // und liess die Vorschau in ihrer alten Groesse stehen.
-    var folieVorgabe = Math.min(ideal, uebrig * 0.72,
-                         Math.max(0, uebrig - Math.min(152, uebrig * 0.42)));
-    var folieHoch = folieVorgabe;
-
-    // ── Der gezogene Anteil, hier und nur hier angewandt ──────────────────
-    //
-    // Ausgewertet wird er da, wo die Zeilen ohnehin entstehen. Alles andere
-    // waere vergeblich: `fit()` ruft diese Funktion, und sie setzt
-    // `gridTemplateRows` bei jedem Lauf neu -- ein Wert, den der Griff
-    // direkt ins Raster schriebe, waere beim naechsten Fenster-Resize weg.
-    //
-    // Zwei Boeden und ein Deckel, alle drei gemessen. Der Notizboden ist die
-    // berechnete `min-height` der Kachel (siehe `notizBoden`). Den
-    // Folienboden gibt es heute gar nicht -- gedeckelt wird die Folie, aber
-    // nie gedrueckt; erst der Griff kann druecken. 96 px Buehne sind bei
-    // 16:9 ein Bild von 171x96, dazu der Rand der Kachel (gemessen 37 bis
-    // 43 px). Entscheidend ist die Klammer darum: der Boden darf die Folie
-    // *nie* ueber das heben, was die Vorgabe ohnehin gibt, sonst aenderte er
-    // die Vorgabelage in flachen Fenstern (gemessen 1440x500: 167 px,
-    // 900x600: 180 px) -- und `pult.js` saehe andere Zahlen als heute.
-    var bodenN = notizBoden();
-    var bodenF = Math.min(randY + 96, folieVorgabe);
-    var deckelF = Math.min(ideal, uebrig - bodenN);
-    // Reicht der Topf nicht fuer beide Boeden, gibt es nichts zu verteilen:
-    // gemessen bei 640x480 ist der Topf 116 px und die Boeden 67 + 77 = 144.
-    // Dann bleibt es bei der alten Formel, und der Griff sagt das, statt
-    // sich stumm nicht bewegen zu lassen.
-    var beweglich = deckelF - bodenF > 1;
-    // Ohne zweite Zeile gibt es nichts zu teilen: die Folie bekommt den
-    // ganzen Topf, und ihr Seitenmass haelt `fit()`, das die Buehne in
-    // der Kachel zentriert.
-    if (zeile2 === "keine") { beweglich = false; folieVorgabe = folieHoch = uebrig; }
-    TEIL_TOPF = uebrig;
-    TEIL_MIN = bodenF;
-    TEIL_MAX = deckelF;
-    if (beweglich && ANTEIL > 0) {
-      // Die beiden Vorgabedeckel gelten jetzt nicht mehr: 72 Prozent und der
-      // 152/42-Prozent-Boden der Notiz sind die Vermutung, was jemand will,
-      // solange er nichts gesagt hat. Wer zieht, hat etwas gesagt. Es
-      // bleiben die harten Grenzen.
-      folieHoch = Math.min(Math.max(uebrig * ANTEIL, bodenF), deckelF);
-    }
-    TEIL_FOLIE = folieHoch;
-    var notizHoch = zeile2 === "keine" ? 0 : Math.max(0, uebrig - folieHoch);
-
-    // Bis zu fuenf Zeilen: Folie, Notiz/Vorschau, (hochkant) Vorschau,
-    // Zahlen, Werkzeuge. Jede Kachel bekommt ihre Zeile ausdruecklich und
-    // nur die Zeilen, die belegt sind, gibt es -- eine leere Rasterzeile
-    // behielte ihre beiden Abstaende. Die Belegung steht deshalb hier und
-    // nicht im Stilblatt: welche Zeile die wievielte ist, haengt an der
-    // Auswahl.
-    var spuren = [Math.round(folieHoch) + "px"];
-    var setz = function (el, reihe, spalte) {
-      if (!el) return;
-      el.style.gridRow = reihe ? String(reihe) : "";
-      el.style.gridColumn = spalte || "";
-    };
-    if (zeile2 !== "keine") spuren.push(Math.round(notizHoch) + "px");
-    var reiheN = 2;
-    if (zeile2 === "beide" && !hochkant) {
-      setz(ELN.notizKasten, 2, "1");
-      setz(ELN.vorBild && ELN.vorBild.parentNode, 2, "2");
-    } else if (zeile2 === "beide") {
-      setz(ELN.notizKasten, 2, "1 / 3");
-      setz(ELN.vorBild && ELN.vorBild.parentNode, 3, "1 / 3");
-      spuren.push(vorSpur + "px");
-      reiheN = 3;
-    } else {
-      // Nur eines von beiden: es nimmt die ganze Breite, ohne Spaltenteiler.
-      setz(ELN.notizKasten, 2, "1 / 3");
-      setz(ELN.vorBild && ELN.vorBild.parentNode, 2, "1 / 3");
-    }
-    var naechsteReihe = zeile2 === "keine" ? 2 : reiheN + 1;
-    if (zeileDa) { setz(zeile, naechsteReihe, "1 / 3"); spuren.push("auto"); naechsteReihe++; }
-    if (leisteDa) { setz(ELN.wzTraeger, naechsteReihe, "1 / 3"); spuren.push("auto"); }
-    LEIB.style.gridTemplateRows = spuren.join(" ");
-    // Und der Griff auf die Naht, aus derselben Zahl. Hochkant gilt das
-    // unveraendert: Zeile 1 ist auch dort die Folie und Zeile 2 die Notiz,
-    // nur nimmt die Notiz beide Spalten (und die Vorschau steht in einer
-    // eigenen dritten Zeile). Genau deshalb liegt der Griff auf
-    // `left:0;right:0` und nicht in einer Spalte. Und es gibt ihn nur, wenn
-    // unter der Folie ueberhaupt etwas steht.
-    teilerStellen(folieHoch, uebrig, beweglich && zeile2 !== "keine");
-
-    // Keep the chosen column ratio independent of the row height.
-    var gap = parseFloat(getComputedStyle(LEIB).columnGap) || 10;
-    var topf = Math.max(0, r.width - gap);
-    var min = Math.min(120, topf / 2);
-    var links = Math.max(min, Math.min(topf - min, topf * NOTIZ_ANTEIL));
-    LEIB.style.gridTemplateColumns = links + "px minmax(0,1fr)";
-    var griff = ELN.spaltenteiler;
-    if (griff) {
-      // Und den senkrechten nur, wenn Notiz *und* Vorschau nebeneinander
-      // stehen -- zwischen einer Kachel und nichts teilt er nichts.
-      griff.hidden = hochkant || zeile2 !== "beide";
-      griff.style.left = (links - 4) + "px";
-      griff.style.top = (Math.round(folieHoch) + (parseFloat(getComputedStyle(LEIB).rowGap) || 10)) + "px";
-      griff.style.width = (gap + 8) + "px";
-      griff.style.height = Math.round(notizHoch) + "px";
-      griff.setAttribute("aria-valuemin", String(Math.round(min / topf * 100)));
-      griff.setAttribute("aria-valuemax", String(Math.round((topf - min) / topf * 100)));
-      griff.setAttribute("aria-valuenow", String(Math.round(links / topf * 100)));
-    }
-
-    vorschauBreite(v);
-    mehrLage(null, 518);
-    notizNachFenster();
-    loesungDarunter();
-    notizMalen();
-    notizStand();
-    mehrLegen();
-  }
-
-  // Die Vorschau ist ein Blick und keine zweite Buehne. Sie steht in einer
-  // Kachel, die ihre Hoehe vorgibt; die Breite folgt daraus. Anders herum --
-  // Breite vorgeben, Hoehe folgen lassen, wie bei jeder anderen Miniatur --
-  // waere das Bild in einer flachen Kachel hoeher als sein Platz.
-  function vorschauBreite(v) {
-    if (!ELN.vorBild) return;
-    var kachel = ELN.vorBild.parentNode;
-    if (!kachel) return;
-    // Gerechnet wird aus dem Platz, den die *Kachel* hat, und nicht aus der
-    // Hoehe des Bildes: seit beide Masse von hier kommen, waere das der eigene
-    // Wert von eben -- beim ersten Mal null, und dann bleibt es null.
-    kachel.style.maxWidth = "";
-    var st = getComputedStyle(kachel);
-    var pX = parseFloat(st.paddingLeft) + parseFloat(st.paddingRight)
-           + parseFloat(st.borderLeftWidth) + parseFloat(st.borderRightWidth);
-    var pY = parseFloat(st.paddingTop) + parseFloat(st.paddingBottom)
-           + parseFloat(st.borderTopWidth) + parseFloat(st.borderBottomWidth);
-    var kr = kachel.getBoundingClientRect();
-    var marke = ELN.vorMarke ? ELN.vorMarke.getBoundingClientRect().height : 0;
-    var platzB = kr.width - pX;
-    var platzH = kr.height - pY - marke - 4;      // 4 = margin-top des Bildes
-    if (kachel.contains(ELN.lsgKnopf) && !ELN.lsgKnopf.hidden) platzH -= 48;
-    // Kein Platz mehr: das Bild wird zu null und nicht einfach in Ruhe
-    // gelassen. Vorher stieg diese Funktion hier aus, *ohne* die Masse von
-    // vorhin zurueckzunehmen -- in einem schrumpfenden Fenster blieb also
-    // die alte, grosse Vorschau stehen und ragte aus ihrer Kachel. Gemessen
-    // bei 640x480 um 110 px, in beiden Erscheinungsbildern, und das schon
-    // vor diesem Umbau: gefunden hat es erst die neue Kachelgrenze in
-    // `pult.js`, weil das Bild dabei im Fenster blieb und nur die Kachel
-    // verliess.
-    if (platzB < 24 || platzH < 14) {
-      // Ganz weg und nicht auf null: ein Kasten von null Hoehe hat immer
-      // noch ein Bild darin, und dessen Kasten steht dann quer durch die
-      // halbe Ansicht -- unsichtbar, weil die Kachel abschneidet, aber
-      // vorhanden. `display:none` nimmt auch den Kindern ihre Masse.
-      ELN.vorBild.style.display = "none";
-      return;
-    }
-    ELN.vorBild.style.display = "";
-    // Das groesste 16:9, das in beides passt. Erst die Hoehe ausreizen, und
-    // wo die Breite nicht reicht, von ihr aus zurueckrechnen -- sonst steht
-    // ein zu breites Bild in einem zu schmalen Kasten und das Verhaeltnis
-    // stimmt nicht mehr.
-    var breit = platzH * v, hoch = platzH;
-    if (breit > platzB) { breit = platzB; hoch = platzB / v; }
-    ELN.vorBild.style.width = Math.round(breit) + "px";
-    ELN.vorBild.style.height = Math.round(hoch) + "px";
-    // Keine Hoechstbreite mehr von hier: die Spalte ist in `sprecherSpalten`
-    // schon so breit gerechnet, wie das Bild bei dieser Zeilenhoehe sein darf.
-    // Sie hier noch einmal zu beschneiden hiesse, das eigene Ergebnis von
-    // eben zu messen -- die Kachel blieb dann auf 131 Pixeln stehen, und das
-    // Bild fuellte ein Drittel ihrer Hoehe.
-  }
-
   function uhrNachmessen() {
     if (!UHR_KNOTEN || UHR_KNOTEN.dataset.art !== "fest") return;
     var ort = UHR_KNOTEN.tsOrt;
@@ -13753,7 +12362,7 @@
       "--ts-ratio", (100 / v) + "%");
     document.documentElement.style.setProperty("--ts-druck-b", CFG.width + "pt");
     document.documentElement.style.setProperty("--ts-druck-h", CFG.height + "pt");
-    sprecherSpalten();
+    seiteLegen();
     // In the speaker view the stage does not fill the window but the box
     // reserved for it in the frame. It remains the real stage while doing
     // so: the same slides, the same step, the same drawing layer.
@@ -14020,7 +12629,7 @@
     // das Neuladen gemerkt hat, muss dieselbe nennen.
     if (!o || typeof o.s !== "object" || o.k !== (klGemerkt() || { k: "" }).k) return;
     TB_FROST = Object.create(null); TB_FROST_K = o.k;
-    if (o.fl && o.fl.l && o.fl.i) FL_FROST = { l: verzeichnis(o.fl.l), i: o.fl.i, leer: o.fl.leer };
+    if (o.fl && o.fl.l && o.fl.s) flFrostErinnern(o.fl);
     if (DA.length) {
       DA_FROST = verzeichnis(o.da);
       for (var s in DA_FROST) daKopfPruefen(DA_FROST[s]);
@@ -14158,20 +12767,38 @@
     k.type = "button";
     k.textContent = schild;
     if (name) { k.title = name; k.setAttribute("aria-label", name); }
-    k.addEventListener("click", function () { tun(k); });
+    k.addEventListener("click", tun);
     return k;
+  }
+
+  // Die Griffe des offenen Feldes. Am Pult liegen sie in der Bildzeile, auf der
+  // Buehne unter dem Feld.
+  function tbZoom(um) { if (TB_OFFEN) tbAendern(TB_OFFEN, { z: tbStand(TB_OFFEN.dataset.tbName).z + um }); }
+  function tbSchrift() { if (TB_OFFEN) tbAendern(TB_OFFEN, { f: tbStand(TB_OFFEN.dataset.tbName).f ? 0 : 1 }); }
+  var TB_SICHER = 0;
+  function tbLeeren() {
+    var el = TB_OFFEN, feld = el && el.querySelector(".ts-tb-feld"), k = this;
+    if (!el) return;
+    function weg() {
+      if (feld.isConnected) feld.value = el.dataset.tbDefault || "";
+      tbAendern(el, { t: null });
+    }
+    if (ROLLE === "speaker") { frage(pw("askText"), TB_WORTE.clear || "Clear", weg); return; }
+    if (Date.now() < TB_SICHER) { TB_SICHER = 0; k.textContent = TB_WORTE.clear || "Clear"; weg(); return; }
+    TB_SICHER = Date.now() + 3000;
+    k.textContent = TB_WORTE.confirm || "Really clear?";
+    setTimeout(function () { if (k.isConnected) k.textContent = TB_WORTE.clear || "Clear"; }, 3000);
   }
 
   function tbAuf(el) {
     if (TB_OFFEN === el || (ROLLE !== "speaker" && KL.z === "laedt")) return;
     tbZu();
     if (ROLLE === "speaker") {
-      tastaturHoch();   // die freie Hoehe, bevor die Tastatur kommt
       LSG_FELD = el.dataset.tbName;
     }
     TB_OFFEN = el;
     el.dataset.offen = "1";
-    if (ROLLE === "speaker" && gebaut) kopfTippt();
+    leisteMalen();
     var wirt = el.querySelector(".ts-tb");
     var feld = document.createElement("textarea");
     feld.className = "ts-tb-feld";
@@ -14192,38 +12819,17 @@
 
     // Am Pult steht die Leiste im Kopf neben "Fertig": auf der verkleinerten
     // Folie waeren die Knoepfe fuer einen Finger zu klein.
-    var leiste = document.createElement("div");
-    if (ROLLE === "speaker" && gebaut) ELN.kopf.insertBefore(leiste, ELN.kopf.querySelector(".ts-sp-fertig"));
-    else wirt.appendChild(leiste);
-    leiste.className = "ts-tb-leiste";
-    // Pressing a button must not take the focus out of the text.
-    leiste.addEventListener("mousedown", function (e) { e.preventDefault(); });
-    leiste.addEventListener("click", function (e) { e.stopPropagation(); });
-    TB_LEISTE = leiste;
-    function zoom(um) { tbAendern(el, { z: tbStand(el.dataset.tbName).z + um }); }
-    tbKnopf(leiste, "A−", TB_WORTE.smaller, function () { zoom(-1); });
-    tbKnopf(leiste, "A+", TB_WORTE.bigger, function () { zoom(1); });
-    if (el.dataset.tbAlt) {
-      tbKnopf(leiste, "Aa", TB_WORTE.font, function () {
-        tbAendern(el, { f: tbStand(el.dataset.tbName).f ? 0 : 1 });
-      });
+    if (ROLLE !== "speaker") {
+      var leiste = TB_LEISTE = wirt.appendChild(document.createElement("div"));
+      leiste.className = "ts-tb-leiste";
+      leiste.addEventListener("mousedown", function (e) { e.preventDefault(); });
+      leiste.addEventListener("click", function (e) { e.stopPropagation(); });
+      tbKnopf(leiste, "A\u2212", TB_WORTE.smaller, function () { tbZoom(-1); });
+      tbKnopf(leiste, "A+", TB_WORTE.bigger, function () { tbZoom(1); });
+      if (el.dataset.tbAlt) tbKnopf(leiste, "Aa", TB_WORTE.font, tbSchrift);
+      tbKnopf(leiste, TB_WORTE.clear || "Clear", "", tbLeeren);
+      tbKnopf(leiste, TB_WORTE.done || "Done", "Esc", tbZu);
     }
-    // Two presses: the first only asks.
-    var sicher = 0;
-    tbKnopf(leiste, TB_WORTE.clear || "Clear", "", function (k) {
-      if (!sicher) {
-        k.textContent = TB_WORTE.confirm || "Really clear?";
-        sicher = setTimeout(function () {
-          sicher = 0; k.textContent = TB_WORTE.clear || "Clear";
-        }, 3000);
-        return;
-      }
-      clearTimeout(sicher); sicher = 0;
-      k.textContent = TB_WORTE.clear || "Clear";
-      feld.value = el.dataset.tbDefault || "";
-      tbAendern(el, { t: null });
-    });
-    if (leiste.parentNode === wirt) tbKnopf(leiste, TB_WORTE.done || "Done", "Esc", tbZu);
 
     feld.focus({ preventScroll: true });
     feld.setSelectionRange(feld.value.length, feld.value.length);
@@ -14246,7 +12852,7 @@
     }
     var a = el.querySelector(".ts-tb-ansicht");
     if (a) a.scrollTop = oben;
-    if (ROLLE === "speaker" && gebaut) { kopfTippt(); if (LEIB.dataset.tippt) fit(); }
+    leisteMalen();
   }
 
   function tbBauen() {
@@ -14322,7 +12928,7 @@
     // zudeckt, ist mit dem Feld nicht fertig. Und im Kopf schliesst erst der
     // Klick (`kopfBauen`): Er ordnet sich dabei um, und beim Finger traefe der
     // Klick sonst, was dann unter ihm liegt.
-    if (ROLLE === "speaker" && e.target.closest(".ts-sp-notizkasten,.ts-sp-loesung,.ts-sp-kopf")) return;
+    if (ROLLE === "speaker" && e.target.closest(".ts-sp-notizkasten,.ts-sp-loesung,.ts-sp-zeile,.ts-sp-blatt")) return;
     var t = e.target;
     var anderes = (t.closest && t.closest(".ts-textbox,.ts-gap")) ||
       (ROLLE === "speaker" && B.contains(t) && lueckeUnter(e.clientX, e.clientY));
@@ -14370,7 +12976,7 @@
       if (typeof e.t === "string") e.t = e.t.replace(/[\r\n\t]+/g, " ").slice(0, 200); else delete e.t;
       return e;
     } },
-    tafeln: { muster: TAFEL_MUSTER, zeige: function () { tafelMalen(); objektStand(); }, pruefe: function (e) {
+    tafeln: { muster: TAFEL_MUSTER, zeige: function () { tafelMalen(); leisteMalen(); }, pruefe: function (e) {
       if (!TAFEL_GRUND[e.grund]) e.grund = "leer";
       if (!nameGut(e.nach)) e.nach = "";
       e.nr = e.nr > 0 ? Math.round(+e.nr) || 1 : 1;
@@ -14455,17 +13061,19 @@
     if (TAFEL) s["tafel:" + TAFEL] = sicht("tafel:" + TAFEL).slice();
     FL_FROST = { l: kopie(ST.dok.luecken), s: s, t: TAFEL, g: TAFEL ? ST.dok.tafeln[TAFEL].grund : "" };
   }
+  // Die Striche selbst: Bis zum Neuladen kann an ihnen radiert worden sein.
   function flFrostMerken() {
-    var i = {};
-    for (var an in FL_FROST.s) if (/^flaeche:/.test(an)) i[an] = FL_FROST.s[an].map(function (s) { return s.i; });
-    return { l: FL_FROST.l, i: i, leer: FL_FROST.leer };
+    var s = {};
+    for (var an in FL_FROST.s) s[an] = FL_FROST.s[an].map(strichDraht);
+    return { l: FL_FROST.l, s: s, t: FL_FROST.t, g: FL_FROST.g, leer: FL_FROST.leer };
   }
-  function flStriche(an) {
-    if (!FL_FROST) return sicht(an);
-    if (FL_FROST.s) return FL_FROST.s[an] || [];
-    var i = FL_FROST.i[an] || [];
-    return sicht(an).filter(function (s) { return i.indexOf(s.i) >= 0; });
+  function flFrostErinnern(o) {
+    var s = Object.create(null);
+    for (var an in o.s) s[an] = o.s[an].map(strichPruefen).filter(Boolean).map(strichAus);
+    FL_FROST = { l: verzeichnis(o.l), s: s, t: o.t, g: o.g, leer: o.leer };
+    tafelMalen();
   }
+  function flStriche(an) { return FL_FROST ? FL_FROST.s[an] || [] : sicht(an); }
   function flLuecke(name) { return (FL_FROST ? FL_FROST.l : ST.dok.luecken)[name] || {}; }
   // Welche Tafel hier zu sehen ist; am Pult und ohne Frost die offene.
   function tafelHier() { return FL_FROST ? FL_FROST.t || null : TAFEL; }
@@ -14493,10 +13101,10 @@
         var l = el.querySelector(".ts-gap-loesung");
         if (l) l.setAttribute("aria-hidden", String(!offen));
       }
-      var svg = offen ? null : tinteSvg(an, "ts-fltinte", papier, flStriche(an));
-      if (svg) { flMass(svg, fl); fl.insertBefore(svg, fl.firstChild); }
+      var svg = offen ? [] : tinteSvg(an, "ts-fltinte", papier, flStriche(an));
+      svg.reverse().forEach(function (x) { flMass(x, fl); fl.insertBefore(x, fl.firstChild); });
       var t = gap && !offen && flLuecke(el.dataset.flName).t;
-      if (gap) el.toggleAttribute("data-voll", offen || !!svg || !!(t && t.trim()));
+      if (gap) el.toggleAttribute("data-voll", offen || svg.length > 0 || !!(t && t.trim()));
       if (t && t.trim()) fl.insertBefore(lueckenText(el, fl, t.trim()), fl.firstChild);
     });
   }
@@ -14539,17 +13147,15 @@
     if (FL_FROST) return;
     (FL_NACH[s.an.slice(8)] || []).forEach(function (el) {
       if (!SLIDES[tinteFolie()].contains(el) || el.hasAttribute("data-auf")) return;
-      var fl = el.querySelector(".ts-fl"), svg = fl.querySelector(".ts-fltinte");
+      var fl = el.querySelector(".ts-fl"), svg = fl.querySelector(".ts-fltinte" + (s.m ? "[data-marker]" : ":not([data-marker])"));
       if (!svg) {
-        svg = document.createElementNS(NS, "svg");
+        svg = tinteLeer(s.m, s.an);
         svg.setAttribute("class", "ts-fltinte");
         flMass(svg, fl); svg.tsK = Object.create(null);
-        fl.appendChild(svg);
+        fl.insertBefore(svg, s.m ? fl.firstChild : null);
         el.dataset.voll = "";
       }
-      var n = svg.tsK[s.i] || (svg.tsK[s.i] = tinteStrich(s, svg));
-      n.setAttribute("points", tintePunkte(s));
-      n.setAttribute("stroke", s.farbe);
+      svg.tsK[s.i] = tinteStrich(s, svg, svg.tsK[s.i]);
     });
   }
   // Die laufende Folie und was man davon verkleinert sieht.
@@ -14557,7 +13163,7 @@
     if (!STEPS[current]) return;
     lueckenStellen(SLIDES[STEPS[current].slide], STEPS[current].step);
     if (FL.length || TAFEL_EL) bilderTinte();
-    objektStand();
+    leisteMalen();
   }
   function lueckenNeu(name) {
     // Ein Feld, in das gerade jemand tippt, bekommt mit, was der andere schrieb.
@@ -14623,10 +13229,10 @@
   function lueckeTippen(el) {
     if (TB_OFFEN === el || (ROLLE !== "speaker" && KL.z === "laedt")) return;
     tbZu();
-    if (ROLLE === "speaker") { tastaturHoch(); LSG_FELD = el.dataset.flName; }
+    if (ROLLE === "speaker") { LSG_FELD = el.dataset.flName; }
     TB_OFFEN = el;
     el.dataset.offen = "1";
-    if (ROLLE === "speaker" && gebaut) kopfTippt();
+    leisteMalen();
     var n = el.dataset.flName, f = document.createElement("input");
     f.type = "text"; f.maxLength = 200; f.autocomplete = "off"; f.spellcheck = false;
     f.className = "ts-tb-feld ts-gap-feld";
@@ -14668,6 +13274,15 @@
     traegerMenge().forEach(function (z) { an[z.an] = 1; });
     return { an: an, l: ST.liste.filter(function (s) { return an[s.an]; }) };
   }
+  // Der letzte Strich auf der Tafel oder der Folie ohne `ids`, samt den Flaechen, die
+  // gerade nicht zu sehen sind.
+  function strichZuletzt(ids) {
+    var an = Object.create(null), i = "";
+    an[traegerHier()] = 1;
+    if (!TAFEL) FL.forEach(function (el) { if (SLIDES[STEPS[current].slide].contains(el)) an["flaeche:" + el.dataset.flName] = 1; });
+    ST.liste.forEach(function (s) { if (an[s.an] && ids.indexOf(s.i) < 0) i = s.i; });
+    return i;
+  }
   // Wo ein Traeger liegt: Ecke und das, was ein Ganzes seiner Bruchteile misst.
   // Bei jedem Ereignis neu, die Kamera faehrt vielleicht gerade.
   function ortVon(z) {
@@ -14693,8 +13308,9 @@
     });
   }
   var FL_KLEBT = null;   // {el, t}: wo gerade ein Strich endete
-  function traegerUnter(x, y) {
-    var da = flOffen(), el = naechste(da, x, y, function () { return [6, 6]; });
+  // Der Marker schreibt nie in eine Luecke: Sie gaelte sonst als beschrieben.
+  function traegerUnter(x, y, marker) {
+    var da = flOffen().filter(function (el) { return !marker || !el.classList.contains("ts-gap"); }), el = naechste(da, x, y, function () { return [6, 6]; });
     // i-Punkte und Bruchstriche liegen oft knapp daneben.
     if (!el && FL_KLEBT && Date.now() - FL_KLEBT.t < 1500 && da.indexOf(FL_KLEBT.el) >= 0) {
       el = naechste([FL_KLEBT.el], x, y, function (r) { return [r.height, r.height]; });
@@ -14706,7 +13322,7 @@
     if (el.dataset.flName && sicht("flaeche:" + el.dataset.flName).length) return true;
     var r = el.getBoundingClientRect(), o = B.getBoundingClientRect();
     return sicht(traeger(tinteFolie())).some(function (s) {
-      return s.punkte.some(function (p) {
+      return !s.m && s.punkte.some(function (p) {
         var x = o.left + p.x * o.width, y = o.top + p.y * o.height;
         return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
       });
@@ -14750,9 +13366,10 @@
     if (!id && TAFEL_VOR) {
       var v = TAFEL_VOR;
       TAFEL_VOR = null;
-      FARBE = v.f; modusSetzen(v.m);
-    } else if (ELN.tupf) farbeSetzen(FARBE);
-    objektStand();
+      FARBE = v.f; MALWERK = v.w; modusSetzen(v.m);
+    } else if (ELN.k) farbeSetzen(FARBE);
+    saNachSchritt(true);
+    leisteMalen();
     sprecherStand();
   }
   function tafelSagen(id) {
@@ -14776,10 +13393,10 @@
     tafelOeffnen(id);
   }
   function tafelOeffnen(id) {
-    var vor = TAFEL_VOR || (!TAFEL && ROLLE === "speaker" ? { m: MODUS, f: FARBE } : null);
+    var neu = !TAFEL && ROLLE === "speaker", vor = neu ? { m: MODUS, f: FARBE, w: MALWERK } : TAFEL_VOR;
     tafelSagen(id);
     TAFEL_VOR = vor;
-    if (vor && MODUS !== "stift") modusSetzen("stift");
+    if (neu && MODUS !== "stift") modusSetzen("stift");
   }
   // Das erste Oeffnen nach der Klassenwahl gibt immer eine leere: Nie steht das
   // Bild der letzten Stunde ungefragt vor der Klasse.
@@ -14807,12 +13424,6 @@
     if (um < 0 || !adPfeil()) goto(current + um);
   }
 
-  // ── Im Objektplatz ──
-  //
-  // Die Luecken der Folie mit ihren Nummern, oder was zur offenen Tafel gehoert.
-  // Nur Luecken mit Loesung: Eine ohne wird auf der Folie angetippt und
-  // beschrieben, ein Knopf dafuer taete nichts.
-  var OBJ_BILD = "", OBJ_BAU = "";
   function lueckenHier() {
     var st = STEPS[current], da = Object.create(null);
     return !st || TAFEL ? [] : FL.filter(function (el) {
@@ -14821,86 +13432,6 @@
     }).map(function (el) {
       return { n: el.dataset.flName, nr: +el.dataset.flNr, el: el, da: zustand(el, st.step) > 0, auf: lueckeOffen(el, st.step) };
     });
-  }
-  function objektStand() {
-    werteStand();
-    if (ROLLE !== "speaker" || !gebaut || !ELN.luecken) return;
-    var l = lueckenHier(), t = TAFEL ? tafelListe() : [], e = ST.dok.tafeln[TAFEL] || {};
-    var bild = JSON.stringify([l.map(function (x) { return [x.n, x.da, x.auf]; }), t, TAFEL, e.grund, !!TAFEL && tafelVoll(TAFEL), !!TAFEL && !!ZURUECK_TUN, current >= 0 && STEPS[current].slide]);
-    if (ELN.tafelKnopf) {
-      ELN.tafelKnopf.dataset.an = TAFEL ? "1" : "0";
-      ELN.tafelKnopf.setAttribute("aria-pressed", String(!!TAFEL));
-    }
-    if (bild === OBJ_BILD) return;
-    OBJ_BILD = bild;
-    lueckenKnoepfe(l);
-    tafelKnoepfe(t, e);
-    // Neu vermessen nur, wenn sich aendert, was dasteht, nicht bei jedem Aufdecken.
-    var umfang = JSON.stringify([l.length, !!TAFEL, t.length, e.nach]);
-    if (umfang !== OBJ_BAU) { OBJ_BAU = umfang; objektZeigen(); fit(); }
-  }
-  function objKnopf(wohin, text, an, tun, name, zeichen) {
-    var k = knopfBauen(wohin, zeichen, text, tun);
-    if (an != null) { k.setAttribute("aria-pressed", String(an)); if (an) k.dataset.an = "1"; }
-    if (name) { k.setAttribute("aria-label", name); k.title = name; }
-    return k;
-  }
-  function lueckenKnoepfe(l) {
-    var o = ELN.luecken, viele = l.length > 4, zahl = l.filter(function (x) { return x.auf; }).length;
-    var zu = l.filter(function (x) { return x.da && !x.auf; });
-    o.textContent = "";
-    if (!l.length) return;
-    function setze(x, auf) { eintragSetzen("luecken", x.n, { auf: auf }); }
-    if (!viele) {
-      if (l.length > 1) bau("span", "", o).textContent = gross(wort("gap", "gap"));
-      var seg = bau("div", "ts-sp-seg ts-sp-saalseg", o);
-      l.forEach(function (x) {
-        objKnopf(seg, l.length > 1 ? x.nr : lueckenName(x.el), x.auf, function () { setze(x, !x.auf); },
-          lueckenName(x.el) + ", " + (x.auf ? wort("gapOpen", "revealed") : wort("gapCovered", "covered"))).disabled = !x.da;
-      });
-    } else if (zu.length) {
-      objKnopf(o, wort("gapNext", "Reveal gap {}").replace("{}", zu[0].nr), null, function () { setze(zu[0], true); });
-      bau("span", "", o).textContent = wort("gapOf", "{} of {} open").replace("{}", zahl).replace("{}", l.length);
-    }
-    if (l.length < 2) return;
-    if (!zu.length && zahl) {
-      objKnopf(o, wort("gapAllClose", "Cover all"), null, function () { l.forEach(function (x) { if (x.auf) setze(x, false); }); });
-      return;
-    }
-    // Ein Fehlgriff verriete alles auf einmal, darum zweimal.
-    var frist = 0, satz = wort("gapAllOpen", "Reveal gaps"), k = objKnopf(o, satz, null, function () {
-      if (frist) { clearTimeout(frist); zu.forEach(function (x) { setze(x, true); }); return; }
-      k.lastChild.textContent = satz + "?";
-      k.dataset.an = "1";
-      frist = setTimeout(function () { frist = 0; k.lastChild.textContent = satz; delete k.dataset.an; }, 3000);
-    });
-    k.disabled = !zu.length;
-  }
-  function tafelKnoepfe(t, e) {
-    var o = ELN.tafel, i = t.indexOf(TAFEL);
-    o.textContent = "";
-    if (!TAFEL) return;
-    var seg = bau("div", "ts-sp-seg ts-sp-grund", o), wo = SCHLUESSEL.indexOf(e.nach);
-    var fremd = wo >= 0 && wo !== tinteFolie() ? wort("boardOf", "for slide {}").replace("{}", wo + 1) : "";
-    for (var g in TAFEL_GRUND) (function (g) {
-      objKnopf(seg, wort(TAFEL_GRUND[g][0], TAFEL_GRUND[g][1]), e.grund === g, function () {
-        if (e.grund !== g) eintragSetzen("tafeln", TAFEL, { grund: g });
-      }, wort(TAFEL_GRUND[g][0], TAFEL_GRUND[g][1]), g === "leer" ? "blanko" : g);
-    })(g);
-    if (t.length > 1) {
-      var weg = function (um) { return function () { tafelOeffnen(t[(i + um + t.length) % t.length]); }; };
-      var s = bau("div", "ts-sp-seg ts-sp-tafelnr", o);
-      objKnopf(s, "", null, weg(-1), wort("back", "Back"), "links");
-      var n = bau("span", "", s);
-      n.textContent = (i + 1) + "/" + t.length;
-      if (fremd) bau("small", "", n).textContent = fremd;
-      objKnopf(s, "", null, weg(1), wort("forward", "Next"), "rechts");
-    } else if (fremd) bau("span", "", o).textContent = fremd;
-    // Nach dem Leeren acht Sekunden lang der Weg zurueck, am Platz von „Neu“:
-    // Eine leere Tafel braucht keine zweite, und nichts anderes rueckt.
-    if (ZURUECK_TUN) objKnopf(o, wort("bringBack", "Bring back"), null, zurueckTun);
-    else objKnopf(o, wort("boardNew", "New"), null, tafelNeu).disabled = !tafelVoll(TAFEL);
-    objKnopf(o, wort("boardClose", "Close"), null, function () { tafelSagen(null); }).dataset.weg = "1";
   }
   // An der Kachel der Uebersicht, am Pult zum Antippen.
   function tafelnZaehlen() {
@@ -15053,11 +13584,12 @@
       const zg = daMass(Math.min(g, (geo.w - geo.x0) / def.f.length / (lang * 0.57 + 0.35)));
       const zeile = (e, y, gross) => {
         const gr = Math.min(gross, zg);
+        // Blass, solange Zahlen fehlen: So lange zaehlt die Zeile nicht.
         if (zeig && e.sicht) {
           e.roh.forEach((r, j) => {
             if (e.z[j] === null) return;
             if (e.aus) L.push(["t", geo.sx[j], y, "end", "–", "leise", gr]);
-            else L.push(["t", geo.sx[j], y, "end", text(r), "wert", gr]);
+            else L.push(["t", geo.sx[j], y, "end", text(r), e.voll ? "wert" : "leise", gr]);
           });
         } else if (!papier && e.voll && !e.aus && e.heute) for (const x of geo.sx) L.push(["h", daMass(x - 0.35 * gr), y, daMass(0.7 * gr)]);
       };
@@ -15466,7 +13998,7 @@
     }
     eintragDa("sammlungen", name);
   }
-  EINTRAG.sammlungen = { pruefe: daKopfPruefen, zeige: function (name) { daZeigen(name, true); saMalen(); werteStand(); if (SL && name === SL.id) slAbgleich(); } };
+  EINTRAG.sammlungen = { pruefe: daKopfPruefen, zeige: function (name) { daZeigen(name, true); if (!FROST || ROLLE === "speaker") slMalen(); leisteMalen(); if (SL && name === SL.id) slAbgleich(); } };
 
   // Ein Eintrag als Zeile Text: fuer den Rest auf Papier und unter „Nicht zugeordnet“.
   function daZeile(def, e) {
@@ -15511,7 +14043,7 @@
     if (!def.m) l.sort(function (a, b) { return (a.i == null ? 1e6 : a.i) - (b.i == null ? 1e6 : b.i); });
     var fertig = l.filter(function (x) { return x.voll && !x.aus && x.heute; }).length;
     return { def: def, s: s, l: l, heute: heute, fertig: fertig, gezeigt: s.gezeigt === true,
-             auffall: l.some(function (x) { return x.notiz && !x.aus && (x.heute || x.fremd); }),
+             auffall: l.some(function (x) { return x.notiz && !x.aus && (x.fremd || x.heute && (x.voll || !!x.rest)); }),
              zahl: def.m ? String(fertig) : def.g ? dw("of", fertig, heute) : "" };
   }
   function saSumme(def, z) {
@@ -15711,14 +14243,15 @@
 
   // ── Das Werteblatt ──
   //
-  // Die zweite Karte der rechten Spalte: Eingabe mit eigenem Zahlenfeld (auf dem
-  // iPad kommt so keine Tastatur hoch) und Uebersicht. Nur am Pult. Neu gebaut
-  // wird es bei jeder Aenderung ganz, aber nie unter einem Finger: Sonst ginge
-  // ein Tipp verloren, in den gerade ein Wert vom anderen Pult faellt.
-  //   j Feld, t was getippt ist (null: nichts), g Gruppe eines neuen Eintrags
-  var SA_AUF = false, SA = { name: "", blatt: "eingabe", e: null, g: null, j: 0, t: null, fehler: "" };
-  var SA_FINGER = Object.create(null), SA_SPAETER = 0, SA_NR = 0, SA_VON = null, SA_FRAGE = "", SA_FRIST = 0, SA_SATZ = "";
-  var SA_LETZT = "", SA_KL = 0, SA_FRAGTE = 0, SA_BILD = "";
+  // Eine Tabelle, darunter beim Eintippen das Zahlenfeld (auf dem iPad kommt so
+  // keine Tastatur hoch), dazu ein Fuss mit vier Schaltern. Nur am Pult. Gebaut
+  // wird es je Sammlung einmal (`saGeruest`); danach setzt `saMalen` nur Worte und
+  // Zustaende: Ein liegender Finger behaelt seinen Knopf, auch wenn gerade ein
+  // Wert von einem iPad kommt.
+  //   tipp Zahlenfeld offen, det Details offen, e Eintrag, j Feld,
+  //   t was getippt ist (null: nichts), g Gruppe eines neuen Eintrags, marke Zeile
+  var SA_AUF = false, SA = { name: "", e: null, g: null, j: 0, t: null, fehler: "" }, SA_T = null;
+  var SA_NR = 0, SA_SATZ = "", SA_LETZT = "", SA_KL = 0, SA_FRAGTE = 0, SA_DANN = null;
 
   // Die Sammlungen dieser Folie, in der Reihenfolge, in der sie dastehen.
   function saHier() {
@@ -15736,110 +14269,90 @@
       return el.dataset.daName === name && SLIDES[st.slide].contains(el) && zustand(el, st.step) > 0; });
   }
 
-  // ── Die Knoepfe in der Leiste ──
-  var SA_LEISTE = "", SA_UMFANG = "", SA_RUHE = 0, SA_ZEIGT = Object.create(null);
+  // Die Sammlung, um die es geht: die der Folie, sonst die, fuer die gerade
+  // iPads eingeladen sind.
+  function saDran() { return saName() || (slDa() || {}).id || ""; }
+  // "Werte" und "Ergebnis" in der Leiste. Der Stand bleibt auch auf anderen Folien
+  // und an der Tafel stehen, solange gesammelt wird.
   function werteStand() {
-    if (ROLLE !== "speaker" || !gebaut || !ELN.werteTeil || !DA.length) return;
-    var name = modulZeigt("values") ? saName() : "", L = name ? saLage(name) : null, def = L && L.def, o = ELN.werteTeil, aus = saOhneLeitung(), breit = "";
-    var S = slDa(name), auf = L && (L.auffall || !!S && Object.keys(S.neu).concat(Object.keys(S.nein)).length > 0);
-    var bild = JSON.stringify([name, L && [L.zahl, auf, L.gezeigt, saImSaal(name)], SA_AUF, aus, !!S]);
-    if (bild === SA_LEISTE) return;
-    // Mit dem Zeigen rueckt das Blatt: Der zweite Tipp traefe etwas anderes.
-    if (L && SA_ZEIGT[name] !== undefined && SA_ZEIGT[name] !== L.gezeigt) SA_RUHE = Date.now() + 500;
-    if (L) SA_ZEIGT[name] = L.gezeigt;
-    SA_LEISTE = bild;
-    o.textContent = "";
-    if (L) {
-      var k = objKnopf(o, dw("title") + (L.zahl ? " " + (def.g && !def.m ? L.fertig + "/" + L.heute : L.zahl) : "") + (auf ? " !" : ""), null, function () {
-        // Beim Sammeln will man sehen, wer fehlt.
-        if (SA_AUF) saZu(); else saUm(true, name, slDa(name) && { blatt: "uebersicht" });
-      }, dw("title") + " " + def.n + (L.zahl ? ", " + L.zahl : "") + (S ? ", " + dw("ipads") : ""));
-      // In der Ecke, ohne eigene Breite: Neben dem Wort braeche die Leiste auf dem iPad um.
-      if (S) { wzBild(k, "tablet"); k.dataset.ipads = ""; }
-      k.setAttribute("aria-expanded", String(SA_AUF));
-      if (SA_AUF) k.dataset.an = "1";
-      // Der Knopf ist immer so breit wie mit seiner laengsten Aufschrift: Sonst
-      // rueckte er beim ersten „!“ in die Zeile darueber und schoebe das Zahlenfeld
-      // unter dem Finger weg.
-      breit = dw("title") + (!L.zahl ? "" : " " + (def.m ? L.zahl.replace(/./g, "0").padStart(2, "0") : L.heute + "/" + L.heute).replace(/\d/g, "0")) + " !";
-      k.querySelector("span").dataset.breit = breit;
-      saZeigKnopf(o, name, L);
-    }
-    var umfang = JSON.stringify([name, breit, SA_AUF]);
-    if (umfang !== SA_UMFANG) { SA_UMFANG = umfang; objektZeigen(); fit(); }
+    if (!DA.length) { knopfStand("werte", { aus: 1 }); knopfStand("ergebnis", { aus: 1 }); return; }
+    var name = saDran(), L = name ? saLage(name) : null, S = slDa(name || null), hier = saName(), def = L && L.def;
+    var auf = L && (L.auffall || !!S && Object.keys(S.neu).concat(Object.keys(S.nein)).length > 0);
+    var gruppen = def && def.g && !def.m, voll = L && daVoll(L.s);
+    knopfStand("werte", { aus: !L, an: SA_AUF, zeichen: S ? "tablet" : "tab",
+      zahl: L && (L.zahl || S) ? (gruppen ? L.fertig + "/" + L.heute : L.zahl || "0") + (auf ? " !" : "") : "" });
+    ELN.k.werte.toggleAttribute("data-ipads", !!S);
+    knopfStand("ergebnis", { aus: !hier || saOhneLeitung() || !voll && !L.gezeigt, an: !!hier && L.gezeigt,
+      saal: !!hier && saImSaal(hier) && !SCHWARZ,
+      rahmen: !!hier && gruppen && voll && !L.gezeigt && !saFehlt(L).length });
   }
-  function saZeigKnopf(o, name, L) {
-    var k = objKnopf(o, dw(L.gezeigt ? "hide" : "reveal"), null, function () {
-      SA_LETZT = name;
-      SA_RUHE = Date.now() + 500;
-      saBitte(name, { gezeigt: !L.gezeigt });
-    }, null, "schirm");
-    k.classList.add("ts-sp-zeigt");
-    k.lastChild.dataset.breit = dw("reveal") + "\n" + dw("hide");
-    k.dataset.t = "zeig";
-    k.toggleAttribute("data-saal", saImSaal(name));
-    k.disabled = saOhneLeitung();
-    return k;
+  // Die Gruppen, von denen noch etwas fehlt.
+  function saFehlt(L) { return L.def.g && !L.def.m ? L.l.filter(function (x) { return x.heute && !x.voll && !x.aus && !x.fremd; }) : []; }
+  // Zeigen und verdecken. Wird noch gesammelt und fehlt jemand, fragt es zuerst.
+  function saErgebnis() {
+    var name = saName(), L = name && saLage(name), n;
+    if (!L || SA_AUF && !saFertig()) return;
+    function tun() { SA_LETZT = name; saBitte(name, { gezeigt: !L.gezeigt }); }
+    n = slDa(name) && !L.gezeigt ? saFehlt(L).length : 0;
+    if (n) frage(n === 1 ? dw("askShowOne") : dw("askShow", n), dw("reveal"), tun); else tun();
   }
 
   // ── Auf und zu ──
   function saDef() { return DA_DEF[SA.name]; }
+  // Eine Gruppe je Zeile, bei `multiple` ein Eintrag; sonst (Handzeichen) ein Feld.
+  function saFelder(def) { return !def.g && !def.m; }
   function saUm(auf, name, wohin) {
     if (ROLLE !== "speaker" || !gebaut) return false;
-    if (!auf) {
-      if (!SA_AUF) return false;
-      if (!saFertig()) hint(dw("refused", SA.t, SA.fehler));
-      var drin = ELN.werte.contains(document.activeElement);
-      SA_AUF = false; SA.t = null; SA.fehler = ""; SA_SATZ = SA_FRAGE = "";
-      werteStand();
-      ELN.werte.hidden = true; ELN.werte.textContent = ""; SA_BILD = "";
-      fit();
-      if (drin) { if (SA_VON && SA_VON.isConnected) SA_VON.focus({ preventScroll: true }); else if (document.activeElement) document.activeElement.blur(); }
-      return true;
-    }
+    if (!auf) return SA_AUF && blattZu();
     name = name || saName();
     if (!DA_DEF[name]) return false;
     if (ZU) { zuSagen(); return false; }
-    farbwahlUm(false); mehrUm(false); klBlatt(false);
     LSG_AUF = false; MAT_GROSS = false;
-    var neu = !SA_AUF || SA.name !== name, def = DA_DEF[name];
     if (SA_AUF) saFertig();
-    else { SA_VON = document.activeElement; SA_KL = KL.nr; SA_FRAGTE = KL.z === "fragt" ? Infinity : 0; }
-    if (neu) {
-      SA = { name: name, blatt: "eingabe", e: null, g: null, j: 0, t: null, fehler: "" };
-      if (!def.m) SA.e = def.g ? saNaechste(null) || "g:" + def.g[0] : "e";
-      SA_SATZ = SA_FRAGE = "";
-    }
+    else { SA_KL = KL.nr; SA_FRAGTE = KL.z === "fragt" ? Infinity : 0; }
+    if (!SA_AUF || SA.name !== name) SA = { name: name, e: null, g: null, j: 0, t: null, fehler: "" };
+    SA_LETZT = name; SA_SATZ = "";
+    if (SA_AUF) blattTitel(); else { SA_AUF = true; blattOeffnen("werte"); }
     if (wohin) {
-      Object.assign(SA, { t: null, fehler: "", fort: "" }, wohin);
-      if (def.m && !SA.e && wohin.e === null) SA.j = 0;
+      Object.assign(SA, { t: null, fehler: "", tipp: 0, det: 0, marke: null }, wohin);
+      if (wohin.fort) SA_SATZ = dw("notToday", daGruppe(saDef(), wohin.fort));
     }
-    SA_LETZT = name; SA_AUF = true;
-    werteStand();
     fit();
     saMalen();
     ELN.werte.focus({ preventScroll: true });
     return true;
   }
-  // Von Hand geschlossen: Was nicht gilt, sagt erst, warum. Das zweite Mal schliesst.
-  function saZu() {
-    if (SA_AUF && !SA.zu && !saFertig()) { SA.zu = 1; return true; }
-    return saUm(false);
+  // Solange keine Klasse feststeht, geht nichts hinein: Erst fragt das Blatt
+  // „Klasse“, und nach der Wahl geht es hier von selbst weiter.
+  function saKlasse(dann) {
+    if (KL.z !== "fragt") return false;
+    klBlatt(true);
+    var nr = KL.nr;
+    SA_DANN = function () { SA_DANN = null; dann(); if (KL.nr === nr) SA_FRAGTE = Date.now() + 5000; };
+    return true;
   }
-  // Die naechste Gruppe von heute, die noch gar nichts hat.
-  function saNaechste(nach) {
-    var l = saLage(SA.name).l.filter(function (x) { return x.heute && !x.fremd; }), i = l.findIndex(function (x) { return x.id === nach; });
-    for (var n = 1; n <= l.length; n++) if (l[(i + n) % l.length].leer) return l[(i + n) % l.length].id;
-    return null;
+  // Das Blatt geht zu oder wechselt.
+  function saWeg() {
+    if (!saFertig()) hint(dw("refused", SA.t, SA.fehler));
+    SA_AUF = false; SA.t = null; SA.fehler = ""; SA_SATZ = "";
+    if (SA_T) SA_T.kopf.remove();
+    SA_T = null;
+    ELN.werte.textContent = "";
   }
+  // Erstes Schliessen mit einem Wert, der nicht geht: Es sagt, warum.
+  function saHalt() {
+    if (SA.zu || saFertig()) return false;
+    SA.zu = 1;
+    return true;
+  }
+  function saZu() { return blattZu(true); }
 
   // ── Eingeben ──
-  function saEintrag() { var s = ST.dok.sammlungen[SA.name]; return (s && SA.e && s.eintraege[SA.e] && !s.eintraege[SA.e].weg) ? s.eintraege[SA.e] : null; }
-  // Was im Feld steht, mit dem, was noch unterwegs ist: {t, offen}.
-  function saWert(j) {
-    var f = saDef().f[j].n, e = saEintrag(), t = e && e.roh[f] != null ? e.roh[f] : "", offen = false;
+  // Was in einem Feld steht, mit dem, was noch unterwegs ist: {t, offen}.
+  function saWert(j, id) {
+    var s = ST.dok.sammlungen[SA.name], f = saDef().f[j].n, e = s && id && s.eintraege[id], t = e && !e.weg && e.roh[f] != null ? e.roh[f] : "", offen = false;
     DA_WARTET.forEach(function (x) {
-      if (x.id !== SA.name || x.e !== SA.e || x.e == null) return;
+      if (x.id !== SA.name || x.e !== id || x.e == null) return;
       if (x.w.roh && f in x.w.roh) { t = x.w.roh[f] || ""; offen = true; }
       if (x.w.plus) {
         t = t || "0";
@@ -15848,10 +14361,18 @@
     });
     return { t: t, offen: offen };
   }
+  // Das erste leere Feld eines Eintrags, -1 wenn alle etwas haben.
+  function saLuecke(id) { return saDef().f.findIndex(function (f, j) { return !saWert(j, id).t; }); }
+  // Die naechste Gruppe von heute, der noch etwas fehlt.
+  function saNaechste(nach) {
+    var l = saLage(SA.name).l.filter(function (x) { return x.heute && !x.fremd; }), i = l.findIndex(function (x) { return x.id === nach; });
+    for (var n = 1; n <= l.length; n++) { var x = l[(i + n) % l.length]; if (!x.aus && saLuecke(x.id) >= 0) return x.id; }
+    return null;
+  }
   // Was getippt ist, hinausschicken. Ungueltiges bleibt stehen und sagt, warum.
   function saFertig() {
-    if (SA.t === null || !SA_AUF) return true;
-    var def = saDef(), f = def.f[SA.j], t = SA.t.replace(/[.,]$/, ""), war = saWert(SA.j).t;
+    if (!SA_AUF || SA.t == null) return true;
+    var def = saDef(), f = def.f[SA.j], t = SA.t.replace(/[.,]$/, ""), war = saWert(SA.j, SA.e).t;
     if (t === war.replace(/[.,]/, def.k) || (t === "" && !war)) { SA.t = null; SA.fehler = ""; return true; }
     var roh = {}, p;
     roh[f.n] = t === "" ? null : t;
@@ -15869,12 +14390,26 @@
     SA.t = null; SA.fehler = "";
     return true;
   }
+  // Das Zahlenfeld auf, an diesem Feld.
+  function saFeld(id, j) {
+    if (saKlasse(function () { saUm(true, SA.name, { tipp: 1, e: id, j: j }); }) || !saFertig()) return;
+    Object.assign(SA, { tipp: 1, det: 0, e: id, j: j, marke: null });
+    saMalen();
+  }
+  // „Eintippen“: dort weiter, wo noch etwas fehlt.
+  function saEintippen() {
+    if (!saFertig()) return;
+    if (SA.tipp && !SA.det) { SA.tipp = 0; saMalen(); return; }
+    var def = saDef(), id = def.m ? null : def.g ? saNaechste(null) || "g:" + def.g[0] : "e";
+    saFeld(id, id ? Math.max(0, saLuecke(id)) : 0);
+  }
   function saTippe(z) {
-    if (SA.blatt !== "eingabe" || saGesperrt()) return;
+    if (!SA.tipp || saGesperrt() || saFremd()) return;
     var k = saDef().k, t = SA.t, f = saDef().f[SA.j];
-    if (z === "weg") t = t === null ? saWert(SA.j).t.slice(0, -1) : t.slice(0, -1);
+    if (z === "weg") t = t === null ? saWert(SA.j, SA.e).t.slice(0, -1) : t.slice(0, -1);
     else if (z === "-") {
-      t = t === null ? saWert(SA.j).t : t;
+      if (!(f.min == null || f.min < 0)) return;
+      t = t === null ? saWert(SA.j, SA.e).t : t;
       t = /^[\-\u2212]/.test(t) ? t.slice(1) : "\u2212" + t;
     } else if (z === ",") {
       if (f.ganz) return;
@@ -15891,7 +14426,7 @@
   }
   function saMehrals(n) {
     if (saGesperrt() || !saFertig()) return;
-    var w = {}, f = saDef().f[SA.j], x = (daZahl(saWert(SA.j).t) || 0) + n;
+    var w = {}, f = saDef().f[SA.j], x = (daZahl(saWert(SA.j, SA.e).t) || 0) + n;
     if ((f.min != null && x < f.min) || (f.max != null && x > f.max)) {
       SA.fehler = x < f.min ? dw("atLeast", daText(f.min, saDef().k)) : dw("atMost", daText(f.max, saDef().k));
       saMalen(); return;
@@ -15900,319 +14435,395 @@
     w[f.n] = n;
     saBitte(SA.name, { plus: w }, SA.e);
   }
-  // OK: das naechste Feld, nach dem letzten die naechste leere Gruppe oder ein
-  // neuer Eintrag.
+  // OK: das naechste Feld, nach dem letzten die naechste Gruppe, der etwas fehlt,
+  // oder ein neuer Eintrag. Fehlt nichts mehr, geht das Zahlenfeld zu.
   function saWeiter(um) {
-    if (saGesperrt() || !saFertig()) return;
-    var def = saDef(), j = SA.j + um;
+    if (!SA.tipp || saGesperrt() || !saFertig()) return;
+    var def = saDef(), j = SA.j + um, n;
     if (j >= 0 && j < def.f.length) SA.j = j;
-    else if (um > 0 && def.m) { if (SA.e) { SA.e = null; SA.j = 0; } }
     else if (um > 0) {
-      var n = def.g && saNaechste(SA.e);
-      if (n) SA.e = n;
-      SA.j = n || !def.g ? 0 : SA.j;
+      if (def.m && SA.e) { SA.e = null; SA.j = 0; }
+      else if (def.g && !def.m && (n = saNaechste(SA.e))) { SA.e = n; SA.j = saLuecke(n); }
+      else SA.tipp = 0;
     }
     saMalen();
   }
   function saGruppeUm(um) {
-    if (!saFertig()) return;
-    var def = saDef(), l = saLage(SA.name).l.filter(function (x) { return !x.fremd && (def.m || x.heute); });
-    if (def.m) l.reverse().unshift({ id: null });
-    var i = l.findIndex(function (x) { return x.id === SA.e; });
-    if (l.length) SA.e = l[Math.max(0, Math.min(l.length - 1, i + um))].id;
+    if (!SA.tipp || !saFertig()) return;
+    var def = saDef();
+    if (saFelder(def)) SA.j = Math.max(0, Math.min(def.f.length - 1, SA.j + um));
+    else {
+      var l = saLage(SA.name).l.filter(function (x) { return !x.fremd && (def.m || x.heute); });
+      if (def.m) l.push({ id: null });
+      SA.e = l[Math.max(0, Math.min(l.length - 1, l.findIndex(function (x) { return x.id === SA.e; }) + um))].id;
+    }
     saMalen();
   }
   function saGesperrt() { return KL.z === "laedt" || KL.z === "fragt" || saOhneLeitung(); }
+  // Ein Eintrag, den dieses Deck nicht kennt: ansehen und ausblenden, mehr nicht.
+  function saFremd() { return !!SA.e && saLage(SA.name).l.some(function (x) { return x.id === SA.e && x.fremd; }); }
 
-  // ── Malen ──
-  function saMalen() {
-    if (!SA_AUF || !ELN.werte || ELN.werte.hidden) return;
-    if (Object.keys(SA_FINGER).length) { SA_SPAETER = 1; return; }
-    SA_SPAETER = 0;
-    var k = ELN.werte, L = saLage(SA.name), def = L.def;
-    if (!def.m && def.g && !L.l.some(function (x) { return x.id === SA.e && x.heute; })) { SA.e = L.l[0].id; SA.t = null; }
-    var bild = JSON.stringify([SA, L.s, KL.z, KL.nr, KL.liste, KL.sack, saOhneLeitung(), SA_FRAGE, SA_SATZ, KL.app, SL_LAGE, SL_WARTET, SCHWARZ, EIS, k.clientWidth, k.clientHeight, saHier(),
-      DA_WARTET.length && DA_WARTET.map(function (x) { return [x.n, x.w]; }), saImSaal(SA.name), current >= 0 && STEPS[current].slide]);
-    if (bild === SA_BILD) return;
-    SA_BILD = bild;
-    var a = document.activeElement, drin = k.contains(a), t = drin && a.dataset.t;
-    var alt = k.querySelector(".ts-sp-wliste"), rollt = alt && k.dataset.blatt === SA.blatt ? alt.scrollTop : 0;
-    k.textContent = "";
-    k.dataset.blatt = SA.blatt;
-    k.toggleAttribute("data-eng", k.clientHeight < 540);
-    saKopf(k, L);
-    if (KL.z === "fragt") {
-      bau("p", "ts-sp-wsatz", k).textContent = kw("ask");
-      klRaster(k, 6).dataset.spalten = k.clientWidth > 380 ? 3 : 2;
-    } else if (SA.blatt === "eingabe") saEingabe(k, L);
-    else saUebersicht(k, L);
-    if (drin) {
-      var z = t && [].filter.call(k.querySelectorAll("[data-t]"), function (x) { return x.dataset.t === t && !x.disabled; })[0];
-      (z || k).focus({ preventScroll: true });
+  // ── iPads sammeln, der zweite Schalter ──
+  // Was ein iPad meldete, nachdem hier jemand von Hand schrieb.
+  function saNehmen(id) {
+    var def = saDef(), S = slDa(SA.name), l = S && S.nein[id], roh = {};
+    if (!l) return false;
+    if (saGesperrt() || !saFertig()) return true;
+    def.f.forEach(function (f, j) { roh[f.n] = l[j]; });
+    frage(saWer(def, saLage(SA.name).l.filter(function (x) { return x.id === id; })[0]) + ": " + slNein(def, id), dw("take"),
+      function () { saBitte(SA.name, { roh: roh }, id); });
+    return true;
+  }
+  function saSammeln() {
+    var name = SA.name, def = saDef(), S = slDa();
+    if (SL_WARTET || !saFertig() || saKlasse(function () { saUm(true, name); saSammeln(); })) return;
+    function los(neu) { Object.assign(SA, { tipp: 0, det: 0, marke: null }); slWunsch("oeffne", neu ? { id: name, neu: 1 } : { id: name }); }
+    function auf() {
+      if (def.g && !def.m && !saFehlt(saLage(name)).length) frage(dw("askAgain"), dw("clearGo"), function () { los(1); });
+      else los();
     }
-    var neu = k.querySelector(".ts-sp-wliste"), marke = k.querySelector(".ts-sp-wzeile[data-marke]");
-    if (neu) neu.scrollTop = rollt;
-    if (marke && SA.zeig) { SA.zeig = 0; marke.scrollIntoView({ block: "nearest" }); }
-    var an = k.querySelector(".ts-sp-wfeld[data-an]");
-    if (an) an.parentNode.scrollTop = an.offsetTop - an.parentNode.offsetTop - 28;
-    k.querySelectorAll(".ts-sp-wreihe").forEach(function (r) {
-      var j = r.querySelector("[data-an]");
-      if (j) r.scrollLeft = j.offsetLeft - r.clientWidth / 2 + j.offsetWidth / 2;
-    });
+    // Es laeuft immer nur eine Sammlung, vielleicht die andere dieser Folie.
+    if (S) frage(dw("askEnd"), dw("end"), S.id === name ? function () { slWunsch("beende", { id: name }); } : auf); else auf();
+  }
+  function saDetails() { if (saFertig()) { SA.det = SA.det ? 0 : 1; saMalen(); } }
+
+  // ── Das Geruest ──
+  function saGeruest(def) {
+    var k = ELN.werte, T = SA_T, f = saFelder(def), zu;
+    if (T) T.kopf.remove();
+    k.textContent = "";
+    T = SA_T = { name: SA.name, f: f, z: Object.create(null), kopf: bau("div", "ts-sp-wkopf") };
+    zu = BLATT.querySelector(".ts-sp-blattzu");
+    zu.parentNode.insertBefore(T.kopf, zu);
+    T.um = bau("div", "ts-sp-seg", T.kopf);
+    T.stand = bau("small", "ts-sp-wstand", T.kopf);
+    T.satz = bau("p", "ts-sp-wsatz", k);
+    T.satz.setAttribute("role", "status");
+    // Die Spalten: Nummer, Felder, Zustand. Ab sieben Feldern rollt die Mitte.
+    T.liste = bau("div", "ts-sp-wliste", k);
+    T.liste.style.setProperty("--wf", def.f.length);
+    if (!f) {
+      var l = def.g ? def.g.map(String) : ["999"], n = Math.max.apply(null, l.map(function (g) { return g.length; }));
+      if (def.m) n = def.g ? n + 4 : 3;
+      if (n > 2) T.liste.style.setProperty("--wn", "min(30%," + (n * .62 + .6).toFixed(1) + "em)");
+      var kopf = bau("div", "ts-sp-wreihe", T.liste);
+      bau("span", "", kopf);
+      def.f.forEach(function (x) { bau("span", "", kopf).textContent = daFeld(x); });
+      bau("span", "", kopf);
+    }
+    T.leib = bau("div", "", T.liste);
+    if (def.m) saKnopf(T.liste, "+ " + pw("new"), "neu", function () { saFeld(null, 0); });
+    T.rechts = bau("div", "ts-sp-wrechts", k);
+    saPad(T, def);
+    T.bild = bau("div", "ts-sp-wbild", T.rechts);
+    saDetailsBauen(T, def);
+    T.fuss = bau("div", "ts-sp-wfuss", k);
+    platzKnopf(T.fuss, "w-tippen", "tippen", dw("typeIn"), "", saEintippen);
+    platzKnopf(T.fuss, "w-ipads", "tablet", dw("collect"), "", saSammeln);
+    platzKnopf(T.fuss, "w-qr", "qr", dw("qrCode"), "", function () { var S = slDa(SA.name); if (S) slKarte(!S.karte); });
+    platzKnopf(T.fuss, "w-details", "mehr", dw("details"), "", saDetails);
   }
   function saKnopf(wohin, text, t, tun, name) {
-    var b = knopfBauen(wohin, "", text, tun);
+    var b = blattTaste(wohin, text, tun);
     b.dataset.t = t;
     if (name) b.setAttribute("aria-label", name);
     return b;
   }
-  function saKopf(k, L) {
-    var kopf = bau("div", "ts-sp-wkopf", k), hier = saHier();
-    bau("b", "", kopf).textContent = L.def.n;
-    bau("span", "ts-sp-zusatz", kopf).textContent = [L.zahl, L.gezeigt || k.clientWidth < 420 ? "" : dw("covered")].filter(Boolean).join(" \u00b7 ");
-    kopf.toggleAttribute("data-schmal", k.clientWidth < 420);
-    var seg = bau("div", "ts-sp-seg", kopf);
-    [["eingabe", "entry"], ["uebersicht", "overview"]].forEach(function (x) {
-      var b = saKnopf(seg, dw(x[1]), "b:" + x[0], function () { if (saFertig()) { SA.blatt = x[0]; SA.marke = null; saMalen(); } });
-      b.setAttribute("aria-pressed", String(SA.blatt === x[0]));
-      if (SA.blatt === x[0]) b.dataset.an = "1";
-    });
-    var zu = knopfBauen(kopf, "zu", "", saZu, "ts-sp-kn ts-sp-wzu");
-    zu.dataset.t = "zu";
-    zu.setAttribute("aria-label", wort("boardClose", "Close"));
-    if (hier.length > 1 && hier.indexOf(SA.name) >= 0) {
-      var r = bau("div", "ts-sp-seg ts-sp-wreihe", k);
-      hier.forEach(function (n) {
-        var b = saKnopf(r, n, "s:" + n, function () { if (n !== SA.name && saFertig()) saUm(true, n); });
-        if (n === SA.name) b.dataset.an = "1";
-      });
-    }
-  }
-  function saEingabe(k, L) {
-    var def = L.def, zu = saGesperrt(), e = L.l.filter(function (x) { return x.id === SA.e; })[0], einzeln = !def.g && !def.m;
-    // Die Gruppen, bei `multiple` die Eintraege, der neueste vorn.
-    if (!einzeln) {
-      var r = bau("div", "ts-sp-seg ts-sp-wreihe", k);
-      if (def.m) {
-        var plus = saKnopf(r, "+ " + wort("boardNew", "New"), "e:", function () { if (saFertig()) { SA.e = null; SA.j = 0; saMalen(); } });
-        if (!SA.e) plus.dataset.an = "1";
-      }
-      var l = L.l.filter(function (x) { return !x.fremd && (def.m || x.heute); });
-      if (def.m) l = l.map(function (x, i) { return Object.assign({ platz: i + 1 }, x); }).reverse();
-      l.forEach(function (x) {
-        var zeichen = x.leer ? "" : x.notiz ? "!" : "\u2713";
-        var b = saKnopf(r, def.m ? x.platz : x.name, "e:" + x.id, function () {
-          if (!saFertig()) return;
-          SA.e = x.id; saMalen();
-        }, (def.m ? x.platz : daGruppe(def, x.name)) + (x.aus ? ", " + dw("excluded") : x.notiz ? ", " + x.notiz : ""));
-        if (zeichen && !x.aus) bau("small", "", b).textContent = zeichen;
-        if (slGebunden(def, x) && !def.m) { wzBild(b, "tablet"); b.setAttribute("aria-label", b.getAttribute("aria-label") + ", " + dw("ipad")); }
-        if (slNein(def, x.id)) { bau("small", "", b).textContent = "!"; b.setAttribute("aria-label", b.getAttribute("aria-label") + ", " + dw("wanted")); }
-        if (x.aus) b.dataset.aus = "1";
-        if (x.id === SA.e) b.dataset.an = "1";
-      });
-    }
+  function saPad(T, def) {
+    var p = T.pad = bau("div", "ts-sp-wpad", T.rechts), o, feld;
     if (def.m && def.g) {
-      var gr = bau("div", "ts-sp-seg ts-sp-wreihe", k), jetzt = e ? e.name : SA.g;
+      T.gr = bau("div", "ts-sp-wgr", p);
       def.g.forEach(function (g) {
-        var b = saKnopf(gr, g, "g:" + g, function () {
-          SA.g = jetzt === g ? null : g;
+        saKnopf(T.gr, g, "g:" + g, function () {
+          var x = T.jetzt, da = x ? x.name : SA.g;
+          SA.g = da === g ? null : g;
           if (SA.e) saBitte(SA.name, { g: SA.g }, SA.e);
           saMalen();
         }, daGruppe(def, g));
-        if (jetzt === g) b.dataset.an = "1";
       });
     }
-    var felder = bau("div", "ts-sp-wfelder", k), z = [];
-    felder.style.setProperty("--sp", k.clientWidth > 640 ? Math.min(def.f.length, 6) : def.f.length === 1 ? 1 : def.f.length === 2 || def.f.length === 4 ? 2 : def.f.length > 9 ? 4 : 3);
-    def.f.forEach(function (f, j) {
-      var w = saWert(j), hier = j === SA.j, t = hier && SA.t !== null ? SA.t : w.t;
-      z.push(daZahl(t.replace(/[.,]$/, "")));
-      var b = bau("button", "ts-sp-wfeld", felder);
-      b.type = "button"; b.dataset.t = "f:" + j;
-      bau("small", "", b).textContent = f.l + (f.e ? (def.k === "," ? " in " : " / ") + f.e : "");
-      var v = bau("span", "", b);
-      v.textContent = t.replace(/[.,]/, def.k);
-      if (hier) { b.dataset.an = "1"; b.setAttribute("aria-current", "true"); }
-      if (hier && SA.fehler) b.dataset.fehler = "1";
-      if (w.offen && !(hier && SA.t !== null)) b.dataset.offen = "1";
-      b.addEventListener("click", function () { if (j === SA.j || saFertig()) { SA.j = j; saMalen(); } });
+    o = bau("div", "ts-sp-woben", p);
+    T.wer = bau("span", "", o);
+    bau("b", "", T.wer); bau("br", "", T.wer); bau("span", "", T.wer);
+    T.zaehlen = T.f && def.f.every(function (x) { return x.ganz; });
+    if (T.zaehlen) {
+      T.a = saKnopf(o, "\u22121", "z:m1", function () { saMehrals(-1); });
+      T.b = saKnopf(o, "+1", "z:p1", function () { saMehrals(1); });
+      T.a.dataset.oft = T.b.dataset.oft = "1";
+    } else {
+      T.a = saKnopf(o, dw("counts"), "zaehlt", function () { if (saFertig()) saBitte(SA.name, { st: T.jetzt.aus ? "ok" : "aus" }, SA.e); });
+      T.b = saKnopf(o, dw("release"), "frei", function () { slWunsch("loese", { id: SA.name, g: slGebunden(def, T.jetzt) }); });
+    }
+    feld = T.tasten = bau("div", "ts-sp-wzahlen", p);
+    [7, 8, 9, 0, "weg", 4, 5, 6, ",", "-", 1, 2, 3, "ok"].forEach(function (z) {
+      var b = saKnopf(feld, z === "weg" ? "" : z === "," ? def.k : z === "-" ? "\u00b1" : z === "ok" ? dw("ok") + " \u21b5" : String(z),
+        "z:" + ({ ",": "komma", "-": "vz" }[z] || z), function () { if (z === "ok") saWeiter(1); else saTippe(String(z)); }, z === "weg" ? dw("del") : "");
+      if (z === "weg") wzBild(b, "weg");
+      b.dataset.oft = "1";
     });
-    var leer = z.every(function (v) { return v === null; }), satz = SA.fehler;
-    if (!satz && zu) satz = KL.z === "laedt" ? "" : dw("lost");
-    if (!satz && e) satz = slNein(def, e.id);
-    if (!satz && !leer && def.s != null) {
-      var summe = saSumme(def, z), d = +(summe - def.s).toFixed(6);
-      satz = dw("of", daText(summe, def.k), daText(def.s, def.k)) + (d === 0 ? " \u2713" : ", " + (d < 0 ? dw("missing", daText(-d, def.k)) : dw("tooMany", daText(d, def.k))));
-    }
-    if (!satz && e && e.notiz && (e.voll || e.rest)) satz = e.notiz;
-    // „80 von 80 ✓“ allein hiesse, es zaehle mit.
-    if (e && e.aus && !SA.fehler) satz = [satz, dw(slDa(SA.name) && slDa(SA.name).neu[e.id] ? "newExcluded" : "excluded")].filter(Boolean).join(" \u00b7 ");
-    var p = bau("p", "ts-sp-wsatz", k);
-    p.setAttribute("role", "status");
-    p.textContent = (SA.fehler ? "! " : "") + satz;
-    if (SA.fehler) p.dataset.fehler = "1";
-    saZahlenfeld(k, def, zu, einzeln && def.f.every(function (f) { return f.ganz; }));
   }
-  function saZahlenfeld(k, def, zu, zaehlen) {
-    var feld = bau("div", "ts-sp-wzahlen", k), f = def.f[SA.j], minus = f.min == null || f.min < 0;
-    function taste(text, t, tun, name) {
-      var b = saKnopf(feld, text, "z:" + t, tun, name);
-      b.disabled = zu;
-      return b;
-    }
-    function ziffer(n) { return taste(String(n), n, function () { saTippe(String(n)); }); }
-    [7, 8, 9].forEach(ziffer);
-    taste("\u232b", "weg", function () { saTippe("weg"); }, dw("del"));
-    [4, 5, 6].forEach(ziffer);
-    if (zaehlen) taste("\u22121", "m1", function () { saMehrals(-1); });
-    else {
-      var ok = taste(dw("ok") + " \u21b5", "ok", function () { saWeiter(1); });
-      ok.dataset.ok = "hoch";
-    }
-    [1, 2, 3].forEach(ziffer);
-    if (zaehlen) taste("+1", "p1", function () { saMehrals(1); });
-    if (minus) taste("\u00b1", "vz", function () { saTippe("-"); }); else if (f.ganz || zaehlen) bau("i", "", feld);
-    else taste(def.k, "komma", function () { saTippe(","); });
-    ziffer(0);
-    if (minus && !f.ganz) taste(def.k, "komma", function () { saTippe(","); }); else bau("i", "", feld);
-    if (zaehlen) taste(dw("ok") + " \u21b5", "ok", function () { saWeiter(1); }).dataset.ok = "1";
-  }
-  // Zweimal druecken, wo etwas wegginge.
-  function saZweimal(id, tun) {
-    if (SA_FRAGE === id) { SA_FRAGE = ""; clearTimeout(SA_FRIST); tun(); saMalen(); return; }
-    SA_FRAGE = id;
-    clearTimeout(SA_FRIST);
-    SA_FRIST = setTimeout(function () { SA_FRAGE = ""; saMalen(); }, 5000);
-    saMalen();
-  }
-  function saUebersicht(k, L) {
-    var def = L.def, s = L.s, name = SA.name, aus = saOhneLeitung() || KL.z === "laedt";
-    var hier = SLIDES[STEPS[current].slide], alle = DA.filter(function (el) { return el.dataset.daName === name; });
+  // Was man selten braucht. Was gerade nicht geht, ist blass und bleibt stehen.
+  function saDetailsBauen(T, def) {
+    var d = T.det = bau("div", "ts-sp-wdet", ELN.werte), s = spalten(d), a = bau("div", "", s), b = bau("div", "", s), name = SA.name;
+    var alle = DA.filter(function (el) { return el.dataset.daName === name; }), hier = SLIDES[STEPS[current].slide];
     function erst(fn) { return alle.filter(function (el) { return hier.contains(el) && fn(el); })[0] || alle.filter(fn)[0]; }
-    var bildEl = erst(function (el) { return el.dataset.daArt !== "tab"; }), liste = bau("div", "ts-sp-wliste", k);
-    slZeile(liste, def, L);
-    var S = slDa(name), zuerst = S && bau("div", "ts-sp-wzuerst", liste);
-    var offen = Object.assign({}, s, { gezeigt: true, ansicht: Object.assign({}, s.ansicht) });
-    delete offen.ansicht.bis;
-    if (bildEl && L.fertig) {
-      var c = bildEl.cloneNode(true), geo = daGeo(bildEl), kasten = bau("div", "ts-sp-wbild", liste);
-      namenEindeutig(c);
-      c.className = "ts-data"; c.removeAttribute("style");
-      var breit = k.clientWidth - 44, hoch = Math.max(130, Math.round(k.clientHeight * .36)), m = Math.min(breit / geo.w, hoch / geo.h);
-      c.style.cssText = "position:relative;width:" + Math.round(geo.w * m) + "px;height:" + Math.round(geo.h * m) + "px";
-      kasten.style.background = folienGrund(SLIDES.filter(function (f) { return f.contains(bildEl); })[0]);
-      kasten.appendChild(c);
-      daMalen(c, offen);
+    function frei() { return !saOhneLeitung() && KL.z !== "laedt"; }
+    function ipad() { return !!slDa(name) && !SL_WARTET && !saOhneLeitung(); }
+    function ansicht(w) { return function () { saBitte(name, { ansicht: w() }); }; }
+    function lage() { return saLage(name); }
+    var balken = erst(function (el) { return el.dataset.daArt === "balken"; }), gerade = erst(function (el) { return el.dataset.daArt === "punkte" && daGeo(el).fit; });
+    T.bildEl = erst(function (el) { return el.dataset.daArt !== "tab"; });
+    T.detBild = T.bildEl ? bau("div", "", a) : null;
+    function stufe(t, text, wert, max, setze) {
+      var o = bau("div", "ts-sp-wstufe", a), v;
+      bau("span", "", o).textContent = gross(text);
+      blattStand(saKnopf(o, "\u2212", t + "-", function () { setze(wert() - 1); }, text + " \u2212"), null, function () { return frei() && wert() > 1; }).dataset.oft = "1";
+      v = bau("b", "", o);
+      blattStand(saKnopf(o, "+", t + "+", function () { setze(wert() + 1); }, text + " +"), null, function () {
+        v.textContent = wert(); return frei() && wert() < max(); }).dataset.oft = "1";
     }
-    // Nur, wenn in der Leiste gerade etwas anderes steht, etwa die Luecken.
-    if (!ELN.werteTeil || ELN.werteTeil.hidden) saZeigKnopf(bau("div", "ts-sp-wzeig", zuerst || liste), name, L);
-    // Die Ansicht: Prozent, Gerade und wie viele Gruppen, dann die Eintraege.
-    var balken = erst(function (el) { return el.dataset.daArt === "balken"; });
-    var gerade = erst(function (el) { return el.dataset.daArt === "punkte" && daGeo(el).fit; }), a = s.ansicht || {};
-    function schalter(o, text, an, w) {
-      var b = saKnopf(o, text, "v:" + text, function () { saBitte(name, w); });
-      if (an) b.dataset.an = "1";
-      b.setAttribute("aria-pressed", String(an)); b.disabled = aus;
+    if (balken) {
+      var pr = function () { var x = (lage().s.ansicht || {}).prozent; return typeof x === "boolean" ? x : !!daGeo(balken).prozent; };
+      blattSeg(a, dw("details"), [[dw("percent"), ansicht(function () { return { prozent: true }; }), pr],
+        [dw("count"), ansicht(function () { return { prozent: false }; }), function () { return !pr(); }]]);
     }
-    function stufe(text, wert, min, max, setze, alles) {
-      var o = bau("div", "ts-sp-wstufe", liste);
-      bau("span", "", o).textContent = text;
-      var m = saKnopf(o, "\u2212", "-:" + text, function () { setze(wert - 1); }, text + " \u2212"), p = saKnopf(o, "+", "+:" + text, function () { setze(wert + 1); }, text + " +");
-      m.disabled = aus || wert <= min; p.disabled = aus || wert >= max;
-      if (alles) alles(o);
-    }
-    if (balken || gerade) {
-      var o = bau("div", "ts-sp-wschalter", liste);
-      if (balken) {
-        var seg = bau("div", "ts-sp-seg", o), pr = typeof a.prozent === "boolean" ? a.prozent : daGeo(balken).prozent;
-        schalter(seg, dw("percent"), pr, { ansicht: { prozent: true } });
-        schalter(seg, dw("count"), !pr, { ansicht: { prozent: false } });
-      }
-      if (gerade) schalter(bau("div", "ts-sp-seg", o), dw("line"), a.gerade === true, { ansicht: { gerade: a.gerade !== true } });
-    }
-    if (def.g) {
-      var bis = Math.min(a.bis || L.heute, L.heute);
-      stufe(dw("upTo", bis), bis, 1, L.heute, function (n) { saBitte(name, { ansicht: { bis: n >= L.heute ? null : n } }); }, function (o) {
-        var b = saKnopf(o, dw("all"), "alle", function () { saBitte(name, { ansicht: { bis: null } }); });
-        b.disabled = aus || !a.bis;
-      });
-    }
-    if (def.gz != null) {
-      stufe(dw("groupsToday") + ": " + L.heute, L.heute, 1, def.g.length, function (n) {
-        var weg = L.l.filter(function (x) { return x.i !== null && x.i >= n && x.i < L.heute && !x.leer; });
-        if (n < L.heute && weg.length) saZweimal("heute" + n, function () { saBitte(name, { heute: n }); });
-        else saBitte(name, { heute: n });
-      });
-      if (SA.fort && def.g.indexOf(SA.fort) >= L.heute) bau("p", "ts-sp-wsatz", liste).textContent = dw("notToday", daGruppe(def, SA.fort));
-      if (/^heute/.test(SA_FRAGE)) bau("p", "ts-sp-wsatz", liste).textContent = "! " + daGruppe(def, SA_FRAGE.slice(5) * 1 + 1) + ": " + kw("confirm");
-    }
-    // Auffaelliges zuerst, dann der Reihe nach, bei `multiple` das Neueste oben.
-    // Beim Sammeln stehen die Gruppen gleich unter der Zeile mit den iPads, vor dem Diagramm.
-    var vomIpad = Object.keys(s.eintraege || {}).some(function (n) { return s.eintraege[n].q === "app" && !s.eintraege[n].weg; });
-    var zeilen = L.l.filter(function (x) { return !x.leer || x.fremd || !def.m && slGebunden(def, x); });
-    if (def.m) zeilen = zeilen.map(function (x) { return Object.assign({ platz: L.l.indexOf(x) + 1 }, x); }).reverse();
-    function vorn(x) { return x.notiz && !x.aus || !!S && !!(S.neu[x.id] || S.nein[x.id]); }
-    zeilen = zeilen.filter(vorn).concat(zeilen.filter(function (x) { return !vorn(x); }));
-    var gebunden = {};
-    zeilen.forEach(function (x) {
-      var z = bau("div", "ts-sp-wzeile", zuerst || liste);
-      if (SA.marke === x.id) z.dataset.marke = "1";
-      if (x.aus) z.dataset.aus = "1";
-      var b = bau("button", "ts-sp-wein", z), namen = def.m ? x.platz + (x.name ? " \u00b7 " + daGruppe(def, x.name) : "") : x.name ? daGruppe(def, x.name) : def.n;
-      b.type = "button"; b.dataset.t = "x:" + x.id;
-      bau("b", "", b).textContent = namen;
-      bau("span", "", b).textContent = x.roh.map(function (r) { return r === null ? "\u2013" : r.replace(/[.,]/, def.k); }).join(" \u00b7 ");
-      var n = [x.aus ? dw(S && S.neu[x.id] ? "newExcluded" : "excluded") : x.notiz ? "! " + x.notiz : "", S && S.nein[x.id] ? "! " + dw("wanted") : "",
-        (S || vomIpad) && !x.leer ? dw(((s.eintraege || {})[x.id] || {}).q === "app" ? "ipad" : "byHand") : ""].filter(Boolean).join(" \u00b7 ");
-      if (n) bau("small", "", b).textContent = n;
-      if (x.fremd) b.disabled = true;
-      b.addEventListener("click", function () { SA.blatt = "eingabe"; SA.e = x.id; SA.j = 0; SA.t = null; SA.marke = null; saMalen(); });
-      var nr = slGebunden(def, x);
-      if (nr && !gebunden[nr]) {
-        gebunden[nr] = 1;
-        saKnopf(z, dw("release"), "sl:l" + nr, function () { slWunsch("loese", { id: name, g: nr }); }, dw("release") + ", " + namen).disabled = aus || !!SL_WARTET;
-      }
-      if (!x.leer || x.fremd) saKnopf(z, dw(x.aus ? "readmit" : "exclude"), "a:" + x.id, function () { saBitte(name, { st: x.aus ? "ok" : "aus" }, x.id); }, dw(x.aus ? "readmit" : "exclude") + ", " + namen).disabled = aus || KL.z === "fragt";
+    if (def.g) stufe("bis", dw("upTo"), function () { var L = lage(); return Math.min((L.s.ansicht || {}).bis || L.heute, L.heute); }, function () { return lage().heute; },
+      function (n) { saBitte(name, { ansicht: { bis: n >= lage().heute ? null : n } }); });
+    if (def.gz != null) stufe("heute", dw("groupsToday"), function () { return lage().heute; }, function () { return def.g.length; }, function (n) {
+      var L = lage(), weg = L.l.filter(function (x) { return x.i !== null && x.i >= n && x.i < L.heute && !x.leer; });
+      if (n < L.heute && weg.length) frage(dw("askFewer", daGruppe(def, weg[weg.length - 1].name)), dw("exclude"), function () { saBitte(name, { heute: n }); });
+      else saBitte(name, { heute: n });
     });
-    var mehr = bau("div", "ts-sp-wmehr", liste);
-    slMehr(mehr, def);
-    if (daVoll(s) && !navigator.maxTouchPoints) saKnopf(mehr, dw("csv"), "csv", function () {
+    function zeile(t, zeichen, text, tun, o) { blattZeile(b, zeichen, text, tun, o).dataset.t = t; }
+    if (gerade) {
+      var ger = function () { return (lage().s.ansicht || {}).gerade === true; };
+      zeile("gerade", "regler", dw("line"), ansicht(function () { return { gerade: !ger() }; }), { an: ger, da: frei });
+    }
+    if (slGeht(def)) {
+      if (def.g) zeile("sl:weiter", "tablet", dw("passOn"), function () { slWunsch("weitergeben", { id: name, an: slDa(name).weitergeben ? 0 : 1 }); },
+        { an: function () { return !!(slDa(name) || {}).weitergeben; }, da: ipad });
+      zeile("sl:code", "qr", dw("newCode") + " \u2026", function () {
+        frage(dw("askCode"), dw("newCode"), function () { slWunsch("neuercode", { id: name }); }); }, { da: ipad });
+      zeile("sl:adresse", "schirm", dw("otherAddress"), function () { slWunsch("adresse", { id: name }); }, { da: function () { return ipad() && slDa(name).wahl > 1; } });
+    }
+    zeile("csv", "pdf", dw("csv"), function () {
       saCsvSichern(name).then(function (r) { SA_SATZ = r.ok ? dw("saved", r.name) : r.text || klSatz(r.fehler || "rechte"); saMalen(); });
-    });
-    if (daVoll(s)) saKnopf(mehr, SA_FRAGE === "leeren" ? dw("clearSure") : dw("clear"), "leeren", function () {
-      saZweimal("leeren", function () { SA_SATZ = ""; SA.marke = null; saBitte(name, { leeren: true }); });
-    }).disabled = aus;
-    if ((KL.sack || []).indexOf(name) >= 0) saKnopf(mehr, dw("bringBack"), "zurueck", function () { saBitte(name, { zurueck: true }); }).disabled = aus;
-    if (SA_SATZ) { var p = bau("p", "ts-sp-wsatz", liste); p.setAttribute("role", "status"); p.textContent = SA_SATZ; }
-    if (!mehr.firstChild) mehr.remove();
+    }, { da: function () { return daVoll(lage().s) && (!!KL.app || !navigator.maxTouchPoints); } });
+    zeile("leeren", "leer", dw("clear") + " \u2026", function () { frage(dw("askClear"), dw("empty"), function () { saBitte(name, { leeren: true }); }); },
+      { da: function () { return frei() && daVoll(lage().s); } });
+    zeile("zurueck", "undo", dw("bringBack"), function () { saBitte(name, { zurueck: true }); }, { da: function () { return frei() && (KL.sack || []).indexOf(name) >= 0; } });
   }
 
-  // ── Tasten und Finger ──
-  function saBauen() {
-    ELN.werte = bau("section", "ts-sp-werte", LEIB);
-    ELN.werte.hidden = true;
-    ELN.werte.tabIndex = -1;
-    ELN.werte.setAttribute("role", "dialog");
-    ELN.werte.setAttribute("aria-label", dw("modValues"));
-    var k = ELN.werte;
-    k.addEventListener("pointerdown", function (e) { SA_FINGER[e.pointerId] = 1; });
-    function los(e) {
-      if (!SA_FINGER[e.pointerId]) return;
-      // Der Klick kommt erst nach dem Loslassen.
-      setTimeout(function () { delete SA_FINGER[e.pointerId]; if (SA_SPAETER) saMalen(); }, 40);
+  // ── Malen ──
+  function saText(el, t) { if (el.textContent !== t) el.textContent = t; }
+  // Rechts in der Zeile: [Zeichen, Wort, was ein Vorleser sagt].
+  function saZustand(def, S, x) {
+    if (x.aus) return ["", "\u2013", dw(S && S.neu[x.id] ? "newExcluded" : "excluded")];
+    if (S && S.nein[x.id]) return ["", "!", dw("wanted")];
+    if (x.leer) return slGebunden(def, x) ? ["tablet", "", dw("ipad")] : ["", "", ""];
+    if (x.voll && !x.notiz) return ["haken", "", dw("valid")];
+    if (!x.voll && !x.rest && !x.fremd) return ["", "", x.notiz];
+    return ["", (def.s != null && x.voll && saSumme(def, x.z) !== def.s ? daText(saSumme(def, x.z), def.k) + " " : "") + "!", x.notiz];
+  }
+  function saZeile(T, def, S, x, nr) {
+    var id = x.id || "", z = T.z[id], n = T.f ? 1 : def.f.length, i;
+    if (!z) {
+      z = T.z[id] = bau("div", "ts-sp-wreihe ts-sp-wzeile");
+      z.dataset.id = id;
+      bau("b", "", z);
+      for (i = 0; i < n; i++) (function (j) {
+        var c = bau("button", "ts-sp-wfeld", z);
+        c.type = "button"; c.dataset.oft = "1"; c.dataset.t = "f:" + id + ":" + j;
+        c.addEventListener("click", function (e) { e.stopPropagation(); saFeld(x.id, j); });
+      })(T.f ? nr : i);
+      if (!T.f) {
+        i = bau("small", "", z);
+        i.dataset.zeichen = "";
+        // Auf dem „!“ einer Gruppe, deren iPad etwas anderes meldet, steht die Frage.
+        i.addEventListener("click", function (e) { if (saNehmen(x.id)) e.stopPropagation(); });
+      }
+      // Der Rand der Zeile gilt dem ersten Feld.
+      z.addEventListener("click", function () { saFeld(x.id, T.f ? nr : 0); });
     }
-    addEventListener("pointerup", los, true);
-    addEventListener("pointercancel", los, true);
+    var wer = T.f ? daFeld(def.f[nr]) : def.m ? nr + 1 + (x.name ? " \u00b7 " + x.name : "") : String(x.name);
+    var sag = T.f ? "" : def.m ? dw("nr") + " " + (nr + 1) + (x.name ? ", " + daGruppe(def, x.name) : "") : daGruppe(def, x.name);
+    var hier = !!SA.tipp && !SA.det && (T.f ? SA.j === nr : (SA.e || "") === id);
+    saText(z.firstChild, wer);
+    z.toggleAttribute("data-jetzt", hier);
+    z.toggleAttribute("data-marke", !!id && SA.marke === id);
+    z.toggleAttribute("data-aus", !T.f && !!x.aus);
+    for (i = 0; i < n; i++) {
+      var j = T.f ? nr : i, c = z.children[i + 1], w = saWert(j, x.id), an = hier && j === SA.j, t = (an && SA.t !== null ? SA.t : w.t).replace(/[.,]/, def.k);
+      saText(c, t || (an ? "" : T.f ? "\u2013" : "\u00b7"));
+      c.toggleAttribute("data-an", an);
+      c.toggleAttribute("data-leer", !t);
+      c.toggleAttribute("data-offen", w.offen && !(an && SA.t !== null));
+      c.toggleAttribute("data-fehler", an && !!SA.fehler);
+      c.setAttribute("aria-label", (sag ? sag + ", " : "") + daFeld(def.f[j]) + (t ? ": " + t : ""));
+      if (an) { c.setAttribute("aria-current", "true"); T.feld = c; } else c.removeAttribute("aria-current");
+      if (an) T.zeile = z;
+    }
+    if (T.f) return z;
+    var st = saZustand(def, S, x), s = z.lastChild;
+    if (s.dataset.zeichen !== st[0] || !st[0] && s.textContent !== st[1]) {
+      s.textContent = st[1]; s.dataset.zeichen = st[0];
+      if (st[0]) wzBild(s, st[0]);
+    }
+    if (st[2]) { s.setAttribute("role", S && S.nein[id] ? "button" : "img"); s.setAttribute("aria-label", st[2]); s.title = st[2]; }
+    else { s.removeAttribute("role"); s.removeAttribute("aria-label"); s.title = ""; }
+    return z;
+  }
+  // Der eine Satz: erst, was nicht stimmt, sonst, wo die Klasse gerade steht.
+  function saSatz(L, S, F) {
+    var def = L.def, x = SA_T.jetzt, geht = slGeht(def) && !!KL.app && F !== "alt", n = L.l.filter(function (y) { return !y.leer; }).length, fehlt, nein;
+    if (SA.fehler) return "! " + SA.fehler;
+    if (SA_SATZ) return SA_SATZ;
+    if (saOhneLeitung()) return "! " + gross(dw("lost"));
+    if (F === "netz" || S && /^(netz|port)$/.test(S.warnung)) return "! " + dw("noNet");
+    if (S && S.warnung === "umzug") return "! " + dw("moved");
+    if (S && S.karte && SCHWARZ) return dw("black");
+    if (S && S.karte && EIS) return dw("frozen");
+    if (S && !S.da && S.stufe) return dw("nobody");
+    if (x && SA.tipp && !SA_T.f) {
+      nein = slNein(def, x.id);
+      if (nein || x.notiz && (x.fremd || x.rest || x.voll && (def.s == null || saSumme(def, x.z) === def.s)))
+        return "! " + saWer(def, x) + ": " + (nein || x.notiz);
+    }
+    if (SA_T.zaehlen) {
+      fehlt = saSumme(def, L.l[0].z);
+      return (fehlt === 1 ? dw("sVoteOne") : dw("sVotes", daText(fehlt, def.k))) + " " + dw(L.gezeigt ? "sShown" : "sHidden");
+    }
+    if (L.gezeigt) return dw("sShown") + (geht ? " " + dw("sAgain") : "");
+    var da = !S ? "" : S.da === 1 ? dw("ipadOne") : S.da ? dw("ipadMany", S.da) : dw("sNone");
+    if (S && !n) return (S.karte ? dw("sQr") + " " : "") + da;
+    if (!n && F !== "zu") return KL.app && !geht ? dw("sHidden") : dw(geht ? "sEmpty" : "sNoApp");
+    fehlt = saFehlt(L);
+    if (def.g && !def.m && !fehlt.length) return dw("sAll");
+    var l = fehlt.map(function (y) { return y.name; }).join(", ");
+    l = def.m ? dw("nValues", n) : !def.g ? "" : fehlt.length === 1 ? dw("missOne", l) : fehlt.length > 4 || l.length > 24 ? dw("missMany", fehlt.length) : dw("missGroups", l);
+    return [F === "zu" ? dw("collectOver") : da, l, F === "zu" || S && !def.m ? "" : dw("sHidden")].filter(Boolean).join(" ");
+  }
+  function saWer(def, x) { return def.m ? dw("nr") + " " + (SA_T.l.findIndex(function (y) { return y.id === x.id; }) + 1) : daGruppe(def, x.name); }
+  function saMalen() {
+    if (!SA_AUF || !ELN.werte.isConnected) return;
+    var k = ELN.werte, L = saLage(SA.name), def = L.def, T = SA_T, S = slDa(SA.name), zwei = !!PLAN.zwei, zu = saGesperrt(), i;
+    var F = SL_LAGE.k === ST.k && SL_LAGE.fehlt; F = F && F.id === SA.name ? F.was : "";
+    if (!T || T.name !== SA.name) { saGeruest(def); T = SA_T; }
+    // Die Zeilen: jede Gruppe von heute, dann, was das Deck nicht kennt.
+    var l = T.l = L.l.filter(function (x) { return def.m || T.f || x.heute || x.fremd; }), neu = null;
+    if (SA.tipp && !T.f && !l.some(function (x) { return x.id === SA.e; })) {
+      if (def.m) neu = { id: SA.e, name: SA.g, z: [], leer: true, neu: 1 };
+      else { SA.e = l[0].id; SA.t = null; }
+    }
+    T.jetzt = l.filter(function (x) { return x.id === SA.e; })[0] || null;
+    T.zeile = T.feld = null;
+    var reihen = T.f ? def.f.map(function (f, j) { T.z.e = T["r" + j]; return T["r" + j] = saZeile(T, def, S, l[0], j); })
+      : l.concat(neu || []).map(function (x, j) { return saZeile(T, def, S, x, j); });
+    for (i = 0; i < reihen.length; i++) if (T.leib.children[i] !== reihen[i]) T.leib.insertBefore(reihen[i], T.leib.children[i] || null);
+    while (T.leib.children.length > reihen.length) { delete T.z[T.leib.lastChild.dataset.id]; T.leib.lastChild.remove(); }
+    // Kopf und Satz
+    var hier = saHier(), um = hier.length > 1 && hier.indexOf(SA.name) >= 0, wahl = um ? hier.join("|") : "";
+    if (T.wahl !== wahl) {
+      T.wahl = wahl; T.um.textContent = "";
+      if (um) hier.forEach(function (n) { saKnopf(T.um, n, "s:" + n, function () { if (n !== SA.name && saFertig()) saUm(true, n); }); });
+    }
+    BLATT.tsTitel.hidden = um; T.um.hidden = !um;
+    if (um) hier.forEach(function (n, j) {
+      var b = T.um.children[j], lauft = !!slDa(n), bild = b.querySelector("svg");
+      b.setAttribute("aria-pressed", String(n === SA.name));
+      if (lauft && !bild) b.insertBefore(wzBild(null, "tablet"), b.firstChild); else if (!lauft && bild) bild.remove();
+    });
+    var fremd = hier.indexOf(SA.name) < 0 ? SLIDES.findIndex(function (f) { return DA.some(function (el) { return el.dataset.daName === SA.name && f.contains(el); }); }) + 1 : 0;
+    saText(T.stand, [L.zahl, S && S.code ? slCode(S) : "", fremd && zwei ? pw("boardTo", fremd) : ""].filter(Boolean).join(" \u00b7 "));
+    if (T.satz.parentNode !== (zwei ? T.kopf : k)) (zwei ? T.kopf : k).insertBefore(T.satz, zwei ? null : T.liste);
+    saText(T.satz, KL.z === "laedt" ? "" : saSatz(L, S, F));
+    // Was offen ist
+    T.liste.hidden = !!SA.det; T.det.hidden = !SA.det;
+    T.rechts.hidden = !!SA.det || !zwei && !SA.tipp;
+    T.pad.hidden = !SA.tipp;
+    k.toggleAttribute("data-det", !!SA.det);
+    k.style.setProperty("--wh", Math.max(44, Math.min(56, Math.floor((PLAN.blatt[3] - 540) / 3))) + "px");
+    k.toggleAttribute("data-breit", innerWidth >= 800);
+    k.toggleAttribute("data-eng", innerWidth < 375);
+    if (SA.tipp) saPadMalen(T, def, S, zu);
+    if (SA.det) T.det.querySelectorAll("button").forEach(function (b) { if (b.tsStand) b.tsStand(); });
+    saBild(T, L, SA.det ? T.detBild : zwei && !SA.tipp ? T.rechts : null);
+    // Der Fuss
+    var geht = slGeht(def) && !!KL.app && F !== "alt", oeffnet = SL_LAGE.oeffnet === SA.name;
+    knopfStand("w-tippen", { an: SA.tipp && !SA.det });
+    knopfStand("w-ipads", { an: !!S || oeffnet, aus: !geht || saOhneLeitung() || KL.z === "laedt", rahmen: geht && !S && !oeffnet && !SA.tipp && !daVoll(L.s) });
+    knopfStand("w-qr", { an: !!S && !!S.karte && !!S.qr, saal: !!S && !!S.karte && !!S.qr && !SCHWARZ, aus: !S || !S.qr || saOhneLeitung() });
+    knopfStand("w-details", { an: SA.det });
+    saRollen(T);
+  }
+  function saPadMalen(T, def, S, zu) {
+    var x = T.jetzt, f = def.f[SA.j], fremd = x && x.fremd, z = def.f.map(function (y, j) {
+      return daZahl((j === SA.j && SA.t !== null ? SA.t : saWert(j, SA.e).t).replace(/[.,]$/, "")); });
+    var leer = z.every(function (v) { return v === null; }), wer = T.wer.children;
+    saText(wer[0], T.f ? daFeld(f) : x ? saWer(def, x) : dw("nr") + " " + (T.l.length + 1));
+    // Darunter die Summe, sonst das Feld, wo sein Name mehr sagt als die Spalte.
+    saText(wer[2], T.zaehlen ? "" : def.s != null && !leer ? dw("of", daText(saSumme(def, z), def.k), daText(def.s, def.k))
+      : !T.f && daFeld(f).length > 2 ? daFeld(f) : z[SA.j] === null ? dw("stillOpen") : "");
+    if (T.zaehlen) T.a.disabled = T.b.disabled = zu;
+    else {
+      T.a.disabled = zu || !x || x.leer && !fremd; T.a.setAttribute("aria-pressed", String(!T.a.disabled && !x.aus));
+      T.b.disabled = zu || !!SL_WARTET || !x || !slGebunden(def, x);
+    }
+    if (T.gr) def.g.forEach(function (g, i) { T.gr.children[i].disabled = zu; T.gr.children[i].setAttribute("aria-pressed", String((x ? x.name : SA.g) === g)); });
+    [].forEach.call(T.tasten.children, function (b) {
+      var t = b.dataset.t;
+      b.disabled = zu || fremd && t !== "z:ok" || t === "z:komma" && !!f.ganz || t === "z:vz" && !(f.min == null || f.min < 0);
+    });
+  }
+  // Das Bild fuer die Lehrkraft, mit allem, was da ist.
+  function saBild(T, L, ziel) {
+    T.bild.hidden = !ziel || !T.bildEl;
+    if (T.bild.hidden) return;
+    if (T.bild.parentNode !== ziel) ziel.appendChild(T.bild);
+    var c = T.bild.firstChild, geo = daGeo(T.bildEl), b = ziel.clientWidth, h = SA.det ? PLAN.form === "flach" ? 90 : 130 : Math.round(b * 9 / 16), m;
+    if (!b) return;
+    if (!c) {
+      c = T.bildEl.cloneNode(true);
+      namenEindeutig(c);
+      c.className = "ts-data"; c.removeAttribute("style"); c.tsListe = null;
+      T.bild.appendChild(c);
+      T.bild.style.background = folienGrund(SLIDES.filter(function (f) { return f.contains(T.bildEl); })[0]);
+    }
+    m = Math.min((b - 16) / geo.w, (h - 12) / geo.h);
+    T.bild.style.height = h + "px";
+    c.style.cssText = "position:relative;width:" + Math.round(geo.w * m) + "px;height:" + Math.round(geo.h * m) + "px";
+    // Noch nichts zu sehen: auch kein leeres Blatt Papier.
+    T.bild.style.visibility = L.fertig ? "" : "hidden";
+    var offen = Object.assign({}, L.s, { gezeigt: true, ansicht: Object.assign({}, L.s.ansicht) });
+    delete offen.ansicht.bis;
+    daMalen(c, offen);
+  }
+  // Die gewaehlte Zeile ins Bild, aber nur, wenn sich die Wahl aendert: Wer
+  // selbst rollt, dem rutscht nichts weg.
+  function saRollen(T) {
+    var o = T.liste, wo = [SA.tipp, SA.e, SA.j, SA.marke, SA.det, o.clientHeight].join(), z = T.zeile || T.leib.querySelector("[data-marke]");
+    if (wo === T.wo || SA.det) return;
+    T.wo = wo;
+    if (!z) return;
+    var kopf = T.f ? 0 : 18, y = z.offsetTop, h = z.offsetHeight, c = T.feld, l, r;
+    if (y - kopf < o.scrollTop) o.scrollTop = y - kopf; else if (y + h > o.scrollTop + o.clientHeight) o.scrollTop = y + h - o.clientHeight;
+    if (!c || T.f || o.scrollWidth <= o.clientWidth) return;
+    l = c.offsetLeft - z.firstChild.offsetWidth; r = c.offsetLeft + c.offsetWidth + z.lastChild.offsetWidth;
+    if (l < o.scrollLeft) o.scrollLeft = l; else if (r > o.scrollLeft + o.clientWidth) o.scrollLeft = r - o.clientWidth;
+  }
+
+  // ── Tasten ──
+  function saBauen() {
+    ELN.werte = bau("section", "ts-sp-werte");
+    ELN.werte.tabIndex = -1;
+    var k = ELN.werte;
     // Der Fokus bleibt am Blatt: Nach einem Tipp gehen die Ziffern der Tastatur
     // weiter hierher und nicht an die Uhr.
     k.addEventListener("mousedown", function (e) { e.preventDefault(); k.focus({ preventScroll: true }); });
     k.addEventListener("click", function (e) { if (e.detail && !k.contains(document.activeElement)) k.focus({ preventScroll: true }); });
+    // Was das Blatt zuletzt meldete, gilt bis zum naechsten Griff.
+    k.addEventListener("click", function () { SA_SATZ = ""; }, true);
     k.addEventListener("keydown", saTaste);
-    // Ein Doppeltipp auf „Ergebnis zeigen“: Was dann unter dem Finger liegt, gilt nicht.
-    addEventListener("click", function (e) {
-      if (e.detail && Date.now() < SA_RUHE && (k.contains(e.target) || e.target.closest(".ts-sp-zeigt"))) { e.stopPropagation(); e.preventDefault(); }
-    }, true);
     // Auch nach einem Griff daneben, etwa in die Leiste: Solange das Blatt offen
     // ist, gehoeren die Ziffern ihm und nicht der Uhr. Was ein Knopf als Taste
     // schickt, kommt vom Dokument selbst und bleibt, was es ist.
@@ -16224,10 +14835,10 @@
   }
   function saTaste(e) {
     if (e.metaKey || e.ctrlKey || e.altKey || !SA_AUF) return;
-    var knopf = e.target.tagName === "BUTTON" && !e.target.classList.contains("ts-sp-wfeld");
+    var knopf = e.target.tagName === "BUTTON" && !(SA.tipp && e.target.classList.contains("ts-sp-wfeld"));
     if (knopf && (e.key === "Enter" || e.key === " ")) { if (ELN.werte.contains(e.target)) e.stopPropagation(); return; }
-    var tun = null, ein = SA.blatt === "eingabe";
-    if (/^[0-9]$/.test(e.key)) tun = function () { saTippe(e.key); };
+    var tun = null;
+    if (/^[0-9]$/.test(e.key)) tun = function () { if (!SA.tipp) saEintippen(); saTippe(e.key); };
     else if (/^[,.]$/.test(e.key)) tun = function () { saTippe(","); };
     else if (e.key === "-") tun = function () { saTippe("-"); };
     else if (e.key === "Backspace") tun = function () { saTippe("weg"); };
@@ -16235,7 +14846,7 @@
     else if (e.key === "ArrowUp" || e.key === "ArrowDown") tun = function () { saGruppeUm(e.key === "ArrowUp" ? -1 : 1); };
     if (!tun) return;
     e.preventDefault(); e.stopPropagation();
-    if (ein) tun();
+    if (!SA.det) tun();
   }
 
   // ── Tippen auf der Folie ──
@@ -16268,10 +14879,11 @@
         if (!x) j = 0;
       } else if (def.g) {
         // Eine Gruppe, die heute nicht dabei ist, oder die Summe: nie eine andere Zeile.
-        if (i >= L.heute) return saUm(true, name, { blatt: "uebersicht", marke: null, fort: i < def.g.length ? def.g[i] : "" });
+        if (i >= L.heute) return saUm(true, name, i < def.g.length ? { det: 1, fort: def.g[i] } : null);
         e = "g:" + def.g[i];
       }
-      return saUm(true, name, { blatt: "eingabe", e: e, j: j });
+      e = { tipp: 1, e: e, j: j };
+      return saKlasse(function () { saUm(true, name, e); }) || saUm(true, name, e);
     }
     // 22 Pixel um einen Punkt: so gross wie ein Finger.
     if (el.dataset.daArt === "punkte" && L.gezeigt) {
@@ -16283,15 +14895,15 @@
         if (d <= weit) { weit = d; nah = gut[n].id; }
       });
     }
-    return saUm(true, name, { blatt: "uebersicht", marke: nah, zeig: nah ? 1 : 0 });
+    return saUm(true, name, { marke: nah });
   }
 
   // Nach jedem Schritt: Das Blatt bleibt, wenn die neue Folie dieselbe Sammlung
   // zeigt. Ein gueltiges Feld geht vorher noch hinaus.
   function saNachSchritt(neueFolie) {
-    werteStand();
     if (!SA_AUF || !neueFolie) return;
-    if (saHier().indexOf(SA.name) < 0) saUm(false); else { saFertig(); saMalen(); }
+    var l = saHier();
+    if (l.indexOf(SA.name) < 0 && (l.length || !slDa(SA.name))) blattZu(); else { saFertig(); saMalen(); }
   }
   KLASSE.horch(function () {
     if (ROLLE !== "speaker" || !gebaut || !DA.length) return;
@@ -16305,7 +14917,7 @@
       if (SA_AUF) { SA.t = null; SA.fehler = ""; if (!bleibt) saUm(false); }
     }
     if (KL.z === "fragt") SA_FRAGTE = Infinity; else if (SA_FRAGTE === Infinity) SA_FRAGTE = Date.now() + 5000;
-    werteStand(); saMalen();
+    leisteMalen();
   });
 
   // ── Von aussen ──
@@ -16384,14 +14996,19 @@
   // Handzeichen gibt niemand am iPad ab.
   function slGeht(def) { return !!def && !!(def.g || def.m) && def.f.length <= 12; }
   function slHeute(name) { var def = DA_DEF[name]; return def.g ? def.g.slice(0, saLage(name).heute) : null; }
+  // Der Titel der Folie, auf der die Werte stehen, zuerst der gerade gezeigten.
+  function slTitel(name) {
+    var st = STEPS[current], alle = SLIDES.filter(function (f) {
+      return DA.some(function (el) { return el.dataset.daName === name && f.contains(el); }); });
+    var f = st && alle.indexOf(SLIDES[st.slide]) >= 0 ? SLIDES[st.slide] : alle[0];
+    return slKurz(f && f.dataset.titel || DA_DEF[name].n);
+  }
   // Was die Schuelergeraete erfahren, Feld fuer Feld aufgezaehlt: Loesung, Notiz und
   // Klasse stehen nicht dabei, und was `da-def` einmal dazubekommt, auch nicht.
   function slPlan(name) {
-    var def = DA_DEF[name], st = STEPS[current], alle = SLIDES.filter(function (f) {
-      return DA.some(function (el) { return el.dataset.daName === name && f.contains(el); }); });
-    var f = st && alle.indexOf(SLIDES[st.slide]) >= 0 ? SLIDES[st.slide] : alle[0], lang = document.documentElement.lang.slice(0, 2);
+    var def = DA_DEF[name], lang = document.documentElement.lang.slice(0, 2);
     return {
-      titel: slKurz(f && f.dataset.titel || def.n), sprache: lang === "de" || lang === "fr" ? lang : "en", komma: def.k,
+      titel: slTitel(name), sprache: lang === "de" || lang === "fr" ? lang : "en", komma: def.k,
       felder: def.f.map(function (x) {
         return { n: x.n, l: slKurz(x.l), e: slKurz(x.e), min: x.min == null ? null : x.min, max: x.max == null ? null : x.max,
                  ganz: !!x.ganz, achse: x.achse || null };
@@ -16477,13 +15094,10 @@
     if (a.i >= 0) S.i = +a.i;
     if (typeof a.warnung === "string") S.warnung = a.warnung;
   }
-  // Nach 20 Sekunden ohne iPad eine andere Adresse anbieten, nach 30 den Zuruf.
+  // Eine Minute ohne iPad: Das Pult schlaegt vor, die Werte zuzurufen.
   function slFristen(S) {
     clearTimeout(S.uhr); S.stufe = 0;
-    S.uhr = setTimeout(function () {
-      S.stufe = 1; if (SL === S) slSenden();
-      S.uhr = setTimeout(function () { S.stufe = 2; if (SL === S) slSenden(); }, 10000);
-    }, 20000);
+    S.uhr = setTimeout(function () { S.stufe = 1; if (SL === S) slSenden(); }, 60000);
   }
   function slSchreib(w, e, m) {
     var art = saMischen(SL.st, SL.id, w, e, m);
@@ -16566,7 +15180,7 @@
     def.f.forEach(function (f) { roh[f.n] = a.roh[f.n]; });
     if (daHatRoh(da) && (da.q === "hand" || !da.ab)) {
       if (da.q !== "hand" && !def.m) return "belegt";
-      SL.nein[e] = def.f.map(function (f) { return roh[f.n].slice(0, 18); });
+      if (saPruefe(SL.id, roh).ok) SL.nein[e] = def.f.map(function (f) { return roh[f.n]; });
       return "gesperrt";
     }
     var p = saPruefe(SL.id, roh);
@@ -16598,7 +15212,8 @@
     if (!SL || !SL.lauf || SL.st !== ST) return;
     var hat = {}, liste = slBekannt(), l = slSammlung().eintraege, voll = slVoll(), heute = JSON.stringify(slHeute(SL.id));
     liste.forEach(function (x) { hat[x.id] = x.n; });
-    for (var n in SL.nein) if (!daHatRoh(l[n])) delete SL.nein[n];
+    // Uebernommen oder von Hand gleichgezogen: Dann will niemand mehr etwas aendern.
+    for (var n in SL.nein) if (!daHatRoh(l[n]) || DA_DEF[SL.id].f.every(function (f, j) { return daZahl(l[n].roh[f.n]) === daZahl(SL.nein[n][j]); })) delete SL.nein[n];
     for (var m in SL.neu) if (!daHatRoh(l[m]) || l[m].st !== "aus") delete SL.neu[m];
     slSenden();
     // Weniger als gemeldet, oder mehr: Das Pult brachte zurueck, was hier beim Absturz fehlte.
@@ -16702,19 +15317,18 @@
     slNeu();
   }
   if (ROLLE === "speaker") horch("sammellage", function (d) {
-    var war = slDa();
     if (d.an === FENSTER && d.n >= SL_WARTET) SL_WARTET = 0;
     if (SL_WILL && (d.an === FENSTER && d.n >= SL_WILL.n || Date.now() > SL_WILL.bis)) SL_WILL = null;
+    var war = SL_LAGE.id;
     SL_LAGE = Object.assign({}, d, { belegt: Array.isArray(d.belegt) ? d.belegt : [], nein: d.nein || {}, neu: d.neu || {} });
     if (SL_WILL) SL_LAGE.karte = SL_WILL.an;
-    // Mit dem Sammeln springt das Blatt auf die Uebersicht: Dort sieht man, wer fehlt.
-    var L = slDa();
-    if (L && !war && SA_AUF && SA.name === L.id && SA.t === null) SA.blatt = "uebersicht";
+    // Zwei Sammlungen auf einer Folie: Gemeint ist die, fuer die jetzt gesammelt wird.
+    if (d.id && d.id !== war && !SA_AUF) SA_LETZT = d.id;
     slNeu();
   });
   function slNeu() {
     if (!FROST || ROLLE === "speaker") slMalen();
-    if (ROLLE === "speaker") { saMalen(); werteStand(); }
+    if (ROLLE === "speaker") uhrZeigen();
   }
   // Was gerade gesammelt wird, fuer die Klasse, die hier gilt; mit `name` nur diese.
   function slDa(name) {
@@ -16739,8 +15353,12 @@
   }
   // Weiter, Zurueck und Escape nehmen erst die Karte weg; gesammelt wird weiter.
   function slKarteZu() { var L = slDa(); if (!L || !L.karte) return false; slKarte(false); return !!L.qr; }
+  function slCode(L) { return L.code.replace(/^(.{3})(.+)$/, "$1 $2"); }
   function slMalen() {
-    var L = slDa(), an = !!L && !!L.karte && !!L.qr, bild = an ? JSON.stringify([L.qr, L.adresse, L.code]) : "";
+    var L = slDa(), an = !!L && !!L.karte && !!L.qr, w = an && saLage(L.id);
+    // Wie viele da sind, und nie, was sie abgegeben haben.
+    var da = !an ? "" : w.def.m ? dw("nValues", w.fertig) : dw("groupsIn", w.fertig, w.heute);
+    var bild = an ? JSON.stringify([L.id, L.qr, L.adresse, L.code, da]) : "";
     if (bild === SL_KBILD) return;
     SL_KBILD = bild;
     if (!an) { if (SL_KARTE) { SL_KARTE.remove(); SL_KARTE = null; } return; }
@@ -16752,17 +15370,13 @@
       if (ROLLE === "speaker") SL_KARTE.addEventListener("pointerdown", function (e) { e.stopPropagation(); });
       B.insertBefore(SL_KARTE, UHR_KNOTEN && UHR_KNOTEN.parentNode === B ? UHR_KNOTEN : null);
     }
-    var k = SL_KARTE, code = L.code.replace(/^(.{3})(.+)$/, "$1 $2");
+    var k = SL_KARTE, code = slCode(L), t;
     k.textContent = "";
     k.setAttribute("aria-label", dw("scan") + ". " + dw("browser") + " " + L.adresse + ", " + dw("code") + " " + code);
-    var o = bau("div", "", k);
-    o.appendChild(slQr(L.qr));
-    var t = bau("div", "ts-sl-text", o);
-    bau("b", "", t).textContent = dw("scan");
-    bau("span", "", t).textContent = dw("browser");
-    bau("span", "ts-sl-adresse", t).textContent = L.adresse;
-    bau("span", "", t).textContent = dw("code");
-    bau("span", "ts-sl-code", t).textContent = code;
+    k.appendChild(slQr(L.qr));
+    t = bau("div", "ts-sl-text", k);
+    [["b", slTitel(L.id)], ["span", dw("scan")], ["small", dw("browser")], ["span", L.adresse, "ts-sl-adresse"],
+     ["small", dw("code")], ["span", code, "ts-sl-code"], ["span", da, "ts-sl-da"]].forEach(function (x) { bau(x[0], x[2] || "", t).textContent = x[1]; });
   }
   // Ein Pfad mit einem Quadrat je dunklem Modul. Vier Module Rand braucht der Code,
   // eines bringt er mit.
@@ -16777,69 +15391,6 @@
     return s;
   }
 
-  // ── Im Werteblatt ──
-  function slWohin(def) { return !!KL.app && slGeht(def) && (KL.z === "fest" || KL.z === "ohne"); }
-  function slZeile(wohin, def, L) {
-    if (!slWohin(def)) return;
-    var name = SA.name, S = slDa(name), zu = saOhneLeitung() || !!SL_WARTET || !!SL_LAGE.oeffnet, F = SL_LAGE.k === ST.k && SL_LAGE.fehlt;
-    F = F && F.id === name ? F.was : "";
-    if (F === "alt") return;
-    var o = bau("div", "ts-sl-zeile", wohin);
-    o.toggleAttribute("data-schmal", ELN.werte.clientWidth < 620);
-    function knopf(text, t, tun, breit) {
-      var b = saKnopf(o, text, "sl:" + t, tun);
-      if (breit) b.lastChild.dataset.breit = breit;
-      b.disabled = zu;
-      return b;
-    }
-    function satz(text, warn) {
-      var p = bau("p", "ts-sp-wsatz", wohin);
-      p.setAttribute("role", "status");
-      p.textContent = (warn ? "! " : "") + text;
-      if (warn) p.dataset.warn = "1";
-    }
-    if (!S) {
-      if (!daVoll(L.s)) knopf(dw("collect"), "auf", function () { slWunsch("oeffne", { id: name }); });
-      else {
-        // Weiter geht es nur, wo noch jemand fehlt.
-        if (def.m || L.l.some(function (x) { return x.heute && x.leer; })) knopf(dw("collectOn"), "auf", function () { slWunsch("oeffne", { id: name }); });
-        knopf(SA_FRAGE === "neu" ? dw("clearSure") : dw("restart"), "neu", function () {
-          saZweimal("neu", function () { SA_SATZ = ""; SA.marke = null; slWunsch("oeffne", { id: name, neu: 1 }); });
-        }, dw("restart") + "\n" + dw("clearSure"));
-      }
-      if (F) satz(dw(F === "zu" ? "collectOver" : "noNet"), F !== "zu");
-      return;
-    }
-    var weg = def.m ? [] : L.l.filter(function (x) { return x.heute && x.aus && !x.leer; }).map(function (x) { return x.name; });
-    var fort = def.m ? [] : L.l.filter(function (x) { return x.heute && !x.fremd && !x.voll; });
-    bau("span", "ts-sl-stand", o).textContent = [S.da === 1 ? dw("ipadOne") : dw("ipadMany", S.da),
-      def.m ? dw("nValues", L.fertig) : fort.length > 6 ? dw("absentMany", fort.length)
-        : fort.length ? dw("absent", fort.map(function (x) { return x.name; }).join(", ")) : "", weg.length ? dw("hidden", weg.join(", ")) : ""].filter(Boolean).join(" \u00b7 ");
-    knopf(dw(S.karte ? "qrOff" : "qrOn"), "karte", function () { slKarte(!S.karte); }, dw("qrOn") + "\n" + dw("qrOff")).disabled = saOhneLeitung() || !S.qr;
-    knopf(dw("collectEnd"), "ende", function () { slWunsch("beende", { id: name }); });
-    var netz = S.warnung === "netz" || S.warnung === "port";
-    if (netz) satz(dw("noNet"), true);
-    else if (S.warnung === "umzug") satz(dw("moved"), true);
-    else if (S.karte && SCHWARZ) satz(dw("black"));
-    else if (S.karte && EIS) satz(dw("frozen"));
-    if (!netz && !S.da && S.stufe > 1) satz(dw("nobody"));
-    if (!netz && !S.da && S.stufe > 0 && S.wahl > 1) knopf(dw("otherAddress"), "adresse", function () { slWunsch("adresse", { id: name }); });
-  }
-  // Unter den Eintraegen, bei Leeren und Zurueckholen: was man selten braucht.
-  function slMehr(wohin, def) {
-    var S = slWohin(def) && slDa(SA.name), zu = saOhneLeitung() || !!SL_WARTET;
-    if (!S) return;
-    var b = saKnopf(wohin, SA_FRAGE === "code" ? kw("confirm") : dw("newCode"), "sl:code", function () {
-      saZweimal("code", function () { slWunsch("neuercode", { id: SA.name }); });
-    });
-    b.lastChild.dataset.breit = dw("newCode") + "\n" + kw("confirm");
-    b.disabled = zu;
-    if (!def.g) return;
-    b = saKnopf(wohin, dw("passOn"), "sl:weiter", function () { slWunsch("weitergeben", { id: SA.name, an: S.weitergeben ? 0 : 1 }); });
-    b.setAttribute("aria-pressed", String(!!S.weitergeben));
-    if (S.weitergeben) b.dataset.an = "1";
-    b.disabled = zu;
-  }
   // An welche Gruppe ein iPad gebunden ist: ihre Nummer, sonst 0.
   function slGebunden(def, x) {
     var S = slDa(SA.name), i = S && def.g && x.name != null ? def.g.indexOf(x.name) + 1 : 0;
@@ -16847,7 +15398,7 @@
   }
   function slNein(def, id) {
     var S = slDa(SA.name), l = S && S.nein[id];
-    return l ? dw("wanted") + ": " + l.map(function (r) { return String(r).replace(/[.,]/, def.k); }).join(" \u00b7 ") : "";
+    return l ? dw("wanted") + " " + l.map(function (r) { return String(r).replace(/[.,]/, def.k); }).join(" \u00b7 ") : "";
   }
 
   // ── Adaptive groups ────────────────────────────────────────────────────────
@@ -17187,18 +15738,6 @@
 
   addEventListener("keydown", function (e) {
     if (tippt(e) || kuerzel(e)) return;
-    // Ein offenes Blatt "Ansicht anpassen" schliesst `Escape`, auch wenn der
-    // Fokus nicht mehr darin liegt -- das Blatt ist nicht modal, man tabbt
-    // oder klickt (auf die Folie, zum Zeichnen) aus ihm heraus. Ohne diese
-    // Zeile ginge `Escape` dann an die Uebersicht weiter unten: die klappte
-    // auf, und das Blatt bliebe dahinter offen stehen. Liegt der Fokus im
-    // Blatt, kommt `Escape` gar nicht bis hierher (der Horcher am Blatt
-    // haelt es auf).
-    if (e.key === "Escape" && BLATT && !BLATT.el.hidden) {
-      blattUm(false);
-      e.preventDefault();
-      return;
-    }
     if (e.key === "Escape" && ROLLE !== "speaker" && klBlatt(false)) { e.preventDefault(); return; }
     if (e.key === "Escape" && ROLLE !== "speaker" && !OVERVIEW.dataset.on && TAFEL) { tafelSagen(null); e.preventDefault(); return; }
     if (e.key === "Escape" && ROLLE !== "speaker" && !OVERVIEW.dataset.on && slKarteZu()) { e.preventDefault(); return; }
@@ -17283,7 +15822,7 @@
       if (document.fullscreenElement) document.exitFullscreen();
       else document.documentElement.requestFullscreen();
     } else if (e.key === "?" && ROLLE === "speaker") {
-      tafelUm();
+      blattUm("tasten");
       e.preventDefault();
     } else if (e.key === "?") {
       // Im Balken als Fliesstext: die Trennzeichen der Vorlage werden zu
@@ -17337,7 +15876,8 @@
     // (`|dx| >= |dy| * 1.3`), aber "meistens" ist keine Grenze: ein Zug, der
     // ein wenig schraeg laeuft, blaetterte auf dem Tablet mitten im Ziehen
     // weiter.
-    if (z.closest(".ts-sp-teiler")) return false;
+    // Im Blatt gehoert jeder Zug dem Blatt, etwa dem Regler eines Films.
+    if (z.closest(".ts-sp-teiler, .ts-sp-blatt")) return false;
     // In the speaker view almost everything has a meaning of its own, from
     // the colour swatch to the input field. A tap must not page there, a
     // swipe may; the check further down separates the two.
@@ -17534,7 +16074,6 @@
       leiste: 1,
       // Die Leitung der App steht wieder, und sie hat nachgereicht, was fehlte.
       wieder: function () { WIEDER = 1; },
-      objekt: objektplatz, objektNeu: function () { objektZeigen(); fit(); }, mehr: mehrEintrag, mehrUm: mehrUm,
       stand: function () {
         if (ROLLE !== "speaker") return null;
         return {
@@ -17542,7 +16081,8 @@
           visible: PULT_MODULE.filter(modulZeigt),
           available: PULT_MODULE.filter(modulDa),
           stored: pultGespeichert(),
-          split: { slide: ANTEIL, notes: NOTIZ_ANTEIL, side: SEITE_ANTEIL },
+          split: { side: TEIL.side, high: TEIL.high },
+          form: PLAN && PLAN.form,
           notesAt: NOTIZ_ORT
         };
       },
@@ -17562,7 +16102,7 @@
       notizOrt: function (ort) { return ROLLE === "speaker" ? notizOrtSetzen(ort) : null; },
       blatt: function (offen) {
         if (ROLLE !== "speaker") return null;
-        return blattUm(offen);
+        return typeof offen === "string" ? blattOeffnen(offen) : offen === false ? !blattZu() : blattOeffnen("ansicht");
       },
       zuruecksetzen: function () {
         if (ROLLE !== "speaker") return null;
@@ -17578,7 +16118,7 @@
       ziel: function (m) {
         if (m == null) return ZIEL_MIN;
         ZIEL_MIN = Math.max(0, +m || 0);
-        if (ELN.ziel) ELN.ziel.value = ZIEL_MIN ? String(ZIEL_MIN) : "";
+        uhrMalen();
         standMerken();
         sprecherUhr();
         return ZIEL_MIN;
@@ -17591,17 +16131,12 @@
       eingefroren: function () { return !!FROST; },
       notizPx: function () { return NOTIZ_PX; },
       platz: function () { return PLATZ; },
-      // Der Anteil, den die Folienkachel vom Topf bekommt. Ohne Argument
-      // gelesen, mit gesetzt; 0 setzt auf die Vorgabe zurueck, und das ist
-      // etwas anderes als der heutige Wert der Vorgabe (siehe `ANTEIL`).
-      // Neben `notizPx()` und `platz()`, damit ein Lauf die Aufteilung
-      // stellen kann, ohne ziehen zu muessen.
+      // Der Anteil der Folie, wie ihn der Teiler stellt: quer an der Breite, hoch
+      // an ihrer vorgesehenen Hoehe. 0 setzt auf die Vorgabe zurueck.
       teil: function (a) {
-        if (a == null) return TEIL_TOPF > 0 ? TEIL_FOLIE / TEIL_TOPF : 0;
-        ANTEIL = +a > 0 ? teilKlemme(+a) : 0;
-        fit();
-        standMerken();
-        return TEIL_TOPF > 0 ? TEIL_FOLIE / TEIL_TOPF : 0;
+        var q = PLAN.form === "quer" || PLAN.form === "lang";
+        if (a != null) { TEIL[q ? "side" : "high"] = +a > 0 ? Math.max(q ? .45 : .6, Math.min(q ? .7 : 1, +a)) : 0; fit(); standMerken(); }
+        return q ? TEIL.side || .6 : TEIL.high || 1;
       },
       bild: schrittBild
     },
@@ -17664,7 +16199,7 @@
       fassung: 7,
       klasse: function () {
         return { fenster: FENSTER, sync: SYNC, k: ST.k, ep: ST.dok.ep,
-                 rev: ST.dok.rev, dok: dokAbschrift(ST), korb: korbAbschrift(ST) };
+                 rev: ST.dok.rev, dok: dokAbschrift(ST), korb: ST.korb };
       },
       vereinige: function (a, b) { return vereinige(a, b).dok; },
       // Die Zeichenlisten einer Sammlung, wie sie in diesem Fenster gelten.

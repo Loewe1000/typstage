@@ -47,9 +47,9 @@
   author: [typstage #runtime-version],
   date: [21 September 2026],
   // Start with less in the speaker view: next step, note, solution, class clock,
-  // pen, media and values. "More -> Customize view" brings the rest back during the talk.
+  // pen, media and values. "More -> View" brings the rest back during the talk.
   // `pen: (colors: (red, blue, ..))` beside `preset` would replace the four pen
-  // colours; the "+" behind them adds one during the talk.
+  // colours; the sheet "Drawing" offers more during the talk.
   speaker-view: (preset: "lesson"),
   transition: "slide",
   // Both in milliseconds: the slide change, and the reveal of one element.
@@ -1009,10 +1009,10 @@ The finger reveals, the stylus writes into the gap. On paper it stays empty.
 == collection: values the class calls out
 
 // One collection, two views of it. The speaker types the numbers in the speaker
-// view ("Values" in the bar) and shows them with "Show result".
+// view ("Values" in the bar) and shows them with "Result".
 #speaker-note[
-  Ask for a guess before "Show result". One group alone looks unfair; let the
-  sample grow in the overview.
+  Ask for a guess before "Result". One group alone looks unfair; let the
+  sample grow under "Details".
 ]
 
 #let dice = collection("Dice", fields: range(1, 7), groups: 6, total: 80)

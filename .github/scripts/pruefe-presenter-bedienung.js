@@ -77,6 +77,7 @@ const root = path.resolve(__dirname, '../..');
   assert.equal(await b.ev(`document.querySelector('video').paused`),false,'presenter k plays stage');
   await b.ev(`__p.dispatchEvent(new __p.KeyboardEvent('keydown',{key:'k',bubbles:true}))`); await schlaf(500);
   assert.equal(await b.ev(`document.querySelector('video').paused`),true,'presenter k pauses stage');
+  await b.ev(`__p.document.querySelector('.ts-sp-fk[data-k=medien]').click()`); await schlaf(200);
   assert(await b.ev(`__p.document.querySelector('.ts-sp-medien input') !== null`),'presenter has timeline');
   await b.ev(`let slider=__p.document.querySelector('.ts-sp-medien input');slider.value='1';slider.dispatchEvent(new __p.Event('input',{bubbles:true}))`);await schlaf(500);
   assert(Math.abs(await b.ev(`document.querySelector('video').currentTime`)-Math.min(1,duration))<.2,'presenter slider seeks stage');
@@ -94,42 +95,40 @@ const root = path.resolve(__dirname, '../..');
   assert.equal(await b.ev(`document.querySelector('audio.ts-sound').paused`),true,'presenter pauses audio');
   assert(await b.ev(`__p.document.querySelectorAll('.ts-sp-medien input').length>=2`),'audio timeline present');
   await b.ev(`__p.close()`);await schlaf(300);
-  // Zeilen- und Spaltenteiler gibt es in der Anordnung „Notiz darunter“; seit 0.6.0 ist sie gewählt, nicht die Vorgabe.
-  await b.ev(`localStorage.setItem('typstage:pult:v1','{"v":1,"notesAt":"below"}')`);
-  await b.navigiere('about:blank'); await b.navigiere(url+'#speaker'); await schlaf(1800);
-  assert(await b.ev(`document.querySelector('.ts-sp-hilfe').hidden`),'default hides shortcuts');
-  const footerGone = `(()=>{let f=document.querySelector('.ts-sp-fuss'),l=document.querySelector('.ts-sp-leib');return f.getBoundingClientRect().height===0 && innerHeight-l.getBoundingClientRect().bottom<=12})()`;
-  assert(await b.ev(footerGone),'hidden shortcuts leave no footer height or gap');
-  // Die Taste `h` gibt es nicht mehr (Entscheidung vom 23.12.2026): Die Leiste haengt allein am Deck,
-  // auch wenn der Browser aus frueheren Fassungen noch eine Wahl gemerkt hat. `?` nennt die Klangtasten.
-  const hoehe=`document.querySelector('.ts-sp-leib').getBoundingClientRect().height`, leiste=`!document.querySelector('.ts-sp-hilfe').hidden`;
-  const fullHeight=await b.ev(hoehe), gemerkt=h=>b.ev(`localStorage.setItem('typstage:pult:v1','{"v":1,"notesAt":"below","help":${h}}')`);
+  // Die Tastentafel ist ein Blatt: Von selbst offen nur, wenn das Deck es sagt; keine Leiste, kein Fuss.
   const neu=async u=>{await b.navigiere('about:blank');await b.navigiere(u+'#speaker');await schlaf(1800);};
-  await b.taste('h'); await schlaf(200); assert(await b.ev(footerGone),'h shows nothing');
-  await b.taste('?'); await schlaf(200);
-  const tafel=await b.ev(`Array.from(document.querySelectorAll('.ts-sp-tafel kbd,.ts-sp-tafel .ts-sp-kappe')).map(e=>e.textContent).join(' ')`);
+  const blatt=`(()=>{let l=document.querySelector('#ts-sp-blatt');return l.hidden?'':l.dataset.name})()`;
+  const boden=`JSON.stringify(['.ts-sp-leiste','#ts-stage','.ts-sp-notizkasten'].map(s=>{let r=document.querySelector(s).getBoundingClientRect();return [r.left,r.top,r.width,r.height]}))`;
+  await b.ev(`localStorage.clear()`); await neu(url);
+  assert.equal(await b.ev(blatt),'','default hides shortcuts');
+  assert(await b.ev(`innerHeight-document.querySelector('.ts-sp-leiste').getBoundingClientRect().bottom<=12`),'nothing below the bar');
+  const lage=await b.ev(boden);
+  // Die Taste `h` gibt es nicht mehr (Entscheidung vom 23.12.2026), auch wenn der Browser aus
+  // frueheren Fassungen noch eine Wahl gemerkt hat. `?` nennt die Klangtasten.
+  await b.taste('h'); await schlaf(200); assert.equal(await b.ev(blatt),'','h shows nothing');
+  await b.taste('?'); await schlaf(200); assert.equal(await b.ev(blatt),'tasten','? opens the keys');
+  const tafel=await b.ev(`Array.from(document.querySelectorAll('#ts-sp-blatt kbd,#ts-sp-blatt .ts-sp-kappe')).map(e=>e.textContent).join(' ')`);
   assert(/(^| )a( |$)/.test(tafel),'? names the sound key of the deck: '+tafel); assert(!/(^| )h( |$)/.test(tafel),'? does not advertise h');
-  await b.taste('Escape');
-  await gemerkt(true); await neu(url); assert(await b.ev(footerGone),'an old stored choice does not bring the bar');
-  await gemerkt(false); await neu('file://'+path.join(tmp,'leiste.html'));
-  assert(await b.ev(leiste),'shortcuts: true shows the bar from the start'); assert(await b.ev(hoehe)<fullHeight,'the bar uses layout space');
-  await b.taste('h'); await schlaf(200); assert(await b.ev(leiste),'h does not take it away');
-  await b.ev(`localStorage.setItem('typstage:pult:v1','{"v":1,"notesAt":"below"}')`); await neu(url);
-  const ratio=`(()=>{let n=document.querySelector('.ts-sp-notizkasten').getBoundingClientRect(),v=document.querySelector('.ts-sp-naechst').getBoundingClientRect();return n.width/(n.width+v.width)})()`;
-  const r0=await b.ev(ratio);
-  await b.ev(`typstage.sprecher.teil(.4)`); await schlaf(250);
-  assert(Math.abs(await b.ev(ratio)-r0)<.002,'row resize keeps column ratio');
-  await b.ev(`document.querySelector('.ts-sp-spaltenteiler').focus()`); await b.taste('ArrowRight'); await schlaf(250);
-  const r1=await b.ev(ratio); assert(r1>r0+.015,'column separator keyboard');
+  assert.equal(await b.ev(boden),lage,'the keys move nothing');
+  await b.taste('Escape'); assert.equal(await b.ev(blatt),'','Escape closes the keys');
+  await b.ev(`localStorage.setItem('typstage:pult:v1','{"v":1,"help":true}')`); await neu(url); assert.equal(await b.ev(blatt),'','an old stored choice does not bring the keys');
+  await b.ev(`localStorage.setItem('typstage:pult:v1','{"v":1,"help":false}')`); await neu('file://'+path.join(tmp,'leiste.html'));
+  assert.equal(await b.ev(blatt),'tasten','shortcuts: true shows the keys from the start'); assert.equal(await b.ev(boden),lage,'and moves nothing');
+  await b.taste('h'); await schlaf(200); assert.equal(await b.ev(blatt),'tasten','h does not take them away');
+  // Die Aufteilung haelt beim Aendern der Fenstergroesse und ueber ein Neuladen.
+  await b.ev(`localStorage.clear()`); await neu(url);
+  const ratio=`document.querySelector('.ts-sp-platz').getBoundingClientRect().width/(innerWidth-24)`, r0=await b.ev(ratio);
+  await b.ev(`document.querySelector('.ts-sp-teiler').focus()`); for(let i=0;i<3;i++) await b.taste('ArrowLeft'); await schlaf(250);
+  const r1=await b.ev(ratio); assert(r1<r0-.03,'separator keyboard');
   await b.ruf('Emulation.setDeviceMetricsOverride',{width:1400,height:900,deviceScaleFactor:1,mobile:false}); await schlaf(400);
-  assert(Math.abs(await b.ev(ratio)-r1)<.003,'resize keeps column ratio');
+  assert(Math.abs(await b.ev(ratio)-r1)<.003,'resize keeps the split');
   await b.ruf('Page.reload',{}); await schlaf(1300);
-  assert(await b.ev(`document.querySelector('.ts-sp-hilfe').hidden`),'hidden preference persists');
-  assert(Math.abs(await b.ev(ratio)-r1)<.003,'column preference persists');
-  await b.ev(`document.activeElement.blur()`); await b.taste('End'); await schlaf(800);
-  assert.equal(await b.ev(`document.querySelector('.ts-sp-medien').hidden`),false,'media controls visible on presenter media slide');
-  assert(await b.ev(footerGone),'media controls do not create a footer below hidden shortcuts');
-  assert(await b.ev(`!!document.querySelector('.ts-sp-werkzeugleiste .ts-sp-medien')`),'media controls belong to the toolbar');
+  assert(Math.abs(await b.ev(ratio)-r1)<.003,'the split persists');
+  await b.ev(`document.activeElement.blur()`);
+  const vorher=await b.ev(boden); await b.taste('End'); await schlaf(800);
+  assert(await b.ev(`document.querySelector('.ts-sp-fk[data-k=mspiel]').getBoundingClientRect().height>=44`),'media controls visible on presenter media slide');
+  assert.equal(await b.ev(boden),vorher,'media controls move nothing');
+  assert(await b.ev(`!!document.querySelector('.ts-sp-zeile [data-k=mspiel]')`),'media controls belong to the row under the slide');
   if(process.env.TYPSTAGE_TEST_SCREENSHOT) fs.writeFileSync(process.env.TYPSTAGE_TEST_SCREENSHOT,Buffer.from(await b.bild(),'base64'));
   console.log('Presenter regression: auto/explicit reveals, cue round-trip, clock scaling, media j/k/l, divider ratio and shortcuts passed.');
  } finally { if(b) await b.ende(); fs.rmSync(tmp,{recursive:true,force:true}); }

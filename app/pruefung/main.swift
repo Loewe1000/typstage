@@ -320,13 +320,13 @@ let banner = "[].filter.call(document.querySelectorAll('div'),function(d){return
     await bild(p, "- - Decke", "beim Öffnen gespiegelt: gleich zugedeckt")
     pruefe(await js(p.stageView, "!!document.querySelector('.ts-sp-decke')") == "false", "die Bühne kümmert das nicht")
     await zu(p)
-    // Ohne Notiz fehlt deren Kachel: Der Kopf deckt auf und wieder zu.
+    // Ohne Notiz liegt die Decke auf dem leeren Kasten; auch der Kopf deckt auf und wieder zu.
     p = await oeffne("loesung.html")
-    let kopf = "document.querySelector('.ts-sp-saal').textContent", kopfTipp = "(document.querySelector('.ts-sp-saal').click(),1)"
+    let kopf = "document.querySelector('.ts-sp-saal').title", kopfTipp = "(document.querySelector('.ts-sp-saal').click(),1)"
     _ = await js(p.speakerView, taste("End"))
     _ = await js(p.speakerView, loesung)
     await warte(0.4)
-    await bild(p, "- - -", "Deck ohne Notiz: die Lösung bleibt zu")
+    await bild(p, "- - Decke", "Deck ohne Notiz: die Lösung bleibt zu")
     pruefe(await js(p.speakerView, kopf).hasSuffix("tippen zum Aufdecken"), "… der Kopf nennt den Weg", await js(p.speakerView, kopf))
     _ = await js(p.speakerView, taste("."))
     _ = await bis(2, p.speakerView, "!!typstage.sprecher.schwarz()", "true")
@@ -336,7 +336,7 @@ let banner = "[].filter.call(document.querySelectorAll('div'),function(d){return
     _ = await js(p.speakerView, taste("."))
     _ = await bis(2, p.speakerView, "!!typstage.sprecher.schwarz()", "false")
     _ = await js(p.speakerView, kopfTipp)
-    await bild(p, "- - -", "… noch einer deckt sie zu")
+    await bild(p, "- - Decke", "… noch einer deckt sie zu")
     await zu(p)
     // Ein Deck ohne Notiz und Lösung hat nichts zu verbergen.
     p = await oeffne("deck.html")

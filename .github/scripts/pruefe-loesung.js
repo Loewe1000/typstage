@@ -134,13 +134,14 @@ window.zeichne = function (w) {
         await sauber(o);
       }
       const D = `frames.A.document.querySelector`;
-      await ev(`${D}(".ts-sp-lsgknopf").click()`); await gleich("Knopf: zu", `fort("A")`, true, 0);
-      await ev(`${D}(".ts-sp-lsgknopf").click()`); await gleich("Knopf: auf", `offen("A")`, true, 0);
+      await ev(`${D}("[data-k=loesung]").click()`); await gleich("Knopf: zu", `fort("A")`, true, 0);
+      await schlaf(450);
+      await ev(`${D}("[data-k=loesung]").click()`); await gleich("Knopf: auf", `offen("A")`, true, 0);
       await ev(`frames.A.typstage.pult.modul("solution", false)`);
-      await gleich("ohne das Modul fehlt der Knopf, die Karte bleibt", `[!!${D}(".ts-sp-lsgknopf").offsetParent, offen("A")].join()`, "false,true", 0);
+      await gleich("ohne das Modul fehlt der Knopf, die Karte bleibt", `[${D}("[data-k=loesung]").getClientRects().length > 0, offen("A")].join()`, "false,true", 0);
       await ev(`frames.A.typstage.pult.modul("solution", true)`);
       await ev(`${D}(".ts-sp-material").click()`); await schlaf(150); await sauber("Material groß");
-      await ev(`${D}(".ts-sp-material").click(); ${D}(".ts-sp-notizkopf .ts-sp-notizknopf:nth-last-child(2)").click()`); await schlaf(150);
+      await ev(`${D}(".ts-sp-material").click(); ${D}("[data-k=auge]").click()`); await schlaf(150);
       await gleich("das Auge deckt sie zu", `fort("A")`, true, 0);
       await sauber("Auge");
       await ev(`${D}(".ts-sp-decke button").click()`); await schlaf(100);

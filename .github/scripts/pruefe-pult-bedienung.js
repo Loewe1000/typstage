@@ -45,7 +45,7 @@ const deck = (sprache) => `#import "@preview/typstage:0.6.0": *
 const HELFER = `
 function q(s) { return frames.A.document.querySelector(s); }
 function alle(s) { return [...frames.A.document.querySelectorAll(s)]; }
-function da(s) { var e = q(s); return !!e && e.getClientRects().length > 0; }
+function da(s) { var e = q(s); return !!e && e.getClientRects().length > 0 && frames.A.getComputedStyle(e).visibility !== "hidden"; }
 // Mitte, Maße und ob die Mitte wirklich getroffen würde.
 function mitte(s) {
   var e = typeof s === "string" ? q(s) : s; if (!e || !e.getClientRects().length) return null;
@@ -57,8 +57,14 @@ function saal() { return frames.S.document.documentElement; }
 function dunkel() { return !!saal().dataset.tsSchwarz; }
 function striche(w) { var t = frames[w].typstage; return t.sprecher.striche(t.pruef.stand().folie).length; }
 function lage() { return frames.A.document.documentElement.dataset.tsSaal || "normal"; }
-function mehrpunkt(t) { return alle(".ts-sp-mehrpunkt").find(k => k.textContent.indexOf(t) === 0); }
-function kasten(s) { var r = q(s).getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom }; }
+// Eine Zeile des Blatts, und welches Blatt offen ist.
+function zeile(t) { return alle("#ts-sp-blatt .ts-sp-zl, #ts-sp-blatt button").find(k => k.textContent.indexOf(t) === 0); }
+function blatt() { var b = q("#ts-sp-blatt"); return b.hidden ? "" : b.dataset.name; }
+function k(n) { return q('[data-k="' + n + '"]'); }
+function istAn(n) { return k(n).getAttribute("aria-pressed") === "true"; }
+function uhrzeit() { return k("uhr").querySelector("b").textContent; }
+function wand() { return !!frames.S.document.querySelector("#ts-clock") && !!frames.S.document.querySelector("#ts-clock").getClientRects().length; }
+function kasten(s) { var r = (typeof s === "string" ? q(s) : s).getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom }; }
 function deckt(a, b) { a = kasten(a); b = kasten(b); return a.l < b.r - 1 && b.l < a.r - 1 && a.t < b.b - 1 && b.t < a.b - 1; }
 `;
 const FORMEN = [["quer", 1180, 820], ["hoch", 820, 1180]];
@@ -75,9 +81,11 @@ async function laeufe(sprache, nur, klagen) {
   };
   const zeiger = (type, x, y, art) => b.ruf("Input.dispatchMouseEvent",
     { type, x, y, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1, pointerType: art || "mouse" });
-  const tippAuf = async (x, y, art) => { await zeiger("mousePressed", x, y, art); await zeiger("mouseReleased", x, y, art); await schlaf(120); };
+  // Nach jedem Wechsel des Blatts gilt 400 ms lang kein Griff.
+  const tippAuf = async (x, y, art) => { await schlaf(420);
+    await zeiger("mousePressed", x, y, art); await zeiger("mouseReleased", x, y, art); await schlaf(120); };
   const tipp = async (s, art) => {
-    const m = await ev(`mitte(${s.startsWith("mehrpunkt") ? s : JSON.stringify(s)})`);
+    const m = await ev(`mitte(${s.startsWith("zeile") ? s : JSON.stringify(s)})`);
     if (!m) { klage("kein sichtbarer Knopf " + s); return; }
     if (!m[4]) klage("etwas liegt über " + s);
     await tippAuf(m[0], m[1], art);
@@ -87,8 +95,8 @@ async function laeufe(sprache, nur, klagen) {
     for (let i = 1; i <= 6; i++) await zeiger("mouseMoved", von[0] + (bis[0] - von[0]) * i / 6, von[1] + (bis[1] - von[1]) * i / 6, art);
     await zeiger("mouseReleased", ...bis, art); await schlaf(200);
   };
-  const STIFT = '.ts-sp-wz[data-wz="stift"]', WEITER = ".ts-sp-weiter", LOESUNG = ".ts-sp-lsgknopf";
-  const stiftAn = async (an) => { if (await ev(`q('${STIFT}').dataset.an === "1"`) !== an) await tipp(STIFT); };
+  const K = (n) => `[data-k="${n}"]`, STIFT = K("stift"), WEITER = K("weiter"), LOESUNG = K("loesung"), FERTIG = K("ffertig"), SAAL = ".ts-sp-saal";
+  const stiftAn = async (an) => { if (await ev(`istAn("stift")`) !== an) await tipp(STIFT); };
   // Quer über die freie Mitte der Folie.
   const strich = async (art) => { const m = await ev(`mitte("#ts-stage")`); await zug([m[0] - 60, m[1] + 60], [m[0] + 60, m[1] + 90], art); };
 
@@ -128,8 +136,8 @@ async function laeufe(sprache, nur, klagen) {
         await ev(`taste("A", "x")`); await schlaf(1600);
         await tippAuf(f[0], f[1], "pen"); await gleich("ein Tipp öffnet es trotz Stift", offenes, true, 500);
         await gleich("und malt nicht", `striche("A")`, 0, 0);
-        await gleich("im Kopf steht Fertig", `da(".ts-sp-fertig")`, true, 500);
-        await tipp(".ts-sp-fertig"); await gleich("Fertig schließt", offenes + ` || da(".ts-sp-fertig")`, false, 500);
+        await gleich("in der Bildzeile steht Fertig", `da('${FERTIG}')`, true, 500);
+        await tipp(FERTIG); await gleich("Fertig schließt", offenes + ` || da('${FERTIG}')`, false, 500);
         // Wer einmal mit dem Pencil geschrieben hat, dessen Handballen malt nicht mehr, außer er will es.
         const finger = async (dy) => {
           const m = await ev(`mitte("#ts-stage")`), p = (x) => [{ x, y: m[1] + dy, id: 1 }];
@@ -139,11 +147,11 @@ async function laeufe(sprache, nur, klagen) {
           await schlaf(200);
         };
         await ev(`geh("A", 2, 1)`); await strich("pen"); await finger(120); await bleibt("der Finger nach dem Pencil", `striche("A")`, 1, 200);
-        await tipp(".ts-sp-wz:last-child"); await tipp(`mehrpunkt("Finger malt")`); await finger(120);
+        await tipp(K("zeichnen")); await tipp(`zeile("Finger malt")`); await schlaf(400); await finger(120);
         await gleich("und mit „Finger malt“", `striche("A")`, 2, 500);
       });
 
-      // „Fertig“ mit dem Finger: Danach rückt der Kopf um, und der Klick darf nicht
+      // „Fertig“ mit dem Finger: Danach zeigt die Bildzeile anderes, und der Klick darf nicht
       // treffen, was dann dort steht.
       await w.faelle(form + ": Fertig mit dem Finger", 1, async () => {
         await stelle(breite, hoehe);
@@ -157,18 +165,18 @@ async function laeufe(sprache, nur, klagen) {
           const wo = "Folie " + folie + ", " + (schwarz ? "schwarz" : "hell") + ", bei " + teil + ": ";
           if (await ev("dunkel()") !== schwarz) await ev(`taste("A", "b")`);
           const f = await ev(`mitte("#ts-stage .ts-textbox[data-bedienbar]")`); await finger(f[0], f[1]);
-          await gleich(wo + "offen", `da(".ts-sp-fertig")`, true, 500);
-          const k = await ev(`mitte(".ts-sp-fertig")`); await finger(k[0] + (teil - 0.5) * k[2], k[1]);
-          await gleich(wo + "zu", `da(".ts-sp-fertig") || !!q("#ts-stage .ts-textbox[data-offen]")`, false, 500);
+          await gleich(wo + "offen", `da('${FERTIG}')`, true, 500);
+          const k = await ev(`mitte('${FERTIG}')`); await finger(k[0] + (teil - 0.5) * k[2], k[1]);
+          await gleich(wo + "zu", `da('${FERTIG}') || !!blatt() || !!q("#ts-stage .ts-textbox[data-offen]")`, false, 500);
           await gleich(wo + "keine Uhr gestartet, Saal", `[frames.S.document.querySelectorAll("#ts-clock").length && frames.S.document.querySelector("#ts-clock").getClientRects().length > 0, dunkel()].join()`,
             [await ev(`frames.S.document.querySelectorAll("#ts-clock").length`) ? false : 0, schwarz].join(), 600);
         }
         await ev(`taste("A", "b")`);
-        // Die Knöpfe des Felds stehen am Pult im Kopf und halten es offen.
+        // Die Knöpfe des Felds stehen am Pult in der Bildzeile und halten es offen.
         const f = await ev(`mitte("#ts-stage .ts-textbox[data-bedienbar]")`); await finger(f[0], f[1]);
         await b.ruf("Input.insertText", { text: "Wort" });
         const z = await ev(`frames.A.getComputedStyle(q("#ts-stage .ts-tb-feld")).fontSize`);
-        await tipp(".ts-sp-kopf .ts-tb-leiste button:nth-child(2)");
+        await tipp(K("fgroesser"));
         await gleich("A+ vergrößert, das Feld bleibt offen", `!!q("#ts-stage .ts-tb-feld") && frames.A.getComputedStyle(q("#ts-stage .ts-tb-feld")).fontSize !== "${z}"`, true, 500);
         await gleich("ein Fertig, nicht zwei", `alle("button").filter(k => k.offsetParent && k.textContent.trim() === "Fertig").length`, 1, 0);
       });
@@ -176,107 +184,111 @@ async function laeufe(sprache, nur, klagen) {
       await w.faelle(form + ": Mehr unter der Folie", 1, async () => {
         await stelle(breite, hoehe);
         await ev(`frames.A.typstage.pult.notizOrt("below"); geh("A", 2, 1)`); await schlaf(400);
-        await tipp(".ts-sp-wz:last-child");
-        await gleich("Mehr über der Folie", `deckt(".ts-sp-mehr", "#ts-stage")`, false, 300);
-        await gleich("jeder Eintrag 44 hoch, keiner gekürzt", `alle(".ts-sp-mehrpunkt").filter(k => k.offsetHeight < 44 || k.querySelector("span").scrollWidth > k.querySelector("span").clientWidth + 1).map(k => k.textContent).join()`, "", 0);
-        await ev(`mehrpunkt("Alle Tasten").scrollIntoView()`);
-        await tipp(`mehrpunkt("Alle Tasten")`); await gleich("auch der letzte ist zu erreichen", `da(".ts-sp-tafel")`, true, 300);
+        await tipp(K("mehr"));
+        await gleich("Mehr über der Folie", `deckt("#ts-sp-blatt", "#ts-stage")`, false, 300);
+        await gleich("jeder Eintrag 44 hoch, keiner gekürzt", `alle("#ts-sp-blatt .ts-sp-zl").filter(k => k.offsetHeight < 44 || k.querySelector("span").scrollWidth > k.querySelector("span").clientWidth + 1).map(k => k.textContent).join()`, "", 0);
+        await ev(`zeile("Alle Tasten").scrollIntoView()`);
+        await tipp(`zeile("Alle Tasten")`); await gleich("auch der letzte ist zu erreichen", `blatt()`, "tasten", 300);
+        await ev(`frames.A.typstage.pult.blatt(false)`);
       });
 
-      await w.faelle(form + ": Leiste und Zurückholen", 1, async () => {
+      await w.faelle(form + ": Leiste und Rückgängig", 1, async () => {
         await stelle(breite, hoehe);
         await ev(`geh("A", 2, 1)`); await schlaf(300);
-        await stiftAn(false); await gleich("ohne Stift keine Farben", `da(".ts-sp-palette")`, false, 0);
-        await tipp(STIFT); await gleich("mit Stift schon", `alle(".ts-sp-palette button").filter(k => k.offsetParent).length`, 7, 300);   // vier Farben, „+“, Radierer, Strich weg
-        await tipp('.ts-sp-tat[data-wz="radier"]');
-        await gleich("beim Radieren bleibt der Stift gewählt", `[q('${STIFT}').dataset.an, q('.ts-sp-tat[data-wz="radier"]').dataset.an].join()`, "1,1", 0);
-        await tipp(".ts-sp-tupf:nth-child(3)"); await gleich("eine Farbe nimmt ihn zurück", `q('.ts-sp-tat[data-wz="radier"]').dataset.an`, "0", 0);
+        const leuchtet = `alle(".ts-sp-leiste [aria-pressed=true]").map(k => k.dataset.k).join()`;
+        const plaetze = `JSON.stringify(alle(".ts-sp-leiste button").map(kasten))`, vorher = await ev(plaetze);
+        await stiftAn(false); await gleich("ohne Stift leuchtet nichts", leuchtet, "", 0);
+        await tipp(STIFT); await gleich("mit Stift er und seine Farbe", leuchtet, "stift,f0", 300);
+        await tipp(K("radier"));
+        await gleich("beim Radieren nur der Radierer", leuchtet, "radier", 0);
+        await tipp(K("f2")); await gleich("eine Farbe nimmt ihn zurück", leuchtet, "stift,f2", 0);
         await strich(); await gleich("gemalt", `striche("S")`, 1, 1500);
-        const leeren = async () => { await tipp(".ts-sp-wz:last-child"); await tipp(`mehrpunkt("Zeichnung leeren")`); await gleich("geleert", `striche("S")`, 0, 1500); };
+        const leeren = async () => { await tipp(K("zeichnen")); await tipp(`zeile("Zeichnung leeren")`); await gleich("geleert", `striche("S")`, 0, 1500); await ev(`frames.A.typstage.pult.blatt(false)`); };
         const notiz = await ev(`JSON.stringify(kasten(".ts-sp-notizkasten"))`);
         await leeren();
-        await gleich("die Notiz springt dabei nicht", `JSON.stringify(kasten(".ts-sp-notizkasten"))`, notiz, 0);
-        await tipp('[data-objekt="zurueck"] button'); await gleich("zurückgeholt", `striche("S")`, 1, 1500);
-        await gleich("der Knopf geht", `da('[data-objekt="zurueck"]')`, false, 0);
-        // Wer nach dem Leeren schon wieder malt, bekommt das Alte dazu.
+        await gleich("weder Notiz noch Leiste springt dabei", `JSON.stringify(kasten(".ts-sp-notizkasten")) === ${JSON.stringify(notiz)} && ${plaetze} === ${JSON.stringify(vorher)}`, true, 0);
+        await tipp(K("undo")); await gleich("zurückgeholt", `striche("S")`, 1, 1500);
+        // Wer nach dem Leeren schon wieder malt, bekommt erst das Neue weg, dann das Alte wieder.
         await leeren(); await strich(); await gleich("neu gemalt", `striche("S")`, 1, 1500);
-        await tipp('[data-objekt="zurueck"] button'); await gleich("das Alte zum Neuen", `[striche("A"), striche("S")].join()`, "2,2", 1500);
-        await leeren(); await tipp(WEITER); await gleich("ein Schritt lässt ihn stehen", `da('[data-objekt="zurueck"]')`, true, 0);
-        await ev(`geh("A", 3, 1)`); await gleich("eine andere Folie nicht", `da('[data-objekt="zurueck"]')`, false, 500);
-        await ev(`geh("A", 2, 2)`); await ev(`taste("A", "z")`); await gleich("z holt auch danach zurück", `striche("S")`, 2, 1500);
+        await tipp(K("undo")); await gleich("das Neue weg", `[striche("A"), striche("S")].join()`, "0,0", 1500);
+        await tipp(K("undo")); await gleich("das Alte wieder da", `[striche("A"), striche("S")].join()`, "1,1", 1500);
+        await leeren(); await tipp(WEITER); await gleich("ein Schritt lässt ihn stehen", `k("undo").disabled`, false, 0);
+        await ev(`geh("A", 3, 1)`); await gleich("eine andere Folie hat nichts zurückzunehmen", `k("undo").disabled`, true, 500);
+        await ev(`geh("A", 2, 2)`); await ev(`taste("A", "z")`); await gleich("z holt auch danach zurück", `striche("S")`, 1, 1500);
         await ev(`geh("A", 2, 1); taste("A", "ArrowRight"); taste("A", "r")`);
         await gleich("r setzt zurück", "frames.A.typstage.sprecher.zeit() === 0", true, 500);
-        await tipp('[data-objekt="zurueck"] button'); await gleich("und ist zurückzuholen", "frames.A.typstage.sprecher.zeit() > 0", true, 500);
-        await ev(`taste("A", "r")`); await schlaf(8300); await gleich("nach acht Sekunden ist er fort", `da('[data-objekt="zurueck"]')`, false, 500);
+        await schlaf(8300);
+        await tipp(K("uhr")); const stunde = `#ts-sp-blatt button[aria-label^="Vortragszeit"], #ts-sp-blatt .ts-sp-wert .ts-sp-taste`;
+        await tipp(stunde); await gleich("und ist im Blatt Uhr zurückzuholen, ohne Frist", "frames.A.typstage.sprecher.zeit() > 0", true, 500);
+        await ev(`frames.A.typstage.pult.blatt(false)`);
       });
 
       await w.faelle(form + ": Kopf und Uhr", 1, async () => {
         await stelle(breite, hoehe);
-        const saalwort = `q(".ts-sp-saal").textContent`, frei = `!q(".ts-sp-saal").hasAttribute("data-an")`;
+        const saalwort = `q(".ts-sp-saal").textContent`, sagt = saalwort + ` + " | " + q(".ts-sp-saal").title`, frei = `!q(".ts-sp-saal").hasAttribute("data-an")`;
         await gleich("still, solange alles stimmt", frei, true, 1000);
-        await gleich("die Lage in Worten", saalwort, form === "quer" ? "Beamer zeigt diese Folie" : "Beamer an", 0);
-        await gleich("Ort", `q(".ts-sp-ort").textContent`, "Folie 1/5", 0);
+        await gleich("die Lage in Worten", saalwort, "Beamer: diese Folie", 0);
+        await gleich("Ort", `q(".ts-sp-ort").textContent`, "Folie 1/5 · Schritt 1/1", 0);
         await ev(`geh("A", 2, 2)`); await gleich("Ort mit Schritt", `q(".ts-sp-ort").textContent`, "Folie 2/5 · Schritt 2/4", 500);
         await tipp(".ts-sp-schwarz"); await gleich("Schwarz", "dunkel()", true, 800);
-        await gleich("der Kopf sagt es", saalwort, "Beamer ist schwarz · tippen zum Zeigen", 0);
-        await tipp(".ts-sp-saal"); await gleich("ein Tipp darauf zeigt wieder", "dunkel()", false, 800);
-        await ev(`taste("A", "e")`); await gleich("eingefroren", saalwort, "Beamer eingefroren · tippen zum Lösen", 500);
+        await gleich("der Kopf sagt es", sagt, "Beamer: schwarz | Beamer ist schwarz · tippen zum Zeigen", 0);
+        await tipp(SAAL); await gleich("ein Tipp darauf zeigt wieder", "dunkel()", false, 800);
+        await ev(`taste("A", "e")`); await gleich("eingefroren", sagt, "Beamer: eingefroren | Beamer eingefroren · tippen zum Lösen", 500);
         await tipp(WEITER); await bleibt("der Beamer bleibt stehen", `ort("S")`, "2.2", 700);
-        await tipp(".ts-sp-saal"); await gleich("gelöst zieht er nach", `ort("S")`, "2.3", 1500);
-        await gleich("ohne Uhr steht keine da", `da(".ts-sp-uhrkachel")`, false, 0);
-        await ev(`geh("A", 4, 1)`); await gleich("eine geplante bietet sich an", `da(".ts-sp-uhrplan") && q(".ts-sp-uhrplan").textContent`, "5 min starten", 500);
-        await tipp(".ts-sp-uhrplan"); await gleich("sie läuft", `/^[45]:/.test(q(".ts-sp-uhrkachel .ts-sp-gross").textContent.trim())`, true, 1500);
-        await gleich("noch ohne Knöpfe", `da(".ts-sp-uhrauf") || da(".ts-sp-uhrplan")`, false, 0);
-        await tipp(".ts-sp-uhrkachel .ts-sp-gross"); await gleich("ein Tipp zeigt zwei", `alle(".ts-sp-uhrauf button").filter(k => k.offsetParent).length`, 2, 300);
-        await tipp(".ts-sp-uhrauf button:first-child"); await gleich("eine Minute mehr", `/^[56]:/.test(q(".ts-sp-uhrkachel .ts-sp-gross").textContent.trim())`, true, 500);
-        await gleich("im Saal auch", `!!frames.S.document.querySelector("#ts-clock").getClientRects().length`, true, 500);
-        if (!await ev(`da(".ts-sp-uhrauf")`)) await tipp(".ts-sp-uhrkachel .ts-sp-gross");
-        // Eine neue Zeit stellen lässt die laufende stehen, bis sie bestätigt ist.
-        const wand = `!!frames.S.document.querySelector("#ts-clock").getClientRects().length`;
-        const stellen = async () => { await tipp(".ts-sp-wz:last-child"); await tipp(`mehrpunkt("Klassenuhr stellen")`); await gleich("das Feld ist offen", `da(".ts-sp-uhrfeld") && frames.A.document.activeElement === q(".ts-sp-uhrfeld")`, true, 500); };
-        await stellen(); await bleibt("die Uhr im Saal läuft weiter", wand, true, 500);
-        await ev(`q(".ts-sp-uhrfeld").dispatchEvent(new frames.A.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }))`);
-        await gleich("Esc lässt sie laufen", `/^[56]:/.test(q(".ts-sp-uhrkachel .ts-sp-gross").textContent.trim()) && da(".ts-sp-uhrkachel .ts-sp-gross") && ${wand}`, true, 500);
-        await stellen(); await ev(`q(".ts-sp-uhrfeld").value = "9"; q(".ts-sp-uhrfeld").dispatchEvent(new frames.A.KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }))`);
-        await gleich("Enter stellt sie neu", `/^[89]:/.test(q(".ts-sp-uhrkachel .ts-sp-gross").textContent.trim()) && ${wand}`, true, 800);
-        await gleich("das Schirmzeichen liegt frei", `(function () { var r = q(".ts-sp-uhrkachel > .ts-sp-zeichen").getBoundingClientRect();
-          q(".ts-sp-uhrkachel > .ts-sp-zeichen").style.pointerEvents = "auto";
-          return frames.A.document.elementFromPoint(r.right - 3, r.top + r.height / 2).closest(".ts-sp-zeichen") !== null; })()`, true, 0);
-        if (!await ev(`da(".ts-sp-uhrauf")`)) await tipp(".ts-sp-uhrkachel .ts-sp-gross");
-        await tipp(".ts-sp-uhrauf button:last-child"); await gleich("beendet", `da(".ts-sp-uhrkachel .ts-sp-gross")`, false, 800);
+        await tipp(SAAL); await gleich("gelöst zieht er nach", `ort("S")`, "2.3", 1500);
+        await gleich("ohne Uhr steht keine Zeit da", `uhrzeit()`, "", 0);
+        const los = `zeile("Starten")`, stopp = `zeile("Beenden")`, plus = `zeile("+1")`, feld = `q(".ts-sp-uhrfeld")`;
+        await ev(`geh("A", 4, 1)`); await tipp(K("uhr"));
+        await gleich("eine geplante bietet sich an", feld + `.value + ${los}.hasAttribute("data-rahmen")`, "5true", 500);
+        await gleich("noch nichts anzuhalten", `${stopp}.disabled + "" + ${plus}.disabled + ${los}.disabled`, "truetruefalse", 0);
+        await tipp(los); await gleich("sie läuft", `/^[45]:/.test(uhrzeit())`, true, 1500);
+        await tipp(plus); await gleich("eine Minute mehr", `/^[56]:/.test(uhrzeit())`, true, 500);
+        await gleich("im Saal auch", `wand()`, true, 500);
+        await gleich("der Knopf sagt, dass die Klasse sie sieht", `k("uhr").hasAttribute("data-saal")`, true, 0);
+        // Das Blatt öffnen und schließen lässt die laufende stehen.
+        await tipp(".ts-sp-blattzu"); await gleich("zu", `blatt()`, "", 300);
+        await tipp(K("uhr")); await bleibt("die Uhr im Saal läuft weiter", `wand() && blatt()`, "uhr", 500);
+        await ev(`taste("A", "Escape")`); await gleich("Esc lässt sie laufen", `/^[56]:/.test(uhrzeit()) && wand() && !blatt()`, true, 500);
+        await tipp(K("uhr")); await tipp(stopp); await gleich("beendet", `uhrzeit() + wand()`, "false", 800);
+        await tipp(".ts-sp-uhrfeld"); await ev(`${feld}.value = "9"; ${feld}.dispatchEvent(new frames.A.Event("input", { bubbles: true })); ${feld}.dispatchEvent(new frames.A.KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }))`);
+        await gleich("Enter stellt sie neu", `/^[89]:/.test(uhrzeit()) && wand()`, true, 800);
+        await tipp(stopp); await gleich("wieder beendet", `uhrzeit() + wand()`, "false", 800);
+        await ev(`frames.A.typstage.pult.blatt(false)`);
         // Über die Weiche der App lässt sich drüben kein Fenster öffnen.
         await ev(`leitung("S", false); frames.S.frameElement.remove()`);
-        await gleich("abgerissen: das Wort ohne Aufforderung", saalwort + ` + q(".ts-sp-saal").disabled`, "Keine Verbindung zum Beamertrue", 8000);
+        await gleich("abgerissen: das Wort ohne Aufforderung", sagt + ` + q(".ts-sp-saal").disabled`, "Beamer: nicht verbunden | Keine Verbindung zum Beamertrue", 8000);
       });
 
       await w.faelle(form + ": Mehr und Tasten", 1, async () => {
         await stelle(breite, hoehe);
-        const MEHR = ".ts-sp-wz:last-child";
+        const MEHR = K("mehr"), VOLL = `alle("#ts-sp-blatt .ts-sp-zl")`;
         await ev(`geh("A", 2, 1)`); await schlaf(300);
         await tipp(MEHR);
-        await gleich("Einträge ohne Zeichen", `alle(".ts-sp-mehrpunkt").filter(k => !k.firstChild.matches("svg")).length`, 0, 300);
-        await gleich("Einträge", `alle(".ts-sp-mehrpunkt").length >= 9`, true, 0);
-        await gleich("Mehr über der Folie", `deckt(".ts-sp-mehr", "#ts-stage")`, false, 0);
-        await gleich("Medien ohne Medien", `!!mehrpunkt("Medien")`, false, 0);
-        await gleich("ein Schalter zeigt seinen Stand", `mehrpunkt("Finger malt").getAttribute("aria-checked")`, "true", 0);
-        const f = await ev(`mitte("#ts-stage")`); await stiftAn(false); if (!await ev(`da(".ts-sp-mehr")`)) await tipp(MEHR);
-        await tippAuf(f[0], f[1]); await gleich("ein Tipp daneben schließt", `da(".ts-sp-mehr")`, false, 300);
+        await gleich("Einträge ohne Zeichen", VOLL + `.filter(k => !k.firstChild.matches("svg")).length`, 0, 300);
+        await gleich("Einträge", VOLL + `.map(k => k.querySelector("span").textContent.replace(" …", "")).join()`, "Einfrieren,Lücken einzeln,Klasse,Alle Folien,Stunde als PDF,Hell / dunkel,Ansicht,Alle Tasten", 0);
+        await gleich("Mehr über der Folie", `deckt("#ts-sp-blatt", "#ts-stage")`, false, 0);
+        await gleich("Medien ohne Medien", `da('${K("mspiel")}')`, false, 0);
+        await gleich("was nicht geht, ist blass", `zeile("Lücken einzeln").disabled`, true, 0);
+        await gleich("ein Schalter zeigt seinen Stand", `zeile("Einfrieren").getAttribute("aria-pressed")`, "false", 0);
+        await stiftAn(false); const f = await ev(`mitte("#ts-stage")`);
+        await tippAuf(f[0], f[1]); await gleich("ein Tipp auf die Folie lässt es offen", `blatt()`, "mehr", 300);
+        await tipp(MEHR); await gleich("derselbe Knopf schließt", `blatt()`, "", 300);
         await ev(`geh("A", 5, 1)`); await schlaf(600);
-        await gleich("der Regler im Objektplatz", `da(".ts-sp-objekt .ts-sp-medien input")`, true, 500);
-        await ev(`taste("A", ",")`); await gleich("Fokus im Menü", `!!frames.A.document.activeElement.closest(".ts-sp-mehr")`, true, 300);
+        await tipp(K("medien")); await gleich("der Regler im Blatt", `blatt() + da(".ts-sp-medien input")`, "medientrue", 500);
         const steht = await ev(`frames.S.document.querySelector("video").paused`);
-        await tipp(`mehrpunkt("Medien")`); await gleich("der Film im Saal gehorcht", `frames.S.document.querySelector("video").paused`, !steht, 2000);
+        await tipp(K("mspiel")); await gleich("der Film im Saal gehorcht", `frames.S.document.querySelector("video").paused`, !steht, 2000);
+        await ev(`taste("A", ",")`); await gleich("Fokus im Menü", `blatt() + !!frames.A.document.activeElement.closest("#ts-sp-blatt")`, "mehrtrue", 300);
         await ev(`taste("A", "k"); geh("A", 2, 1)`); await schlaf(300);
-        await ev(`taste("A", "?")`); await gleich("die Tastentafel", `da(".ts-sp-tafel")`, true, 300);
-        await gleich("gegliedert", `alle(".ts-sp-tafel h4").length >= 4 && alle(".ts-sp-tafelzeile").length >= 25`, true, 0);
-        await ev(`taste("A", "ArrowRight")`); await gleich("sie bleibt beim Blättern", `ort("S") + da(".ts-sp-tafel")`, "2.2true", 1500);
-        await tipp(".ts-sp-tafel button"); await gleich("und geht mit Schließen", `da(".ts-sp-tafel")`, false, 300);
+        await ev(`taste("A", "?")`); await gleich("die Tastentafel", `blatt()`, "tasten", 300);
+        await gleich("gegliedert", `alle("#ts-sp-blatt h4").length >= 4 && alle(".ts-sp-tafelzeile").length >= 25`, true, 0);
+        await ev(`taste("A", "ArrowRight")`); await gleich("sie bleibt beim Blättern", `ort("S") + blatt()`, "2.2tasten", 1500);
+        await tipp(".ts-sp-blattzu"); await gleich("und geht mit Schließen", `blatt()`, "", 300);
         // Eine Leertaste auf einem Knopf drückt den Knopf und blättert nicht.
         await ev(`q('${STIFT}').focus()`); await ev(`taste.call(null, "A", "x")`);
         await b.ruf("Input.dispatchKeyEvent", { type: "keyDown", key: " ", code: "Space", text: " ", windowsVirtualKeyCode: 32 });
         await b.ruf("Input.dispatchKeyEvent", { type: "keyUp", key: " ", code: "Space", windowsVirtualKeyCode: 32 });
         await bleibt("Leertaste auf einem Knopf", `ort("A")`, "2.2", 500);
-        for (const k of [LOESUNG, '[data-um="2"]', ".ts-sp-grossknopf", '.ts-sp-notizknopf[aria-label*="zudecken"]', ".ts-sp-decke .ts-sp-kn"]) {
+        for (const k of [LOESUNG, K("groesser"), ...await ev(`da('${K("gross")}')`) ? [K("gross")] : [], K("auge"), ".ts-sp-decke .ts-sp-kn"]) {
           await ev(`q(${JSON.stringify(k)}).focus()`);
           await gleich("der Fokus auf " + k, `frames.A.document.activeElement === q(${JSON.stringify(k)})`, true, 0);
           await b.ruf("Input.dispatchKeyEvent", { type: "keyDown", key: " ", code: "Space", text: " ", windowsVirtualKeyCode: 32 });
@@ -289,16 +301,16 @@ async function laeufe(sprache, nur, klagen) {
     await w.faelle("Maße " + sprache, 1, async () => {
       // Je Lage: keine Zeile läuft über, kein Knopf unter 44 px, keine Schrift unter 14 px.
       const messen = `(function () { var aus = [];
-        [".ts-sp-kopf", ".ts-sp-werkzeug", ".ts-sp-zusatzzeile"].forEach(function (s) { var e = q(s); if (!e.offsetParent) return;
+        [".ts-sp-kopf", ".ts-sp-leiste", ".ts-sp-zeile"].forEach(function (s) { var e = q(s); 
           var r = e.getBoundingClientRect(); if (e.scrollWidth > e.clientWidth + 1) aus.push(s + " +" + (e.scrollWidth - e.clientWidth));
-          [...e.children].filter(k => k.getClientRects().length).map(k => k.getBoundingClientRect()).sort((x, y) => x.left - y.left).reduce(function (v, k) {
-            if (v && k.left < v.right - 1) aus.push(s + ": zwei Teile übereinander"); return k; }, null); });
-        alle(".ts-sp-kopf button,.ts-sp-werkzeugleiste button,.ts-sp-mehr button,.ts-sp-tafel button,.ts-sp-blatt button,.ts-sp-blatt-modul,.ts-tb-leiste button,.ts-sp-art").forEach(function (k) {
+          [...e.children].filter(k => k.getClientRects().length && frames.A.getComputedStyle(k).visibility !== "hidden").forEach(function (k, i, l) {
+            if (l.some((x, j) => j < i && deckt(x, k))) aus.push(s + ": zwei Teile übereinander: " + (k.textContent || k.title)); }); });
+        alle(".ts-sp-kopf button,.ts-sp-leiste button,.ts-sp-zeile button,.ts-sp-notizkasten button,#ts-sp-blatt button").forEach(function (k) {
           if (!k.getClientRects().length || (k.matches(".ts-sp-saal") && !k.dataset.an)) return; var r = k.getBoundingClientRect();
           if (r.width < 43.9 || r.height < 43.9) aus.push((k.textContent || k.title) + " " + Math.round(r.width) + "x" + Math.round(r.height));
-          var c = frames.A.getComputedStyle(k); if (parseFloat(c.borderTopWidth) || !/^(400|600)$/.test(c.fontWeight)) aus.push((k.textContent || k.title) + ": Rahmen oder Schnitt " + c.fontWeight);
+          var c = frames.A.getComputedStyle(k); if (!/^(400|600)$/.test(c.fontWeight)) aus.push((k.textContent || k.title) + ": Schnitt " + c.fontWeight);
           if (k.scrollWidth > k.clientWidth + 1) aus.push("läuft über: " + k.textContent); });
-        alle(".ts-sp-kopf *,.ts-sp-werkzeugleiste *,.ts-sp-mehr *,.ts-sp-tafel *,.ts-sp-blatt *,.ts-tb-leiste *,.ts-sp-art").forEach(function (k) {
+        alle(".ts-sp-kopf *,.ts-sp-leiste *,.ts-sp-zeile :not(.ts-sp-vorbild *),#ts-sp-blatt *").forEach(function (k) {
           if (k.getClientRects().length && [...k.childNodes].some(n => n.nodeType === 3 && n.data.trim())
               && parseFloat(frames.A.getComputedStyle(k).fontSize) < 14) aus.push("Schrift " + k.textContent); });
         var s = q(".ts-sp-saal span"); if (s.scrollWidth > s.clientWidth + 1 || s.scrollHeight > s.clientHeight + 1) aus.push("gekürzt: " + s.textContent);
@@ -308,34 +320,34 @@ async function laeufe(sprache, nur, klagen) {
         const wo = breite + "x" + hoehe + " ";
         await ev(`geh("A", 2, 2)`); await stiftAn(true); await gleich(wo + "Ruhe", messen, "", 400);
         await tipp(".ts-sp-schwarz"); await gleich(wo + "Schwarz", messen, "", 400);
-        await tipp(".ts-sp-saal"); await ev(`taste("A", "e")`); await gleich(wo + "eingefroren", messen, "", 400);
-        await ev(`taste("A", "e"); geh("A", 4, 1)`); await gleich(wo + "Uhr geplant", messen, "", 400);
-        await tipp(".ts-sp-uhrplan"); await schlaf(300); await tipp(".ts-sp-uhrkachel .ts-sp-gross"); await gleich(wo + "Uhr läuft", messen, "", 400);
-        await tipp(".ts-sp-schwarz"); await gleich(wo + "Uhr und Schwarz", messen, "", 400); await ev(`taste("A", "b"); taste("A", "0")`);
-        await ev(`geh("A", 5, 1)`); await gleich(wo + "Medien", messen, "", 600);
-        await tipp(".ts-sp-wz:last-child"); await gleich(wo + "Mehr", messen, "", 400);
-        await ev(`taste("A", "Escape"); frames.A.typstage.pult.blatt(true)`); await gleich(wo + "Ansicht anpassen", messen, "", 400);
-        await ev(`frames.A.typstage.pult.blatt(false); taste("A", "t")`); await gleich(wo + "Uhr stellen", `da(".ts-sp-art") + ${messen}`, "true", 500);
-        await ev(`q(".ts-sp-uhrfeld").blur(); geh("A", 3, 1)`); await schlaf(300); await tipp("#ts-stage .ts-textbox");
-        await gleich(wo + "Textfeld", `da(".ts-tb-leiste") + ${messen}`, "true", 500); await tipp(".ts-sp-fertig");
-        await ev(`taste("A", "?")`); await gleich(wo + "Tasten", messen, "", 400); await ev(`taste("A", "Escape")`);
+        await tipp(SAAL); await ev(`taste("A", "e")`); await gleich(wo + "eingefroren", messen, "", 400);
+        await ev(`taste("A", "e"); geh("A", 4, 1)`); await tipp(K("uhr")); await gleich(wo + "Uhr geplant", `blatt() + ${messen}`, "uhr", 400);
+        await tipp(".ts-sp-dreier button:last-child"); await gleich(wo + "Uhr läuft", `!!uhrzeit() + ${messen}`, "true", 400);
+        await tipp(".ts-sp-schwarz"); await gleich(wo + "Uhr und Schwarz", messen, "", 400); await ev(`taste("A", "b"); taste("A", "0"); taste("A", "Escape")`);
+        await ev(`geh("A", 5, 1)`); await gleich(wo + "Medien", `da('${K("mspiel")}') + ${messen}`, "true", 600);
+        await tipp(K("medien")); await gleich(wo + "Blatt Medien", `blatt() + ${messen}`, "medien", 400);
+        await tipp(K("mehr")); await gleich(wo + "Mehr", `blatt() + ${messen}`, "mehr", 400);
+        await ev(`frames.A.typstage.pult.blatt(true)`); await gleich(wo + "Ansicht", `blatt() + ${messen}`, "ansicht", 400);
+        await ev(`frames.A.typstage.pult.blatt(false); geh("A", 3, 1)`); await schlaf(300); await tipp("#ts-stage .ts-textbox");
+        await gleich(wo + "Textfeld", `da('${FERTIG}') + ${messen}`, "true", 500); await tipp(FERTIG);
+        await ev(`taste("A", "?")`); await gleich(wo + "Tasten", `blatt() + ${messen}`, "tasten", 400); await ev(`taste("A", "Escape")`);
         if (breite > 1000 && hoehe < 800) continue;
-        await ev(`frames.A.typstage.pult.notizOrt("below"); taste("A", "t")`); await gleich(wo + "darunter, Uhr stellen", `da(".ts-sp-art") + ${messen}`, "true", 500);
-        await ev(`q(".ts-sp-uhrfeld").blur(); frames.A.typstage.pult.notizOrt("side")`);
+        await ev(`frames.A.typstage.pult.notizOrt("below")`); await tipp(K("uhr")); await gleich(wo + "darunter, Uhr stellen", `blatt() + ${messen}`, "uhr", 500);
+        await ev(`frames.A.typstage.pult.blatt(false); frames.A.typstage.pult.notizOrt("side")`);
       }
     });
 
     if (sprache === "de") await w.faelle("Form der App", 1, async () => {
       await stelle(1180, 728);
-      const fuss = `[Math.round(mitte(".ts-sp-werkzeug")[3]), da(".ts-sp-weiter"), da(".ts-sp-zurueck")].join()`;
-      await gleich("im Browser", fuss, "56,true,true", 0);
+      const fuss = `[Math.round(mitte(".ts-sp-leiste")[3]), da(".ts-sp-weiter"), da(".ts-sp-zurueck")].join()`;
+      await gleich("im Browser", fuss, "72,true,true", 0);
       // Safari ohne App: Die Schwebepfeile des Macs kommen nur, wo es keine eigenen gibt.
       const pfeile = /let remoteControls = """\n([\s\S]*?)\n"""/.exec(fs.readFileSync(path.join(WURZEL, "app/Sources/Remote.swift"), "utf8"))[1];
       for (const f of ["A", "S"]) await ev(`frames.${f}.eval(${JSON.stringify(pfeile)}); 1`);
       await gleich("Schwebepfeile an Pult und Bühne", `["A", "S"].map(f => [...frames[f].document.body.querySelectorAll("button")].filter(k => k.textContent === "›").length).join()`, "0,1", 300);
       await b.ruf("Emulation.setUserAgentOverride", { userAgent: "Mozilla/5.0 (iPad) AppleWebKit/605.1.15 TypstageRemote/1" });
       await w.neu("A"); await stelle(1180, 820);
-      await gleich("in der App: 56 px und keine Pfeile", fuss, "56,false,false", 500);
+      await gleich("in der App: ebenso hoch, ohne Pfeile", fuss, "72,false,false", 500);
       await b.ruf("Emulation.setUserAgentOverride", { userAgent: "" });
     });
   } finally { await w.ende(); klagen.push(...w.klagen.map(k => sprache + ", " + k)); }
@@ -388,10 +400,10 @@ async function zweites(nur, klagen) {
     await ev(`frames.A.frameElement.style.cssText = "position:fixed;left:0;top:0;border:0;z-index:9;width:${breite}px;height:${hoehe}px"`);
     await schlaf(350);
   };
-  const tippAuf = async (x, y) => { for (const type of ["mousePressed", "mouseReleased"])
+  const tippAuf = async (x, y) => { await schlaf(420); for (const type of ["mousePressed", "mouseReleased"])
     await b.ruf("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons: type === "mousePressed" ? 1 : 0, clickCount: 1 }); await schlaf(150); };
   const tipp = async (s) => {
-    const m = await ev(`mitte(${/^(mehrpunkt|alle)/.test(s) ? s : JSON.stringify(s)})`);
+    const m = await ev(`mitte(${/^(zeile|alle)/.test(s) ? s : JSON.stringify(s)})`);
     if (!m || !m[4]) { klage("nicht zu treffen: " + s); return; }
     await tippAuf(m[0], m[1]);
   };
@@ -416,24 +428,27 @@ async function zweites(nur, klagen) {
       await ev(`taste("A", "2")`); await gleich("noch einmal deckt zu", auf, "", 800);
       await ev(`geh("A", 1, 1); taste("A", "5")`); await gleich("ohne Lücken die Uhr", uhr, true, 1000); await ev(`taste("A", "0")`);
     });
-    await w.faelle("Tafel in der Leiste", 1, async () => {
-      await stelle(1180, 820); await ev(`geh("A", 1, 1)`); if (await ev(`q('.ts-sp-wz[data-wz="stift"]').dataset.an !== "1"`)) await ev(`taste("A", "m")`);
+    await w.faelle("Tafel in der Bildzeile", 1, async () => {
+      await stelle(1180, 820); await ev(`geh("A", 1, 1)`);
+      const plaetze = `JSON.stringify(alle(".ts-sp-leiste button").map(kasten))`, folie = await ev(plaetze);
       await ev(`taste("A", "B", { shiftKey: true })`); await schlaf(400);
-      const passt = `[".ts-sp-werkzeug", ".ts-sp-zusatzzeile"].every(s => !q(s).offsetParent || q(s).scrollWidth <= q(s).clientWidth + 1) && !!mitte(".ts-sp-grund button:last-child")[4]`;
-      await gleich("quer in einer Zeile", `da(".ts-sp-zusatzzeile")`, false, 0); await gleich("quer passt es", passt, true, 0);
-      await stelle(820, 1180); await gleich("gedreht passt es", passt, true, 300);
-      await stelle(1180, 728); await gleich("und zurück", `da(".ts-sp-zusatzzeile") + "" + (${passt})`, "falsetrue", 300);
+      const passt = `["tvor", "tname", "tnach", "papier", "neu"].every(n => { var m = mitte(k(n)); return m && m[4] && m[2] > 43.9 && m[3] > 43.9; }) && k("tname").textContent`, soll = "Tafel 1 von 1zu Folie 1";
+      await gleich("die Leiste rückt dabei nicht", plaetze, folie, 0); await gleich("quer passt es", passt, soll, 0);
+      await stelle(820, 1180); await gleich("gedreht passt es", passt, soll, 300);
+      await stelle(1180, 728); await gleich("und zurück", passt, soll, 300);
     });
     await w.faelle("Mehr ohne Doppeltes, Blatt am Platz", 1, async () => {
+      const auf = `["#ts-sp-blatt", ".ts-sp-blattzu"].every(da) && !deckt("#ts-sp-blatt", ".ts-sp-leiste") && !deckt("#ts-sp-blatt", "#ts-stage")`;
       for (const [bb, hh] of [[1180, 728], [1180, 820], [820, 1180], [1440, 900]]) {
-        await stelle(bb, hh); await ev(`geh("A", 3, 1)`); await schlaf(300); await tipp(".ts-sp-wz:last-child");
-        await gleich("Mehr nennt, was sonst nirgends steht", `["Notiz unter Folie", "Vortragszeiten", "Werte der Klasse"].filter(t => mehrpunkt(t)).join()`, "", 300);
-        await tipp(`mehrpunkt("Ansicht anpassen")`); await schlaf(200);
-        await gleich(`Blatt frei von der Leiste ${bb}x${hh}`, `da(".ts-sp-blatt") && !deckt(".ts-sp-blatt", ".ts-sp-werkzeug") && !deckt(".ts-sp-blatt", "#ts-stage")`, true, 300);
-        const zeiten = `alle(".ts-sp-blatt label").filter(l => /Vortragszeit|verstrichen|vergangen/i.test(l.textContent) && l.offsetParent).length`;
-        await gleich("die Vortragszeiten sind mit dem Finger zu haben", zeiten + " > 0", true, 0);
-        await ev(`q(".ts-sp-blatt-reset").scrollIntoView(); 1`); await gleich("alles zu treffen", `mitte(".ts-sp-blatt-reset")[4]`, true, 0);
-        await ev(`taste("A", "Escape")`);
+        await stelle(bb, hh); await ev(`geh("A", 3, 1)`); await schlaf(300); await tipp('[data-k="mehr"]');
+        await gleich("Mehr nennt nichts, was sonst schon ein Blatt hat", `["Notiz unter Folie", "Vortragszeiten", "Klassenuhr", "Finger malt", "Medien"].filter(t => zeile(t)).join()`, "", 300);
+        await tipp(`zeile("Ansicht")`);
+        await gleich(`Blatt frei von der Leiste ${bb}x${hh}`, `blatt() + (${auf})`, "ansichttrue", 300);
+        await ev(`q(".ts-sp-blattreset").scrollIntoView(); 1`); await gleich("alles zu treffen", `mitte(".ts-sp-blattreset")[4]`, true, 0);
+        await tipp('[data-k="uhr"]'); const zeiten = `zeile("Vortragszeit")`;
+        const vorher = await ev(`${zeiten}.getAttribute("aria-pressed")`); await tipp(zeiten);
+        await gleich("die Vortragszeiten sind mit dem Finger zu haben", `blatt() + ${zeiten}.getAttribute("aria-pressed")`, "uhr" + (vorher !== "true"), 300);
+        await tipp(zeiten); await ev(`taste("A", "Escape")`);
       }
     });
     await w.faelle("Notiz ohne halbe Zeile", 1, async () => {
@@ -443,17 +458,111 @@ async function zweites(nur, klagen) {
       for (let h = 700; h <= 760; h += 6) { await stelle(1180, h); await gleich("oben angeschnitten bei " + h, halb, 0, 300); }
       await ev(`taste("A", "S", { shiftKey: true })`);
     });
+    await w.faelle("Tafel mit Titel, Feld und Film mit Wort", 1, async () => {
+      await stelle(1180, 820); await ev(`geh("A", 3, 1)`); await schlaf(300);
+      await tipp('[data-k="tafel"]'); await schlaf(300); await tipp('[data-k="tname"]');
+      await gleich("die Tafel nennt Nummer und Titel ihrer Folie", `alle("#ts-sp-blatt small").map(e => e.textContent).join("|")`, "zu Folie 3|Drei", 500);
+      await ev(`frames.A.typstage.pult.blatt(false)`); await tipp('[data-k="tafel"]');
+      await ev(`geh("A", 4, 1)`); await schlaf(300); await tipp("#ts-stage .ts-textbox");
+      await gleich("die Größe des Felds heißt auch so", `["fkleiner", "fgroesser", "kleiner"].map(n => k(n).querySelector(".ts-sp-w") ? k(n).querySelector(".ts-sp-w").textContent : "").join()`, "Feld,Feld,", 500);
+      await tipp('[data-k="ffertig"]'); await ev(`geh("A", 2, 1)`);
+      await gleich("der Knopf der Medien", `k("mspiel").getAttribute("aria-label")`, "Abspielen / Anhalten", 800);
+      await tipp('[data-k="medien"]'); await gleich("das Blatt nennt den Film und seinen Knopf", `q(".ts-sp-medium span").textContent + "|" + q(".ts-sp-medium button").getAttribute("aria-label").replace(/^(Abspielen|Anhalten)$/, "Knopf")`, "Film|Knopf", 800);
+      await ev(`frames.A.typstage.pult.blatt(false)`);
+    });
     await w.faelle("Felder", 1, async () => {
       await stelle(1180, 820); await ev(`geh("A", 4, 1)`); await schlaf(300);
-      const gross = `alle('.ts-sp-notizknopf[data-um]').filter(k => k.getClientRects().length).length + alle(".ts-tb-leiste button").filter(k => /^A/.test(k.textContent) && k.getClientRects().length).length`;
-      await gleich("in Ruhe ein Paar A", gross, 2, 0); await tipp("#ts-stage .ts-textbox"); await gleich("auch im Textfeld nur eines", gross, 2, 500);
-      await tipp(".ts-sp-fertig"); await ev(`geh("A", 1, 1); taste("A", "t")`); await gleich("Minutenfeld", `da(".ts-sp-uhrfeld")`, true, 500);
+      const gross = `["kleiner", "groesser", "fkleiner", "fgroesser"].filter(n => da('[data-k="' + n + '"]')).join()`;
+      await gleich("in Ruhe nur das Paar A der Notiz", gross, "kleiner,groesser", 0); await tipp("#ts-stage .ts-textbox"); await gleich("im Textfeld dazu das des Felds", gross, "kleiner,groesser,fkleiner,fgroesser", 500);
+      await tipp('[data-k="ffertig"]'); await ev(`geh("A", 1, 1); taste("A", "t")`); await gleich("Minutenfeld", `da(".ts-sp-uhrfeld")`, true, 500);
       const m = await ev(`mitte("#ts-stage")`);
-      await b.ruf("Input.dispatchMouseEvent", { type: "mousePressed", x: m[0], y: m[1], button: "left", buttons: 1, clickCount: 1 });
-      await gleich("ein Griff auf die Folie schließt es", `da(".ts-sp-uhrfeld")`, false, 300);
-      await b.ruf("Input.dispatchMouseEvent", { type: "mouseReleased", x: m[0], y: m[1], button: "left", buttons: 0, clickCount: 1 });
-      await gleich("Zielfeld mit Namen", `!!q("#ts-sp-ziel").getAttribute("aria-label")`, true, 0);
-      await gleich("Farben mit Namen", `alle(".ts-sp-tupf").map(t => t.getAttribute("aria-label")).join()`, "Schwarz,Rot,Blau,Grün", 0);
+      await tippAuf(m[0], m[1]); await bleibt("ein Griff auf die Folie lässt das Blatt stehen und startet nichts", `blatt() + ${uhr}`, "uhrfalse", 500);
+      await gleich("Zielfeld mit Namen", `!!q(".ts-sp-ziel").getAttribute("aria-label")`, true, 0);
+      await gleich("Farben mit Namen", `alle(".ts-sp-leiste .ts-sp-tupf").map(t => t.getAttribute("aria-label")).join()`, "Schwarz,Rot,Blau,Grün", 0);
+      await ev(`frames.A.typstage.pult.blatt(false)`);
+    });
+  } finally { await w.ende(); klagen.push(...w.klagen); }
+}
+
+// Das Pult auf dem Handy, mit dem Finger: Es gibt keine Eingabetaste, und der
+// Haken der Bildschirmtastatur nimmt einem Feld nur den Fokus.
+async function handy(nur, klagen) {
+  const w = await weiche({ name: "handy", helfer: HELFER, browser: arg("--browser") || undefined, nur, deck: `#import "@preview/typstage:0.6.0": *
+#set text(lang: "de")
+#show: presentation.with(title: [Handy])
+#let wurf = collection("Würfe", fields: range(1, 7), groups: 7, total: 80)
+
+== Eins
+#data-table(wurf)
+
+== Zwei
+Text.
+
+== Drei
+Text.
+` });
+  const { ev, b, gleich, bleibt } = w;
+  const stelle = async (x, y) => {
+    await b.ruf("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+    await b.ruf("Emulation.setDeviceMetricsOverride", { width: 1600, height: 1200, deviceScaleFactor: 1, mobile: true });
+    await ev(`frames.A.frameElement.style.cssText = "position:fixed;left:0;top:0;border:0;z-index:9;width:${x}px;height:${y}px"`); await schlaf(400);
+  };
+  const tipp = async (s) => {
+    const js = s.startsWith("zeile") ? s : `q(${JSON.stringify(s)})`; await schlaf(420);
+    const m = await ev(`${js}.scrollIntoView({ block: "nearest" }), mitte(${js})`);
+    if (!m || !m[4]) { w.klage("nicht zu treffen: " + s); return; }
+    await b.ruf("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: m[0], y: m[1] }] });
+    await b.ruf("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); await schlaf(200);
+  };
+  const uhr = `uhrzeit()`, auf = `blatt()`, wert = `q(".ts-sp-uhrfeld").value`, UHR = '[data-k="uhr"]', los = `zeile("Starten")`;
+  try {
+    for (const [name, x, y] of [["Handy", 424, 790], ["kleines Handy", 375, 667], ["Handy quer", 844, 390], ["iPad", 820, 1180]]) await w.faelle(name + ": Klassenuhr mit dem Finger", 1, async () => {
+      await stelle(x, y);
+      await tipp(UHR);
+      await gleich("das Blatt ist offen", auf, "uhr", 500);
+      await gleich("ohne Bildschirmtastatur", `frames.A.document.activeElement === q(".ts-sp-uhrfeld")`, false, 0);
+      await tipp('[aria-label="+1 min"]'); await gleich("eine mehr", wert, "6", 300);
+      await tipp('[aria-label="−1 min"]'); await tipp('[aria-label="−1 min"]'); await gleich("zwei weniger", wert, "4", 300);
+      await tipp(".ts-sp-uhrfeld"); await gleich("getippt wird im Feld", `frames.A.document.activeElement === q(".ts-sp-uhrfeld")`, true, 300);
+      await ev(`q(".ts-sp-uhrfeld").value = "12"; q(".ts-sp-uhrfeld").dispatchEvent(new frames.A.Event("input", { bubbles: true })); q(".ts-sp-uhrfeld").blur()`);
+      await bleibt("der Haken der Tastatur verwirft nichts", `${auf} + " " + ${wert}`, "uhr 12", 400);
+      await gleich("nichts gekürzt", `alle("#ts-sp-blatt button").filter(k => k.scrollWidth > k.clientWidth + 1 || k.getBoundingClientRect().height < 43.9).map(k => k.textContent).join()`, "", 0);
+      await tipp(los); await gleich("sie läuft", `/^1[12]:/.test(${uhr})`, true, 1500);
+      await gleich("auch im Saal", `wand()`, true, 1000);
+      await tipp(`zeile("Beenden")`); await gleich("beendet", `wand()`, false, 1000);
+      await tipp(UHR); await gleich("derselbe Knopf schließt es", auf, "", 500);
+      await gleich("und startet nichts", `wand()`, false, 300);
+      await ev(`frames.A.typstage.pult.blatt("uhr"); q(".ts-sp-uhrfeld").value = "5"; q(".ts-sp-uhrfeld").dispatchEvent(new frames.A.Event("input", { bubbles: true })); frames.A.typstage.pult.blatt(false)`);
+    });
+    for (const [x, y] of [[424, 790], [375, 667], [390, 844]]) await w.faelle(`Leiste ${x}x${y}`, 1, async () => {
+      await stelle(x, y); await ev(`geh("A", 2, 1)`); await schlaf(500);
+      if (!await ev(`istAn("stift")`)) await tipp('[data-k="stift"]');
+      // Neben den Farben muss zu sehen sein, dass diese Folie Werte sammelt.
+      await gleich("alle Knöpfe ganz im Bild", `alle(".ts-sp-leiste button").filter(k => { const r = k.getBoundingClientRect(), t = q(".ts-sp-leiste").getBoundingClientRect(); return r.right > t.right + 1 || r.left < t.left - 1 || r.bottom > t.bottom + 1 || r.width < 43.9; }).map(k => k.textContent || k.className).join()`, "", 500);
+      await gleich("Werte steht da", `da('[data-k="werte"]') + k("werte").textContent + k("werte").disabled`, "true0/7Wertefalse", 0);
+    });
+    await w.faelle("nur Berührung: keine Tasten, Vorschau ohne Rand", 1, async () => {
+      for (const [x, y] of [[424, 790], [844, 390]]) {
+        await stelle(x, y); await ev(`geh("A", 2, 1)`); await schlaf(400);
+        await gleich("die kleine Vorschau hat das Maß der Folie " + x, `(function () { var r = q(".ts-sp-vorbild").getBoundingClientRect(), f = q("#ts-stage").getBoundingClientRect(); return r.height > 30 && Math.abs(r.width - r.height * f.width / f.height) < 1.5; })()`, true, 500);
+      }
+      await tipp('[data-k="mehr"]');
+      await gleich("ohne Tastatur keine Tasten", `alle("#ts-sp-blatt kbd").length > 3 && alle("#ts-sp-blatt kbd").every(t => !t.getClientRects().length)`, true, 300);
+    });
+    await w.faelle("Stunde als PDF: bis hier und wieder alle", 1, async () => {
+      await stelle(424, 790);
+      // Der Umfang steht fest da, gewählt sieht aus wie überall; Wählen allein druckt nichts.
+      const umfang = `alle('#ts-sp-blatt .ts-sp-seg [data-t]').map(k => (k.getAttribute("aria-pressed") === "true" ? "*" : "") + k.textContent).join(" | ")`, teil = (t) => tipp(`#ts-sp-blatt .ts-sp-seg [data-t="${t}"]`);
+      const los = `(function () { var k = q("#ts-sp-blatt .ts-kl-druck"); return k.textContent + " " + k.disabled; })()`;
+      await ev(`frames.A.typstage.klasse.neu("7a")`); await gleich("Klasse", `frames.A.typstage.klasse.stand().k`, "7a", 3000);
+      await ev(`geh("A", 3, 1)`); await tipp('[data-k="mehr"]'); await tipp(`zeile("Stunde als PDF")`); await schlaf(400);
+      await gleich("anfangs alles", umfang, "*Alle Folien | Bis Folie 3", 500);
+      await gleich("und darunter die Tat", los, "Drucken / als PDF sichern false", 0);
+      await teil("bis"); await gleich("bis hier", umfang, "Alle Folien | *Bis Folie 3", 1500);
+      await teil("alle"); await gleich("wieder alle", umfang, "*Alle Folien | Bis Folie 3", 1500);
+      await teil("bis"); await gleich("und noch einmal bis hier", umfang, "Alle Folien | *Bis Folie 3", 1500);
+      await ev(`geh("A", 2, 1)`); await gleich("weiter vorn geht auch nur bis hier", umfang, "Alle Folien | *Bis Folie 3 | Nur bis hier (2)", 1500);
+      await teil("hier"); await gleich("dann gilt das", umfang, "Alle Folien | *Bis Folie 2", 1500);
     });
   } finally { await w.ende(); klagen.push(...w.klagen); }
 }
@@ -461,6 +570,6 @@ async function zweites(nur, klagen) {
 (async () => {
   const nur = arg("--nur") || "", klagen = [];
   // Nacheinander sparsam, nebeneinander schnell: Jede Sprache hat ihren eigenen Browser.
-  await Promise.all(["de", "en", "fr"].map(s => laeufe(s, nur, klagen)).concat(zweites(nur, klagen)));
+  await Promise.all(["de", "en", "fr"].map(s => laeufe(s, nur, klagen)).concat(zweites(nur, klagen), handy(nur, klagen)));
   urteil("Pult-Bedienung", klagen, "getippt, gezogen und getastet, quer und hoch");
 })().catch(e => { console.error(e); process.exit(1); });

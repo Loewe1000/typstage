@@ -183,8 +183,10 @@ const lage = `JSON.stringify((function(){
                   + danach + ") -- der Befehl reist im Zustandskanal mit");
     }
     // ── 7: die Taste steht in der Leiste ──────────────────────────────────
+    // Die Tastentafel ist ein Blatt und wird erst beim Öffnen gebaut.
     const leiste = await pult.ev(`(function(){
-      var k = document.querySelectorAll(".ts-sp-hilfe kbd, .ts-sp-kappe");
+      typstage.pult.blatt("tasten");
+      var k = document.querySelectorAll('#ts-sp-blatt[data-name="tasten"] .ts-sp-kappe');
       return Array.prototype.map.call(k, function(e){ return e.textContent; }).join(" ");
     })()`);
     if (String(leiste).split(/\s+/).indexOf("a") < 0) {

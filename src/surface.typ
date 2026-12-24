@@ -239,7 +239,7 @@
       place(top + left, rect(width: 100%, height: 100%, inset: 0pt, outset: 0pt,
                              fill: t.paper, stroke: none))
       style(context tafel-raster(e.at("grund", default: "leer"), geo, t))
-      place(top + left, striche-satz(striche, erg.at("format", default: none), geo))
+      place(top + left, striche-satz(striche, erg.at("format", default: none), geo, grund: t.paper))
       am-ende(bottom, margins(geo), dy: -13pt * k, context {
         let wort = text(size: 12pt * k, fill: t.muted,
           (if zahl != none { str(zahl) + " + " }) + doc-word("board") + [ ] + str(i + 1))
@@ -359,8 +359,9 @@
 /// Was eine Klasse auf die Fläche `name` gezeichnet hat, auf Papier.
 ///
 /// Der Kameraausschnitt `k` zählt hier nicht: Ein Strich auf einer Fläche ist
-/// in ihren eigenen Maßen gespeichert, die Kamera ändert daran nichts.
-#let striche-in(name) = {
+/// in ihren eigenen Maßen gespeichert, die Kamera ändert daran nichts. `grund`
+/// ist die Farbe darunter, siehe `striche-satz`.
+#let striche-in(name, grund) = {
   let stand = ergaenzung-stand.get()
   if stand == none or name == none { return none }
   let hier = stand.striche.at(name, default: ())
@@ -369,7 +370,7 @@
   // wirkliche Maß täte dasselbe, ist beim Messen aber null oder ohne Ende.
   place(top + left, block(..nackt, align(top + left,
     striche-satz(hier.map(s => s + (k: (0, 0, 1, 1))), (1, 1),
-                 (width: 1pt, height: 1pt)))))
+                 (width: 1pt, height: 1pt), grund: grund))))
 }
 
 /// Die Marke, an der die Seiten am Ende sehen, dass es die Fläche noch gibt.
@@ -494,7 +495,7 @@
                 loesung-merken(solution, zu: hier.name, wer: "ink-area(solution: …)",
                   titel: if name == none { doc-word("ink-area") + [ ] + str(hier.nr) })
               }
-              striche-in(hier.name)
+              striche-in(hier.name, boden)
             }
           })
         }) <ts-ink-area>]

@@ -87,8 +87,8 @@ const { starte, schlaf } = require("./decklauf/cdp.js");
 const path = require("path");
 
 // Seit 0.6.0 ist der Stift ein Schalter: gewählt schreibt er, sonst zeigt man.
-const waehle = (n) => "(function (n) { var k = document.querySelector('.ts-sp-wz[data-wz=\"stift\"]');"
-  + " if ((k.dataset.an === '1') !== (n === 'stift')) k.click(); })('" + n + "')";
+const waehle = (n) => "(function (n) { var k = document.querySelector('.ts-sp-fk[data-k=stift]');"
+  + " if ((k.getAttribute('aria-pressed') === 'true') !== (n === 'stift')) k.click(); })('" + n + "')";
 
 const WURZEL = path.resolve(__dirname, "..", "..");
 const arg = (n, v) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : v; };

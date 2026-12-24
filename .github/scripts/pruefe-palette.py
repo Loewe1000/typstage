@@ -80,7 +80,7 @@ PAARE = [
     ("--sp-marke",       "--sp-privat",        4.5, "„nur hier sichtbar“"),
     ("--sp-satz",        "--sp-tafel",         4.5, "Satz auf dem Blatt"),
     ("--sp-leise",       "--sp-tafel",         4.5, "leiser Satz auf dem Blatt"),
-    ("--sp-satz",        "--sp-tafel-zeile",   4.5, "Knopf auf dem Blatt"),
+    ("--sp-satz",        "--sp-ruhig",         4.5, "Knopf auf dem Blatt"),
     ("--sp-grund",       "--sp-satz",          4.5, "die umgedrehte Pille: schwarz"),
     # Die Werkzeugleiste. Das gewaehlte Werkzeug ist eine ruhige Flaeche mit
     # Satzfarbe und einer staerkeren Kante unten -- kein weisser Klotz mehr.

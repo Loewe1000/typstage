@@ -99,8 +99,8 @@ const buehne = async (w) => JSON.parse(await w.ev(BUEHNE));
 const lies = async (w) => JSON.parse(await w.ev(PUNKT));
 // Der Stift ist ein Schalter: gewählt schreibt er, sonst zeigt man.
 const werkzeug = (w, n) => w.ev(
-  "(function (n) { var k = document.querySelector('.ts-sp-wz[data-wz=\"stift\"]');"
-  + " if ((k.dataset.an === '1') !== (n === 'stift')) k.click(); })('" + n + "')");
+  "(function (n) { var k = document.querySelector('.ts-sp-fk[data-k=stift]');"
+  + " if ((k.getAttribute('aria-pressed') === 'true') !== (n === 'stift')) k.click(); })('" + n + "')");
 
 // Gruen ist nur, wer bis zum Urteil kommt. Endet node, weil nichts mehr zu
 // tun ist -- etwa weil der Browser mitten im Lauf starb und eine Zusage nie

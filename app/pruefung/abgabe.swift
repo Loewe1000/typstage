@@ -22,13 +22,16 @@ let abgabeAbschnitte: [(String, @MainActor () async -> Void)] =
 
 /// Griffe am Pult: gedrückt wird, was auf dem Schirm steht, nicht die Schnittstelle.
 private let griffe = """
-function knopf(t){return [].filter.call(document.querySelectorAll('#ts-speaker button'),function(b){return b.getClientRects().length&&b.textContent.trim().indexOf(t)===0})[0]}
-function blatt(){var b=document.querySelector('.ts-sp-werte');return b&&!b.hidden?b:null}
-function drueck(t){var b=knopf(t)||document.querySelector('.ts-sp-werte [data-t="'+t+'"]');if(!b)return 'fehlt: '+t;if(b.disabled)return 'gesperrt: '+t;b.click();return 'ja'}
-function auf(){if(!blatt())drueck('Werte');return drueck('b:uebersicht')}
-function zeile(){var z=blatt()&&blatt().querySelector('.ts-sl-zeile');return z?[].map.call(z.children,function(x){return x.textContent}).join(' | '):'nichts'}
-function saetze(){return blatt()?[].map.call(blatt().querySelectorAll('.ts-sp-wsatz'),function(x){return x.textContent}).join(' | '):''}
-function reihe(t){var l=[].filter.call(blatt()?blatt().querySelectorAll('.ts-sp-wzeile'):[],function(z){return z.textContent.indexOf(t)===0})[0];return l?l.textContent:''}
+function knopf(t){var da=function(b){return !!b&&b.getClientRects().length>0},k=document.querySelector(t==='Werte'?'[data-k=werte]':'[data-k=ergebnis]');
+  if(t==='Werte')return da(k)?k:undefined;
+  if(/^Ergebnis/.test(t))return da(k)&&(k.getAttribute('aria-pressed')==='true')===/verbergen/.test(t)?k:undefined;
+  return [].filter.call(document.querySelectorAll('#ts-sp-blatt button'),function(b){return da(b)&&b.textContent.trim().indexOf(t)===0})[0]}
+function blatt(){var b=document.querySelector('#ts-sp-blatt:not([hidden]) .ts-sp-werte');return b&&!b.hidden?b:null}
+function drueck(t){var b=t==='zu'?document.querySelector('.ts-sp-blattzu'):/^w-/.test(t)?document.querySelector('.ts-sp-werte [data-k='+t+']'):knopf(t)||document.querySelector('.ts-sp-werte [data-t="'+t+'"]');if(!b)return 'fehlt: '+t;if(b.disabled)return 'gesperrt: '+t;b.click();return 'ja'}
+function auf(){return blatt()?'ja':drueck('Werte')}
+function fuss(){return blatt()?['w-ipads','w-qr'].map(function(k){k=blatt().querySelector('[data-k='+k+']');return k.disabled?'blass':k.getAttribute('aria-pressed')==='true'?'an':'aus'}).join(' '):'nichts'}
+function satz(){var p=blatt()&&document.querySelector('#ts-sp-blatt .ts-sp-wsatz');return p?p.textContent:''}
+function reihe(g){var z=blatt()&&blatt().querySelector('.ts-sp-wzeile[data-id="g:'+g+'"]');return z?z.lastChild.getAttribute('aria-label')||'':'fehlt'}
 """
 @MainActor private func pult(_ v: WKWebView, _ was: String) async -> String {
     await js(v, "(function(){\(griffe);return (\(was))})()")
@@ -160,8 +163,8 @@ private func mit(_ erste: Int) -> [String] { ["\(erste)", "\(27 - erste)", "9", 
     let klassen = await js(p.stageView, "typstage.klasse.stand().k")
     pruefe(await pult(v, "auf()") == "ja", "das Werteblatt geht am iPad auf")
     await leg(v, "2-pult-quer-vorher")
-    pruefe(await pult(v, "zeile()") == "iPads sammeln", "dort steht der eine Knopf", await pult(v, "zeile()"))
-    _ = await pult(v, "drueck('iPads sammeln')")
+    pruefe(await pult(v, "fuss()") == "aus blass", "dort stehen „iPads sammeln“ und, noch blass, „QR-Code“", await pult(v, "fuss()"))
+    _ = await pult(v, "drueck('w-ipads')")
     pruefe(await bis(6, p.stageView, "!!(typstage.sammlung.lage()||{}).karte", "true"), "gedrückt: die Karte steht im Saal")
     let o = await ort(p), soll = "http://127.0.0.1:\(o.port)/\(o.code)"
     guard o.port != 0 else { weg(w); await zu(p); return }
@@ -171,7 +174,7 @@ private func mit(_ erste: Int) -> [String] { ["\(erste)", "\(27 - erste)", "9", 
         pruefe(ist == soll, "A9 \(was): der Code ist zu lesen", ist)
     }
     let text = await js(p.stageView, "document.getElementById('ts-einladung').innerText.replace(/\\s+/g,' ')")
-    pruefe(text.contains("127.0.0.1:\(o.port)") && text.replacingOccurrences(of: " ", with: "").hasSuffix(o.code), "A9 … und steht zum Abtippen daneben", text)
+    pruefe(text.contains("127.0.0.1:\(o.port)") && text.replacingOccurrences(of: " ", with: "").contains("Code" + o.code), "A9 … und steht zum Abtippen daneben", text)
     await leg(p.stageView, "1-buehne-karte-hell"); await leg(v, "3-pult-quer-karte")
 
     // Drei Gruppen geben ab.
@@ -189,7 +192,7 @@ private func mit(_ erste: Int) -> [String] { ["\(erste)", "\(27 - erste)", "9", 
     await a.groesse(1180, 820)
     _ = await b.waehle(1); await b.gib(mit(10)); _ = await b.liest("Angekommen")
     _ = await c.waehle(6)
-    pruefe(await pultBis(5, v, "zeile().indexOf('3 iPads · fehlt: 2, 4, 5, 6, 7')===0"), "das Pult nennt, wer fehlt", await pult(v, "zeile()"))
+    pruefe(await pultBis(5, v, "satz()==='3 iPads da. 5 Gruppen fehlen noch.'"), "das Pult sagt, wie viele fehlen", await pult(v, "satz()"))
     // Verdeckt: Kein Wert steht im Saal, auch nicht für Vorlesehilfen.
     let saal = "(function(){var t=[];document.querySelectorAll('#ts-stage *').forEach(function(x){if(/^(script|style)$/i.test(x.tagName))return;[].forEach.call(x.attributes,function(a){if(/^(aria-|title|alt|value)/.test(a.name))t.push(a.value)});[].forEach.call(x.childNodes,function(n){if(n.nodeType===3)t.push(n.data)})});return t.join('|')})()"
     let verdeckt = await js(p.stageView, saal)
@@ -212,43 +215,43 @@ private func mit(_ erste: Int) -> [String] { ["\(erste)", "\(27 - erste)", "9", 
     await a.gib(["10", "17"])
     pruefe(await a.liest("Die Lehrkraft hat euren Wert übernommen"), "die Gruppe ändert: das iPad sagt, dass der Wert vorn übernommen ist", await a.lage())
     pruefe(await wert(p, "g:3") == hand, "… und die Hand gilt weiter", await wert(p, "g:3"))
-    pruefe(await pultBis(4, v, "reihe('Gruppe 3').indexOf('wollte ändern')>=0"), "… am Pult steht es an der Gruppe", await pult(v, "reihe('Gruppe 3')"))
-    _ = await pult(v, "[drueck('b:eingabe'),drueck('e:g:3')].join()")
-    pruefe(await pultBis(2, v, "saetze().indexOf('wollte ändern: 10 · 17')>=0"), "… angetippt nennt es die Zahlen", await pult(v, "saetze()"))
-    _ = await pult(v, "auf()")
+    pruefe(await pultBis(4, v, "reihe(3).indexOf('iPad meldet')>=0"), "… am Pult steht es an der Gruppe", await pult(v, "reihe(3)"))
+    _ = await pult(v, "drueck('f:g:3:0')")
+    pruefe(await pultBis(2, v, "satz().indexOf('iPad meldet 10 · 17')>=0"), "… angetippt nennt es die Zahlen", await pult(v, "satz()"))
+    _ = await pult(v, "drueck('w-tippen')")
     await leg(a.s.v, "8-schueler-gesperrt")
 
     // Am iPad der Lehrkraft reißt das WLAN ab. Die Gruppen geben weiter ab.
     _ = await js(v, "(function(){window.NEU=1;var W=window.W=WebSocket,s=W.prototype.send;W.prototype.send=function(){window.WS=this;return s.apply(this,arguments)};return 1})()")
-    await warte(1.2)
+    pruefe(await bis(12, v, "window.WS ? 1 : 0", "1"), "das Pult funkt, die Leitung ist zu greifen")
     _ = await js(v, "(window.WebSocket=function(){return new W('ws://127.0.0.1:1/')},WS.close(),1)")
-    _ = await bis(4) { delegate.remote.connectedCount == 0 }
+    pruefe(await bis(4) { delegate.remote.connectedCount == 0 }, "… und ist getrennt", "\(delegate.remote.connectedCount)")
     await c.gib(mit(13))
     pruefe(await c.liest("Angekommen (Gruppe 6)"), "Pult ohne WLAN: die Abgabe kommt trotzdem an", await c.lage())
     // Sofort gedrückt, bevor das Pult den Abriss bemerkt: Es nimmt das wieder zurück.
-    _ = await pult(v, "drueck('QR-Code an')")
-    pruefe(await pultBis(9, v, "/^gesperrt/.test(drueck('QR-Code an'))&&!document.getElementById('ts-einladung')"), "… am Pult ist „QR-Code an“ gesperrt, und dort steht auch keine Karte", await pult(v, "zeile()"))
+    _ = await pult(v, "drueck('w-qr')")
+    pruefe(await pultBis(9, v, "fuss()==='blass blass'&&/^gesperrt/.test(drueck('w-qr'))&&!document.getElementById('ts-einladung')"), "… am Pult ist „QR-Code“ gesperrt, und dort steht auch keine Karte", await pult(v, "fuss()"))
     await leg(v, "9-pult-ohne-wlan")
     _ = await js(v, "(window.WebSocket=W,1)")
-    pruefe(await pultBis(15, v, "zeile().indexOf('fehlt: 2, 4, 5, 7')>=0"), "… wieder da: Das Pult weiß, was inzwischen ankam", await pult(v, "zeile()"))
+    pruefe(await pultBis(15, v, "satz().indexOf('Es fehlen die Gruppen 2, 4, 5, 7.')>=0"), "… wieder da: Das Pult weiß, was inzwischen ankam", await pult(v, "satz()"))
     let danach = await ort(p).code
     pruefe(await js(v, "window.NEU") == "1" && danach == o.code, "… ohne neu zu laden, dieselbe Sammlung")
     pruefe(await js(p.stageView, "document.getElementById('ts-einladung') ? 1 : 0") == "0", "… und kein QR-Code springt verspätet auf den Beamer")
-    pruefe(await pultBis(5, v, "drueck('QR-Code an')==='ja'"), "… und der Knopf geht wieder")
+    pruefe(await pultBis(5, v, "fuss()==='an aus'&&drueck('w-qr')==='ja'"), "… und der Knopf geht wieder")
     pruefe(await bis(3, p.stageView, "document.getElementById('ts-einladung') ? 1 : 0", "1"), "… jetzt steht die Karte wieder da")
-    _ = await pult(v, "drueck('QR-Code aus')")
+    _ = await pult(v, "drueck('w-qr')")
 
     // Lösen: Die Nummer wird frei, der Wert bleibt, dieses Gerät bekommt sie nicht wieder.
     _ = await js(v, "typstage.sammlung.loese('wurf','6')")
-    pruefe(await c.liest("Gruppe 6 geht auf diesem iPad nicht mehr"), "„iPad lösen“ erreicht das iPad", await c.lage())
+    pruefe(await c.liest("Gruppe 6 geht auf diesem iPad nicht mehr"), "„iPad freigeben“ erreicht das iPad", await c.lage())
     pruefe(await wert(p, "g:6") == mit(13).joined(separator: ","), "… der Wert bleibt", await wert(p, "g:6"))
     let d = Kind(o.port, o.code)
     _ = await d.waehle(6); await d.gib(mit(14))
-    pruefe(await d.liest("Angekommen (Gruppe 6)"), "… ein anderes iPad macht mit der Nummer weiter", await d.lage())
+    pruefe(await d.liest("Angekommen (Gruppe 6)"), "… ein anderes iPad macht mit der Nummer weiter", await d.lage() + " / " + (await d.seite()))
     pruefe(await wert(p, "g:6") == mit(14).joined(separator: ","), "… und ersetzt den Wert", await wert(p, "g:6"))
     // Von Hand daneben, die Gruppe ohne iPad.
     _ = await js(v, "typstage.sammlung.setze('wurf',{g:'2',roh:{'1':'20','2':'20','3':'10','4':'10','5':'10','6':'10'}})")
-    pruefe(await pultBis(4, v, "zeile().indexOf('fehlt: 4, 5, 7')>=0"), "eine Gruppe auf Zuruf, in derselben Sammlung", await pult(v, "zeile()"))
+    pruefe(await pultBis(4, v, "satz().indexOf('Es fehlen die Gruppen 4, 5, 7.')>=0"), "eine Gruppe auf Zuruf, in derselben Sammlung", await pult(v, "satz()"))
     await leg(v, "9-pult-quer-laeuft")
     w.setContentSize(NSSize(width: 820, height: 1180)); await warte(0.6)
     await leg(v, "9-pult-hoch-laeuft")
@@ -287,6 +290,10 @@ private func mit(_ erste: Int) -> [String] { ["\(erste)", "\(27 - erste)", "9", 
     _ = await pult(v, "auf()")
     let gedrueckt = await pult(v, "drueck('Ergebnis zeigen')")
     pruefe(gedrueckt == "ja", "„Ergebnis zeigen“ am iPad", gedrueckt)
+    // Es fehlen noch Gruppen: Erst fragt das Pult, und solange bleibt alles.
+    let gefragt = await pult(v, "document.querySelector('.ts-sp-nachfrage p').textContent")
+    pruefe(gefragt.contains("fehlen noch"), "… fragt, solange Gruppen fehlen", gefragt)
+    _ = await pult(v, "document.querySelector('.ts-sp-nachfrage [data-t=ja]').click()")
     pruefe(await a.liest("Geschlossen", 8), "… das Schüler-iPad liest „Geschlossen“", await a.lage())
     pruefe(await a.s.js("localStorage.length") == "0", "… und hat nichts behalten")
     pruefe(await js(p.stageView, "typstage.sammlung.stand('wurf').gezeigt") == "true", "… der Saal zeigt das Ergebnis")
@@ -433,12 +440,12 @@ private func mit(_ erste: Int) -> [String] { ["\(erste)", "\(27 - erste)", "9", 
     _ = await bis(6, q.stageView, "!!(typstage.sammlung.lage()||{}).code", "true")
     let o3 = await ort(q)
     pruefe(o3.port != 0 && o3.code != o2.code, "zweite Präsentation: sammelt mit eigenem Code")
-    pruefe(await pultBis(5, mac, "saetze().indexOf('Sammlung beendet')>=0 && zeile().indexOf('Weiter sammeln')>=0"), "… am Pult der ersten: „Sammlung beendet“ und „Weiter sammeln“", await pult(mac, "zeile()+' | '+saetze()"))
+    pruefe(await pultBis(5, mac, "satz().indexOf('Sammeln ist beendet.')===0 && fuss()==='aus blass'"), "… am Pult der ersten: „Sammeln ist beendet“, und „iPads sammeln“ geht wieder", await pult(mac, "fuss()+' | '+satz()"))
     pruefe(await h.liest("Geschlossen", 9), "… ihr iPad liest „Geschlossen“", await h.lage())
     pruefe(await wert(p, "g:4") == mit(11).joined(separator: ","), "… ihr Wert bleibt", await wert(p, "g:4"))
     let i = Kind(o3.port, o3.code)
     _ = await i.waehle(7); await i.gib(mit(8))
-    pruefe(await i.liest("Angekommen (Gruppe 7)"), "… die zweite nimmt an", await i.lage())
+    pruefe(await i.liest("Angekommen (Gruppe 7)"), "… die zweite nimmt an", await i.lage() + " / " + (await i.seite()))
     let fremd = await wert(p, "g:7"), eigen = await wert(q, "g:7")
     pruefe(fremd == "-" && eigen == mit(8).joined(separator: ","), "… und nur sie bekommt den Wert", "\(fremd) / \(eigen)")
     await zu(p)
@@ -449,12 +456,12 @@ private func mit(_ erste: Int) -> [String] { ["\(erste)", "\(27 - erste)", "9", 
     _ = await pult(vq, "auf()")
     q.webViewDidClose(q.stageView)
     pruefe(await i.liest("Geschlossen", 9), "A8 Bühne zu: das iPad liest „Geschlossen“", await i.lage())
-    pruefe(await pultBis(4, vq, "saetze().indexOf('Sammlung beendet')>=0"), "A8 … das Pult sagt „Sammlung beendet“", await pult(vq, "saetze()"))
+    pruefe(await pultBis(4, vq, "satz().indexOf('Sammeln ist beendet.')===0"), "A8 … das Pult sagt „Sammeln ist beendet“", await pult(vq, "satz()"))
     _ = await js(vq, "typstage.sammlung.setze('wurf',{g:'1',roh:{'1':'80'}})")
     pruefe(await bis(4, q.stageView, "((typstage.pruef.klasse().dok.sammlungen.wurf.eintraege['g:1']||{}).roh||{})['1']", "80"), "A8 … und Eintippen geht weiter")
-    _ = await pult(vq, "drueck('Weiter sammeln')"); await warte(0.8)
-    let ohne = await pult(vq, "zeile()+' | '+saetze()")
-    pruefe(ohne.contains("Weiter sammeln") && ohne.contains("Sammlung beendet") && !ohne.contains("Netz"), "A8 … ohne Bühne geht keine auf, und das Pult schiebt es nicht aufs Netz", ohne)
+    _ = await pult(vq, "drueck('w-ipads')"); await warte(0.8)
+    let ohne = await pult(vq, "fuss()+' | '+satz()")
+    pruefe(ohne.hasPrefix("aus blass") && ohne.contains("Sammeln ist beendet") && !ohne.contains("Netz"), "A8 … ohne Bühne geht keine auf, und das Pult schiebt es nicht aufs Netz", ohne)
     await zu(q)
     // A8 Fenster zu, mitten im Sammeln.
     let q2 = await oeffne("abgabe-dunkel.html")

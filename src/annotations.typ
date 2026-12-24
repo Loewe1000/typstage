@@ -9,6 +9,7 @@
                          plain-text, step-cursor)
 #import "config.typ": doc-word
 #import "themes.typ": font-args
+#import "palettes.typ": contrast
 
 // ── Folienschlüssel ─────────────────────────────────────────────────────────
 
@@ -169,8 +170,11 @@
       and s.f.match(regex("^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$")) != none
       and zahl(s.at("w", default: 1)) and s.at("w", default: 1) > 0)
     let k = if gut { s.at("k", default: (0, 0, 1, 1)) }
+    let ab = if gut { s.at("ab", default: ()) }
     if (not gut or type(k) != array or k.len() != 4 or not k.all(zahl)
-        or k.at(2) <= 0 or k.at(3) <= 0) {
+        or k.at(2) <= 0 or k.at(3) <= 0
+        or type(ab) != array or not ab.all(n => type(n) == int and n > 0 and 2 * n < s.p.len())
+        or not zahl(s.at("m", default: 0)) or not zahl(s.at("r", default: 0))) {
       faul("the stroke " + repr(if type(s) == dictionary { s.at("i", default: none) })
            + " is broken")
     }
@@ -289,31 +293,43 @@
 ///
 /// Gezeichnet wurde in `format`, der Bühne von damals. Hat das Deck heute ein
 /// anderes Maß, werden die Striche eingepasst und nicht verzerrt.
-#let striche-satz(striche, format, geo) = pdf.artifact(context {
+///
+/// Der Textmarker (`m: 1`) liegt unter den Stiften und mischt sich mit der Folie:
+/// auf hellem `grund` malnehmend, auf dunklem aufhellend mit abgedunkelter Farbe,
+/// nach derselben Rechnung wie im Browser. Typst mischt nicht selbst, übernimmt
+/// es aber aus einem SVG. Alle Marker stehen in einer Gruppe, sonst dunkelten sie
+/// einander nach.
+#let striche-satz(striche, format, geo, grund: white) = pdf.artifact(context {
   let breit = geo.width.to-absolute()
   let hoch = geo.height.to-absolute()
   let (w0, h0) = if format == none { (breit, hoch) } else { format.map(x => x * 1pt) }
   let f = calc.min(breit / w0, hoch / h0)
   let dx = (breit - w0 * f) / 2
   let dy = (hoch - h0 * f) / 2
-  for s in striche {
+  let hell = contrast(grund, rgb("#1c1d20")) >= contrast(grund, white)
+  let marker = ()
+  let stifte = for s in striche {
     // `k` ist der Ausschnitt, den die Kamera beim Zeichnen zeigte, in
     // Bruchteilen der Bühne. Auf Papier steht die ganze Folie, also zurück.
     let (kx, ky, kb, kh) = s.at("k", default: (0, 0, 1, 1))
     let x = 0
     let y = 0
-    let punkte = ()
+    // Vor jedem Punkt aus `ab` ging der Radierer hindurch.
+    let ab = s.at("ab", default: ())
+    let stuecke = ((),)
     for i in range(0, s.p.len(), step: 2) {
       x += s.p.at(i)
       y += s.p.at(i + 1)
-      punkte.push((dx + (kx * w0 + x * 0.1pt * kb) * f,
-                   dy + (ky * h0 + y * 0.1pt * kh) * f))
+      if calc.quo(i, 2) in ab { stuecke.push(()) }
+      stuecke.last().push((dx + (kx * w0 + x * 0.1pt * kb) * f,
+                           dy + (ky * h0 + y * 0.1pt * kh) * f))
     }
     let dick = s.at("w", default: 3.2) * 1pt * kb * f
     let farbe = rgb(s.f)
+    if s.at("m", default: 0) == 1 { marker.push((farbe, dick, stuecke)); continue }
     // Nur der Strich, ohne Saum darunter: Zu sehen ist er durch seine Farbe,
     // auf Papier wie auf der Bühne.
-    place(top + left, if punkte.len() == 1 {
+    for punkte in stuecke { place(top + left, if punkte.len() == 1 {
       // Ein Tupfer: ein i-Punkt, ein Malpunkt.
       move(dx: punkte.first().first() - dick / 2, dy: punkte.first().last() - dick / 2,
            circle(radius: dick / 2, inset: 0pt, outset: 0pt, fill: farbe, stroke: none))
@@ -321,8 +337,34 @@
       curve(fill: none, stroke: (paint: farbe, thickness: dick, cap: "round",
                                  join: "round", dash: none),
             curve.move(punkte.first()), ..punkte.slice(1).map(q => curve.line(q)))
-    })
+    }) }
   }
+  if marker.len() > 0 {
+    // Das Bild ist genau so groß wie die Marker und zählt ab seiner Ecke: `str`
+    // schreibt vor negative Zahlen „−“ (U+2212), das liest kein SVG.
+    let rand = calc.max(..marker.map(m => m.at(1))) / 2 + 0.5pt
+    let alle = marker.map(m => m.at(2).join()).join()
+    let (xs, ys) = (alle.map(p => p.at(0)), alle.map(p => p.at(1)))
+    let (x0, y0) = (calc.min(..xs) - rand, calc.min(..ys) - rand)
+    let (b, h) = (calc.max(..xs) + rand - x0, calc.max(..ys) + rand - y0)
+    let z(l) = str(calc.round(l.pt(), digits: 2))
+    let wege = marker.map(((farbe, dick, stuecke)) => {
+      let farbe = if hell { farbe } else {
+        rgb(..farbe.components(alpha: false).map(x => x * 34%))
+      }
+      ("<path stroke='" + farbe.to-hex() + "' stroke-width='" + z(dick) + "' d='"
+        + stuecke.map(t => "M" + (if t.len() == 1 { t + t } else { t })
+            .map(p => z(p.at(0) - x0) + "," + z(p.at(1) - y0)).join(" L")).join(" ")
+        + "'/>")
+    })
+    place(top + left, dx: x0, dy: y0, image(bytes(
+      "<svg xmlns='http://www.w3.org/2000/svg' width='" + z(b) + "' height='" + z(h)
+      + "' viewBox='0 0 " + z(b) + " " + z(h) + "'><g style='mix-blend-mode:"
+      + (if hell { "multiply" } else { "screen" })
+      + "' fill='none' stroke-linecap='round' stroke-linejoin='round'>" + wege.join()
+      + "</g></svg>"), format: "svg", width: b, height: h))
+  }
+  stifte
 })
 
 /// Wie weit Striche von der Ecke ihres Trägers nach rechts und unten reichen.
@@ -342,10 +384,10 @@
 }
 
 /// Was auf der Folie mit diesem Schlüssel gezeichnet wurde, oder `none`.
-#let striche-auf(erg, schluessel, geo) = {
+#let striche-auf(erg, schluessel, geo, grund: white) = {
   if erg == none { return none }
   let hier = gueltige-striche(erg).filter(s => s.an == "folie:" + schluessel)
-  if hier.len() > 0 { striche-satz(hier, erg.at("format", default: none), geo) }
+  if hier.len() > 0 { striche-satz(hier, erg.at("format", default: none), geo, grund: grund) }
 }
 
 // ── Was keinen Platz mehr hat ───────────────────────────────────────────────
@@ -468,7 +510,7 @@
                          (geo.height.to-absolute() - kopf - 12pt * k) / h)
         place(top + left, dx: 24pt * k, dy: kopf, striche-satz(
           striche.map(s => s + (k: (0, 0, 1, 1))), (w / 1pt, h / 1pt),
-          (width: w * g, height: h * g)))
+          (width: w * g, height: h * g), grund: t.paper))
       } else {
       // Der Rand sagt, wo die alte Folie aufhörte: ohne ihn wäre ein Strich
       // unten rechts nicht zuzuordnen.
@@ -477,7 +519,7 @@
           block(..nackt, width: geo.width, height: geo.height,
                 stroke: 0.6pt + t.border,
                 if wo.art == "tafel" { tafel(wo.name, eintrag) } +
-                striche-satz(striche, erg.at("format", default: none), geo))))
+                striche-satz(striche, erg.at("format", default: none), geo, grund: t.paper))))
       }
     })
   })

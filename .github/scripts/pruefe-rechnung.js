@@ -186,6 +186,7 @@ soll(texte(liste("Punkte, linear, Ohm")).includes("U = 22,4 · I − 0,103"), "O
 soll(texte(liste("Punkte, proportional, Ausreißer")).includes("U = 79,2 · I"), "mit Ausreißer: U = 79,2 · I");
 soll(texte(liste("Ausreißer ausgeblendet")).includes("U = 22,1 · I") && texte(liste("Ausreißer ausgeblendet")).includes("n = 4") && texte(liste("Ausreißer ausgeblendet")).includes("1 ausgeblendet"), "ausgeblendet: wieder 22,1, n = 4 und 1 ausgeblendet");
 soll(ungleich(texte(liste("Würfeltabelle")).slice(-6), ["51", "50", "52", "53", "55", "59"]) === false, "Summen der Würfeltabelle ohne die ausgeblendete und die halbe Gruppe", texte(liste("Würfeltabelle")).slice(-6));
+soll(!ungleich(liste("Würfeltabelle").filter((x) => x[0] === "t" && x[3] === "end" && x[5] === "leise" && x[4] !== "–").map((x) => x[4]), ["3", "4"]), "die Zahlen der halben Gruppe sind blass, alle anderen nicht", liste("Würfeltabelle").filter((x) => x[5] === "leise"));
 soll(texte(liste("Balken, Anteil")).includes("n = 320 (1 ausgeblendet)") && texte(liste("Balken, Anteil")).includes("18,4"), "Balken: n = 320, 59 von 320 sind 18,4 %", texte(liste("Balken, Anteil")));
 soll(texte(liste("Messreihe mit 40 Zeilen")).includes("+ 28 ältere"), "40 Zeilen: + 28 ältere", texte(liste("Messreihe mit 40 Zeilen")).slice(0, 4));
 soll(liste("Punkte, feste Achsen, Ausreißer").some((x) => x[0] === "a" && x[3] === "o"), "ein Punkt außerhalb der festen Achse wird ein Pfeil");

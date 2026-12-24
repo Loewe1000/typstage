@@ -25,11 +25,13 @@ Text
 const HELFER = `
 function D(w) { return frames[w || "A"].document; }
 function q(s, w) { return D(w).querySelector(s); }
-function knopf(n) { return [...D().querySelectorAll("#ts-speaker button,.ts-sp-farbwahl button")].find(b => b.getClientRects().length && (b.getAttribute("aria-label") || b.textContent) === n); }
+function knopf(n) { return [...D().querySelectorAll("#ts-speaker button,#ts-sp-blatt button")].find(b => b.getClientRects().length && (b.getAttribute("aria-label") || b.textContent).replace(/  \\(.*/, "") === n); }
 function mitte(e) { e = typeof e === "string" ? q(e) : e; if (!e) return null; var r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, t = D().elementFromPoint(x, y);
   return [x, y, r.width, r.height, !!t && (e.contains(t) || t.contains(e))]; }
-function tupfen(w) { return [...D(w).querySelectorAll(".ts-sp-palette .ts-sp-tupf")].map(t => t.style.getPropertyValue("--tupf") + (t.dataset.an ? "*" : "")).join(" "); }
-function offen() { return !!q(".ts-sp-farbwahl"); }
+function tupfen(w) { return [...D(w).querySelectorAll(".ts-sp-leiste .ts-sp-tupf")].filter(t => !t.hidden && !t.disabled)
+  .map(t => "#" + frames[w || "A"].getComputedStyle(t.querySelector("i")).backgroundColor.match(/\\d+/g).slice(0, 3).map(z => (+z + 256).toString(16).slice(1)).join("") + (t.getAttribute("aria-pressed") === "true" ? "*" : "")).join(" "); }
+function offen() { return !q("#ts-sp-blatt").hidden && q("#ts-sp-blatt").dataset.name === "zeichnen"; }
+function leiste() { return [...D().querySelectorAll(".ts-sp-leiste button")].filter(b => b.getClientRects().length).map(b => { var r = b.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round).join(); }).join(" "); }
 function gemerkt(w) { return JSON.parse(frames[w || "A"].localStorage.getItem("typstage:stift:/deck.html") || "{}").f || null; }
 function striche(w) { return frames[w || "A"].typstage.pruef.klasse().dok.striche; }
 function letzte(w) { var l = striche(w); return l.length ? l[l.length - 1].f : null; }
@@ -52,9 +54,9 @@ function saum() {
   return aus.join("; ");
 }
 function wieviele(s, w) { return D(w).querySelectorAll(s + " polyline").length; }
-function farbfeld(f, typ) { var e = q(".ts-sp-farbeigen input"); e.value = f; e.dispatchEvent(new (frames.A.Event)(typ, { bubbles: true })); }
+function farbfeld(f, typ) { var e = q("#ts-sp-blatt input[type=color]"); e.value = f; e.dispatchEvent(new (frames.A.Event)(typ, { bubbles: true })); }
 `;
-const MEHR = "Weitere Stiftfarben";
+const MEHR = "Zeichnen einstellen";
 const FORMEN = [["quer", 1180, 820], ["mit App-Leiste", 1180, 728], ["hoch", 820, 1180], ["MacBook", 1440, 900], ["flach", 844, 390]];
 
 (async () => {
@@ -68,6 +70,7 @@ const FORMEN = [["quer", 1180, 820], ["mit App-Leiste", 1180, 728], ["hoch", 820
     const zeiger = (type, x, y, art) => b.ruf("Input.dispatchMouseEvent",
       { type, x, y, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1, pointerType: art || "mouse" });
     const tipp = async (js, art) => {
+      await schlaf(420);  // Direkt nach einem Blattwechsel nimmt das Blatt keinen Tipp an.
       const m = await ev(`mitte(${js})`);
       if (!m) { klage("nicht da: " + js); return; }
       if (!m[4]) klage("etwas liegt über " + js);
@@ -121,67 +124,68 @@ const FORMEN = [["quer", 1180, 820], ["mit App-Leiste", 1180, 728], ["hoch", 820
       for (const [form, breite, hoehe] of FORMEN) await faelle("leiste " + form, 1, async () => {
         await stelle(breite, hoehe);
         await ev(`geh("A", 2, 1)`); await schlaf(400);
-        const vorher = await ev("folie()");
+        const vorher = await ev("folie()"), knoepfeVor = await ev("leiste()");
         await gleich("vier Farben", "tupfen()", "#1c1d20* #e5482d #1b63c4 #1f8a4c", 500);
-        await nimm(MEHR, "pen"); await gleich("„+“ öffnet", "offen()", true, 500);
-        await gleich("und liegt im Fenster", `(function () { var r = q(".ts-sp-farbwahl").getBoundingClientRect(), k = q(".ts-sp-werkzeugleiste").getBoundingClientRect(); return r.left >= 0 && r.right <= ${breite} && r.top >= 0 && r.bottom <= k.top; })()`, true, 0);
-        await gleich("ohne „entfernen“", `!knopf("Eigene Farbe entfernen")`, true, 0);
+        await nimm(MEHR, "pen"); await gleich("der Knopf öffnet das Blatt", "offen()", true, 500);
+        await gleich("und liegt im Fenster", `(function () { var r = q("#ts-sp-blatt").getBoundingClientRect(), k = q(".ts-sp-leiste").getBoundingClientRect(); return r.left >= 0 && r.right <= ${breite} && r.top >= 0 && r.bottom <= k.top; })()`, true, 0);
+        await gleich("ohne „entfernen“", `knopf("Eigene Farbe entfernen").disabled`, true, 0);
         await nimm("Türkis", "pen");
-        await gleich("ein Tipp schließt und wählt", `[offen(), tupfen()].join()`, "false,#1c1d20 #e5482d #1b63c4 #1f8a4c #0b7f88*", 500);
+        await gleich("ein Tipp schließt und wählt", `[offen(), tupfen()].join()`, "false,#1c1d20 #e5482d #1b63c4 #0b7f88*", 500);
         await gleich("und malt nichts", `striche().length`, 0, 0);
         await gleich("die Folie bleibt, wie groß sie war", "folie()", vorher, 500);
         await strich(.3, .85, "pen"); await gleich("im Saal in dieser Farbe", `letzte("S")`, "#0b7f88", 1500);
-        if (hoehe > 520) await gleich("drei Lücken neben sieben Farbknöpfen: eine Zeile", `q(".ts-sp-zusatzzeile").hidden`, breite > hoehe, 500);
-        await gleich("nichts ragt aus der Leiste", `["werkzeug", "zusatzzeile"].every(k => { var e = q(".ts-sp-" + k); return e.scrollWidth <= e.clientWidth; })`, true, 0);
-        const knoepfe = await ev(`[...D().querySelectorAll(".ts-sp-werkzeugleiste button")].filter(b => b.getClientRects().length).map(b => { var m = mitte(b); return m[4] && m[2] >= 44 && m[3] >= 44 ? "" : b.textContent + b.title; }).join("")`);
+        await gleich("drei Lücken und eine eigene Farbe: kein Knopf rückt", "leiste()", knoepfeVor, 500);
+        await gleich("nichts ragt aus der Leiste", `(function () { var e = q(".ts-sp-leiste"); return e.scrollWidth <= e.clientWidth && e.scrollHeight <= e.clientHeight; })()`, true, 0);
+        const knoepfe = await ev(`[...D().querySelectorAll(".ts-sp-leiste button")].filter(b => b.getClientRects().length).map(b => { var m = mitte(b); return m[4] && m[2] >= 44 && m[3] >= 44 ? "" : b.textContent + b.title; }).join("")`);
         if (knoepfe) klage("zu klein oder verdeckt: " + knoepfe);
         await ev(`taste("A", "c")`); await gleich("c nach der eigenen wieder die erste", `tupfen().indexOf("*")`, 7, 500);
-        for (let i = 0; i < 4; i++) await ev(`taste("A", "c")`);
-        await gleich("c läuft über sie", "tupfen()", "#1c1d20 #e5482d #1b63c4 #1f8a4c #0b7f88*", 500);
-        // Wer daneben schreibt, schreibt: Der erste Zug schließt nicht nur.
-        await nimm(MEHR); await strich(.3, .9, "pen");
-        await gleich("ein Strich neben der Auswahl schließt sie und steht da", `[offen(), striche().length].join()`, "false,2", 1000);
-        await nimm(MEHR); await nimm("Eigene Farbe entfernen");
-        await gleich("entfernt", `[offen(), tupfen(), gemerkt()].join()`, "false,#1c1d20* #e5482d #1b63c4 #1f8a4c,", 500);
+        for (let i = 0; i < 3; i++) await ev(`taste("A", "c")`);
+        await gleich("c läuft über sie", "tupfen()", "#1c1d20 #e5482d #1b63c4 #0b7f88*", 500);
+        // Wer daneben schreibt, schreibt, und das Blatt bleibt. Flach liegt es auf der Folie.
+        await nimm(MEHR); if (form !== "flach") await strich(.3, .9, "pen");
+        await gleich("ein Strich neben dem Blatt steht da", `[offen(), striche().length].join()`, form === "flach" ? "true,1" : "true,2", 1000);
+        await nimm("Eigene Farbe entfernen");
+        await gleich("entfernt", `[offen(), tupfen(), gemerkt()].join()`, "true,#1c1d20 #e5482d #1b63c4 #1f8a4c*,", 500);
         await gleich("der Strich behält seine Farbe", `letzte("S")`, "#0b7f88", 0);
       });
 
       // Mit der Tastatur: Der Fokus geht in die Auswahl und danach zurück auf „+“.
       await faelle("Tastatur in der Auswahl", 1, async () => {
         await stelle(1180, 820); await ev(`geh("A", 2, 1)`); await schlaf(400);
-        await ev(`knopf("${MEHR}").focus(); knopf("${MEHR}").click()`);
-        await gleich("auf der ersten Farbe", `offen() && D().activeElement === q(".ts-sp-farbreihe button")`, true, 500);
+        await ev(`knopf("${MEHR}").focus()`);
+        for (const type of ["keyDown", "keyUp"]) await b.ruf("Input.dispatchKeyEvent", { type, key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: type === "keyDown" ? "\r" : undefined });
+        await gleich("auf der ersten Wahl", `offen() && D().activeElement === q("#ts-sp-blatt .ts-sp-werkreihe button")`, true, 500);
         await ev(`D().activeElement.dispatchEvent(new (frames.A.KeyboardEvent)("keydown", { key: "Escape", bubbles: true, cancelable: true }))`);
         await gleich("zurück auf dem Knopf", `offen() + (D().activeElement.getAttribute("aria-label") || "")`, `false${MEHR}`, 500);
-        await nimm(MEHR); await gleich("mit dem Finger bleibt er, wo er war", `offen() + "" + q(".ts-sp-farbwahl").contains(D().activeElement)`, "truefalse", 500);
+        await nimm(MEHR); await gleich("mit dem Finger bleibt er, wo er war", `offen() + "" + q("#ts-sp-blatt").contains(D().activeElement)`, "truefalse", 500);
       });
 
       await faelle("eigene mischen", 1, async () => {
         await stelle(1180, 820); await ev(`geh("A", 3, 1)`); await schlaf(300);
         await nimm(MEHR);
-        await gleich("das Farbfeld liegt über seiner Zeile", `(function () { var m = mitte(".ts-sp-farbeigen"); return D().elementFromPoint(m[0], m[1]).type; })()`, "color", 500);
+        await gleich("das Farbfeld liegt über seiner Zeile", `(function () { var m = mitte(q("#ts-sp-blatt input[type=color]").parentNode); return D().elementFromPoint(m[0], m[1]).type; })()`, "color", 500);
         // Unterwegs meldet der Farbwähler jede Farbe. Der Knopf muss dabei stehen bleiben.
         await ev(`farbfeld("#aa0000", "input")`); await ev(`farbfeld("#aa3300", "input")`);
-        await gleich("gilt schon unterwegs", `[offen(), tupfen()].join()`, "true,#1c1d20 #e5482d #1b63c4 #1f8a4c #aa3300*", 500);
+        await gleich("gilt schon unterwegs", `[offen(), tupfen()].join()`, "true,#1c1d20 #e5482d #1b63c4 #aa3300*", 500);
         await gleich("gemerkt ist noch nichts", "gemerkt()", null, 0);
         await ev(`farbfeld("#aa3300", "change")`);
         await gleich("jetzt schon", `[offen(), gemerkt()].join()`, "true,#aa3300", 500);
         // Die Tasten gehören weiter dem Vortrag, obwohl das Farbfeld den Fokus hat.
-        await ev(`q(".ts-sp-farbeigen input").focus()`);
-        await ev(`q(".ts-sp-farbeigen input").dispatchEvent(new frames.A.KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true, cancelable: true }))`);
-        await gleich("← blättert und schließt", `[ort("S"), offen(), D().activeElement.tagName].join()`, "2.1,false,BODY", 1500);
-        await nimm(MEHR); await ev(`farbfeld("#335500", "input")`); await ev(`taste("A", "Escape")`);
+        await ev(`q("#ts-sp-blatt input[type=color]").focus()`);
+        await ev(`q("#ts-sp-blatt input[type=color]").dispatchEvent(new frames.A.KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true, cancelable: true }))`);
+        await gleich("← blättert, das Blatt bleibt", `[ort("S"), offen()].join()`, "2.1,true", 1500);
+        await ev(`farbfeld("#335500", "input")`); await ev(`taste("A", "Escape")`);
         await gleich("Esc mitten in der Wahl behält sie", `[offen(), gemerkt(), !!q("#ts-overview").dataset.on].join()`, "false,#335500,false", 500);
         await nimm(MEHR); await ev(`farbfeld("#fefefe", "change")`);
         await gleich("Weiß auf Weiß sagt es", `q("#ts-hint").dataset.on ? q("#ts-hint").textContent : ""`, "auf dieser Folie kaum zu sehen", 500);
         await ev(`taste("A", "Escape")`); await ev(`taste("A", "m")`);
-        await gleich("im Zeigermodus ohne Farben", `!knopf(${JSON.stringify(MEHR)})`, true, 500);
+        await gleich("im Zeigermodus leuchtet keine Farbe", `tupfen().indexOf("*")`, -1, 500);
       });
 
       await faelle("gemerkt, auch am zweiten Pult", 2, async () => {
         await stelle(1180, 820);
         await nimm(MEHR); await nimm("Violett");
-        const soll = "#1c1d20 #e5482d #1b63c4 #1f8a4c #7a3cc2";
+        const soll = "#1c1d20 #e5482d #1b63c4 #7a3cc2", ohne = "#1c1d20 #e5482d #1b63c4 #1f8a4c";
         await gleich("das zweite Pult hat sie, mit seiner Wahl", `tupfen("B")`, soll.replace(" ", "* "), 2500);
         // Auf dem iPad ist der Speicher ein eigener: Maßgeblich ist, was die Bühne sagt.
         await ev(`localStorage.setItem("typstage:stift:/deck.html", '{"f":"#123456","t":9e15}')`);
@@ -190,14 +194,14 @@ const FORMEN = [["quer", 1180, 820], ["mit App-Leiste", 1180, 728], ["hoch", 820
         await w.neu("S"); await gleich("eine leere Bühne fragt die Pulte", `[gemerkt("S"), tupfen("B").replace("*", "")].join()`, "#7a3cc2," + soll, 3000);
         await w.neu("A"); await gleich("nach dem Neuladen", `tupfen().replace("*", "")`, soll, 2500);
         await nimm(MEHR); await nimm("Eigene Farbe entfernen");
-        await gleich("am anderen auch weg", `[tupfen("B").replace("*", ""), gemerkt("S")].join()`, soll.slice(0, -8) + ",", 2500);
-        await bleibt("und bleibt weg", `tupfen("B").replace("*", "")`, soll.slice(0, -8), 1500);
+        await gleich("am anderen auch weg", `[tupfen("B").replace("*", ""), gemerkt("S")].join()`, ohne + ",", 2500);
+        await bleibt("und bleibt weg", `tupfen("B").replace("*", "")`, ohne, 1500);
       });
 
       await faelle("dunkel: dieselbe Farbe, heller", 1, async () => {
         await stelle(1180, 820); await ev(`geh("A", 2, 1)`); await schlaf(300);
         await nimm(MEHR); await gleich("Gelb statt Braun", `!!knopf("Gelb") && !knopf("Braun")`, true, 0); await nimm("Orange");
-        await gleich("hell auf Dunkel", "tupfen()", "#ffffff #ff8272 #74b4ff #62cf8e #ffb347*", 500);
+        await gleich("hell auf Dunkel", "tupfen()", "#ffffff #ff8272 #74b4ff #ffb347*", 500);
         await strich(.3, .85, "pen"); await gleich("im Saal", `letzte("S")`, "#ffb347", 1500);
         await ev(`taste("A", "B", { shiftKey: true })`);
         const auf = await ev(`q("#ts-tafel").dataset.papier`);

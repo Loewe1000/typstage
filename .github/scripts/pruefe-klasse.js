@@ -44,9 +44,11 @@ function zeig(w, art, x, y) {
     button: art === "move" ? -1 : 0, buttons: art === "up" ? 0 : 1, bubbles: true, cancelable: true,
     clientX: r.left + x * r.width, clientY: r.top + y * r.height }));
 }
+// Ein Zickzack aus \`n\` Punkten, so spitz, dass jeder eine Ecke bleibt: Rund wird ein
+// Zug erst unter 60 Grad, und dann hätte er mehr.
 function zug(w, n, dt, hoehe) {
   ZUEGE++;
-  var j = 0, ort = function () { return [0.05 + 0.9 * j / n, (hoehe || 0.3) + (j % 2 ? 0.1 : 0)]; };
+  var j = 0, ort = function () { return [0.05 + 0.9 * j / n, (hoehe || 0.3) + (j % 2 ? (hoehe > 0.5 ? -0.35 : 0.35) : 0)]; };
   zeig(w, "down", ort()[0], ort()[1]);
   (function weiter() {
     if (++j < n) { zeig(w, "move", ort()[0], ort()[1]); dt ? setTimeout(weiter, dt) : weiter(); return; }

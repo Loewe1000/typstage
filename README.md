@@ -344,12 +344,13 @@ The two talk to each other with `postMessage`, which works between two local
 files as well, so this needs no server either.
 
 The running slide stands on the left, and you draw on it. Beside it, over the full
-height, the note; under it the next **step** — not the next slide, because a deck
-that counts in steps has to answer what the next keypress does — and the tables
-and figures from the note. In an upright window the slide goes on top and the
-rest below it. The header says which step is running and what the projector
-shows, the bar at the bottom holds Back, Pen, Board, Black, More and Next. A deck
-without notes gets a larger slide instead.
+height, the note; under it which step is running, the next **step** — not the next
+slide, because a deck that counts in steps has to answer what the next keypress
+does — and the tables and figures from the note. In an upright window the slide goes
+on top and the rest below it. The header says what the projector shows. In the bar at
+the bottom every button has its fixed place: Back, Pen, Board, Black and More, the
+drawing tools, Gap, Values, Result, Clock and Next. What does not work on a slide is
+pale. Everything else opens as a sheet in place of the note, one at a time.
 
 The part of the note that belongs to the current step stands large, the rest
 smaller. A slide with a model solution has a button above the note that opens it,
@@ -357,11 +358,12 @@ here and nowhere else.
 
 `m` swaps the pen for a pointer, and then a lit dot follows your mouse across the
 wall. A stylus always writes, whatever is chosen, and the four colours follow the
-ground of the slide. "+" beside them adds one more, from six or of your own mixing,
-and the deck remembers it. `⇧B` lays an empty board over it, on squares, lines, dots or
-axes; "Next" closes it again. `b` blacks the room out, `e`
+ground of the slide. A highlighter (`⇧M`) draws behind the text, and the eraser takes a
+whole stroke or only one spot. The button beside "Undo" opens the widths and more
+colours, one of your own mixing included; the deck remembers it. `⇧B` lays an empty
+board over the slide, on squares, lines, dots or axes; "Next" closes it again. `b` blacks the room out, `e`
 freezes the projected image while you page ahead in private, `⇧S` opens the
-solution, and `t` puts a clock on the wall for the break or the group work. `,`
+solution, and `t` opens the clock for the break or the group work. `,`
 opens what is seldom needed, `?` shows every key. Steering works from either
 window, and either one may be reloaded: they find each other again and the
 strokes come back.
@@ -371,9 +373,9 @@ an extended one, and on a mirrored one the class reads your notes and solutions
 unless you cover them with the eye button. The Mac and iPad apps notice mirroring
 and cover both by themselves; screen sharing in a video call they do not.
 
-On a slide with a `data-table` or a chart the bar holds "Values 5/7" and "Show
-result". The first opens a sheet with a number pad beside the slide; until you press
-the second, the class sees who has finished and no number.
+On a slide with a `data-table` or a chart, "Values" opens a sheet with a table and a
+number pad beside the slide. Until you press "Result", the class sees who has finished
+and no number.
 
 ```typ
 #let dice = collection("Dice", fields: range(1, 7), groups: 7, total: 80)
@@ -385,10 +387,10 @@ the second, the class sees who has finished and no number.
 )
 ```
 
-With the Mac app the groups can send their values themselves: "Collect from iPads" in
-the overview of that sheet puts a QR code on the projector, a school iPad scans it, and
+With the Mac app the groups can send their values themselves: "Values", then "From
+iPads" puts a QR code on the projector, a school iPad scans it, and
 the students choose their group and enter numbers on a page in the browser. No app, no
-account, no names. "Show result" ends the collecting, and what you type yourself always
+account, no names. "Result" ends the collecting, and what you type yourself always
 wins. **This has not been tried in a school network yet.** Many of them keep devices
 apart; the manual says how to find out in five minutes ("Trying it beforehand"). Typing
 the values works at any time.
@@ -398,18 +400,18 @@ A deck can order less of it:
 ```typ
 #show: presentation.with(speaker-view: (
   clock: false,                              // no class clock
-  pen: (colors: (red, green, blue)),         // the fixed pen colours
+  pen: (colors: (red, green, blue)),         // the pen colours, four at most
 ))
 ```
 
 What is switched off takes its keys with it. `tools: false` takes only the drawing
 tools: media controls, Black and More stay.
 
-What of the rest is *shown* is the speaker's choice: "More → Customize view" opens
-a small sheet with three presets — `full` (everything, the default), `lesson`
+What of the rest is *shown* is the speaker's choice: "More → View …" opens
+a sheet with three presets — `full` (everything, the default), `lesson`
 (next step, notes, solution, class clock, drawing, media, values) and `minimal` (next
-step, notes, solution and values) —, a switch that puts the note back below the slide, and
-a checkbox per module (`next`, `notes`, `elapsed`, `progress`, `target`, `clock`,
+step, notes, solution and values) —, a switch that puts the note below the slide, and
+a check mark per module (`next`, `notes`, `elapsed`, `progress`, `target`, `clock`,
 `tools`, `media`, `solution`, `values`). A hidden module
 keeps its keys. The deck can set the starting value:
 
@@ -420,7 +422,7 @@ keeps its keys. The deck can set the starting value:
 ))
 ```
 
-The browser remembers the choice, the split, the note size and light/dark
+The browser remembers the choice, the split, the note size, the drawing widths and light/dark
 in `localStorage`, for every local deck at once in Safari, Chrome and
 the Typstage app, per file in Firefox. What is stored wins over the deck, field
 by field; what the deck switches off stays off. Per deck only the target
@@ -431,7 +433,8 @@ defaults.
 `speaker-view: (shortcuts: true)` keeps them in a bar at the bottom. The seam between slide and note
 is a handle, and its place survives a reload.
 
-The presenter shows playback buttons and a timeline for video and audio.
+For video and audio the speaker view has playback buttons under the slide and a timeline
+on the sheet behind "…".
 `k` plays/pauses; `j` and `l` seek ten seconds backward/forward. Light/dark uses
 `Shift+L`. The media keys and `h` are reserved and cannot be sound keys.
 
@@ -448,7 +451,7 @@ keeps the strokes, texts, gaps, boards and collected values of each apart. Creat
 from then on every talk asks "Which class?" at the beginning; whoever creates none
 is never asked. The projector never shows the name.
 
-"Lesson as PDF" on the same sheet sets the slides the class has seen with
+"More → Lesson as PDF …" sets the slides the class has seen with
 everything that was added. The Typstage app does it in one tap, also from the
 iPad, and keeps a file per class beside the talk (`talk.klassen/7a.json`). In the
 browser alone the classes lie in the storage of that browser; "Save file" keeps

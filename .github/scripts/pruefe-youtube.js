@@ -75,6 +75,7 @@ HTMLHeadElement.prototype.appendChild=function(n){
    assert(await b.ev(`__p.document.querySelector('iframe[data-ts-youtube]').tsYouTube.player.isMuted()`),'live preview muted');
    await b.ev(`__p.dispatchEvent(new __p.KeyboardEvent('keydown',{key:'k',bubbles:true}))`);await schlaf(1500);
    assert(await b.ev(`${frame}.paused`),'live presenter pauses stage');
+   await b.ev(`__p.typstage.pult.blatt('medien')`);
    await b.ev(`let s=__p.document.querySelector('.ts-sp-medien input');s.value='30';s.dispatchEvent(new __p.Event('input',{bubbles:true}))`);await schlaf(2000);
    assert(Math.abs(await b.ev(`${frame}.currentTime`)-30)<1,'live presenter scrubs stage');
    assert(Math.abs(await b.ev(`__p.document.querySelector('iframe[data-ts-youtube]').currentTime`)-30)<1,'live preview follows seek');
@@ -98,6 +99,7 @@ HTMLHeadElement.prototype.appendChild=function(n){
    await key('k');assert.equal(await b.ev('players[0].state'),2,'presenter pauses stage');
    await key('l');assert.equal(await b.ev('players[0].time'),10,'l forward ten seconds');assert.equal(await b.ev('__p.players[0].time'),10,'preview follows seek');
    await key('j');assert.equal(await b.ev('players[0].time'),0,'j backwards');
+   await b.ev(`__p.typstage.pult.blatt('medien')`);
    await b.ev(`let s=__p.document.querySelector('.ts-sp-medien input');s.value='37';s.dispatchEvent(new __p.Event('input',{bubbles:true}))`);await schlaf(600);
    assert.equal(await b.ev('players[0].time'),37,'presenter timeline');
    // Real pointer drag, with delayed provider acknowledgements in both windows.
@@ -144,6 +146,8 @@ HTMLHeadElement.prototype.appendChild=function(n){
    await b.ev('typstage.goto(1)');await schlaf(500);
    await b.ev(`players[0].events.onAutoplayBlocked();window.beforeCalls=players[0].calls.length`);await schlaf(1000);
    assert.equal(await b.ev('players[0].calls.length'),await b.ev('beforeCalls'),'no autoplay retry loop');
+   assert.equal(await b.ev(`__p.document.querySelector('[data-k=medien] b').textContent`),'!','the bar says that something is wrong, even with the sheet closed');
+   await b.ev(`__p.typstage.pult.blatt('medien')`);
    assert(await b.ev(`__p.document.querySelector('.ts-sp-medien output').textContent.includes('Play')`),'blocked notice visible');
    await b.ev(`players[0].events.onError({data:153})`);await until(`__p.document.querySelector('.ts-sp-medien output').textContent.includes('153')`,'provider error shown');
    assert(await b.ev(`__p.document.querySelector('.ts-sp-medien button').disabled`),'unavailable player disabled');

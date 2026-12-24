@@ -1727,7 +1727,8 @@ It starts manually by default. Audio, video and YouTube accept `start` and
        start: 30, end: 75, loop: true)
 ```]
 
-The presenter has playback controls and a draggable timeline. `k` plays or
+In the speaker view the playback buttons stand under the slide, the draggable
+timeline on the sheet "Media" ("…"). `k` plays or
 pauses; `j` and `l` seek ten seconds within the segment. `Shift+L` changes the
 presenter's light/dark appearance. YouTube requires HTTP(S) and internet access.
 Its control bar is hidden by default; `?controls=1` in its URL restores it.
@@ -2799,32 +2800,48 @@ works between two local files, so no server is needed. The class sees only what
 belongs to the slide: strokes, the pointer's dot, written text and the class
 clock.
 
-#show-example(rendered: image("bilder/pult-en.png", width: 100%, alt: "The speaker view on an iPad held sideways: the slide on the left, under it the next click and a table, the note on the right with line 2 marked, the bar at the bottom."), width: 15.2cm)
+#show-example(rendered: image("bilder/pult-en.png", width: 100%, alt: "The speaker view on an iPad held sideways: the slide on the left, under it Slide 1/6, the next step and a table, the note on the right with line 2 marked, the bar at the bottom."), width: 15.2cm)
 
-- *On top*: the class, slide and step, what the projector shows, the time.
-- *On the left*: the running slide, which you also write on. Under it the next
-  click and whatever tables and figures the note has.
-- *On the right*: the note, and under it the solution while it is open.
-- *At the bottom*: Back, Pen, Board, Black, More and Next, with the colours and
-  whatever belongs to the slide in between.
+- *On top*: the class, what the projector shows, the time.
+- *On the left*: the running slide, which you also write on. Under it "Slide 1/6 ·
+  Step 2/3"; a tap on that shows all slides. Then what comes next, how long the
+  lesson has been running, and whatever tables and figures the note has.
+- *On the right*: the note.
+- *At the bottom*: the bar.
 
-In an upright window the slide stands on top, under it the note on the left and,
-on the right, the next click with table and figure. In a deck without notes, or
-with the note hidden, the slide grows and the next click stands beside it.
+In the *bar* every button has its fixed place. What does not work on this slide is
+pale:
 
-#warning[
+#table(
+  columns: (auto, 1fr),
+  stroke: 0.5pt + luma(180),
+  table.header([*Part of the bar*], [*Buttons*]),
+  [left], [Back, Pen, Board, Black, More],
+  [middle], [four colours, highlighter, eraser, undo, drawing settings],
+  [right], [Gap, Values, Result, Clock, Next],
+)
+
+What needs more room opens as a *sheet* in place of the note, "Clock", "Values" or
+"More" for instance. The slide stays clear. Only one sheet is open at a time. The cross,
+`Esc` or the same button closes it.
+
+In an upright window the slide stands on top, under it the note on the left and the next
+step on the right; the bar then has two rows. In a small window and on a phone there is
+no preview, and a table stands with the note.
+
+#block(breakable: false)[#warning[
   *Extend the screen, do not mirror it.* In a browser typstage cannot tell whether
   your screen is mirrored; the class then reads note and solution too, unless you
   cover them with the eye button above the note. The Mac and iPad apps notice
   mirroring and cover both by themselves; "Show anyway" holds for that one mirroring
   only. The Mac app does not notice screen sharing, for example in a video call.
-]
+]]
 
 === Reading the note
 
 Where the note names steps (see "Notes"), the part for the current step stands
 large and on a panel, the rest smaller. As long as everything fits, nothing is
-shortened. When it does not, the other lines shrink to one line each, and only
+shortened. When it does not, the other parts shrink to two lines or one, and only
 when that is not enough either does the note scroll. A tap on a line enlarges
 it, `↑` and `↓` go line by line, and the next step brings the current part back.
 
@@ -2832,7 +2849,7 @@ it, `↑` and `↓` go line by line, and the next step brings the current part b
   columns: (auto, 1fr),
   stroke: 0.5pt + luma(180),
   table.header([*Button above the note*], [*What it does*]),
-  [Solution], [opens the model solution; only on slides that have one],
+  [Solution], [opens the model solution; pale when the slide has none],
   [A− and A+], [smaller and larger text, like `-` and `+`],
   [struck-out eye], [covers note, table, figure and solution at once, for when
     somebody walks up to the desk],
@@ -2847,15 +2864,15 @@ Links in a note or a solution are plain text at the desk and do nothing when
 tapped. A slip would otherwise leave the talk in the middle of a lesson.
 
 With the window held sideways the seam between slide and note is a handle: drag
-it left for more note, right for more slide. Tab reaches it; the arrow keys then
-move it by 16 pixels, by 64 with Shift, `Home` and `End` take it to the stops,
-and a double-click or `Enter` puts it back.
+it left for more note, right for more slide. Upright, drag the word "Note" upwards. A
+double-click puts the handle back. On the keyboard Tab reaches it; the arrow keys then
+move it, in larger steps with Shift, and `Enter` puts it back.
 
 === The model solution
 
 Where the slide has a solution (see "Model solutions"), the button "Solution"
-stands above the note. A tap opens it, and "Cover" then stands in the same
-place; `⇧S` does the same. Paging on the same slide leaves it open and marks the
+above the note opens it. It is lit while the solution is open, and another tap covers
+it; `⇧S` does the same. Paging on the same slide leaves it open and marks the
 line for the step. It closes by itself as soon as you change the slide, the
 window or the app.
 
@@ -2868,19 +2885,19 @@ throws notes and solutions away before it shows its first picture.
 
 === What the projector shows
 
-In the middle of the header it says "Projector shows this slide". When that is
-not so, the words become a large button, and a tap on it puts things right:
+In the middle of the header it says what the class sees: "Projector: this slide",
+"Projector: board 1", "Projector: QR code" or "Projector: result". When something is
+wrong, the words become a button, and a tap on it puts things right:
 
 - *black*, after "Black", `b` or `.`: the projector is dark, and so is the slide
   at the desk. Many clickers have a key for it.
 - *frozen*, after "More → Freeze" or `e`: the projector keeps its picture while
   you page ahead on your side.
-- *no talk window*: it is closed or does not answer. A tap opens it.
+- *not connected*: the talk window is closed or does not answer. A tap opens it.
 
-In the iPad app a broken line reads "No Mac · what you write will follow", on a
-narrow screen "No connection to the projector". Keep writing: the app reconnects by
-itself and sends what was missing, without reloading. Only do not quit the app
-until then.
+In the iPad app a broken line reads "not connected" as well. There it is a notice and
+not a button, since the app reconnects by itself. Keep writing: it sends what was
+missing. Only do not quit the app until the connection is back.
 
 `b` and `.` work in the talk window as well, without a speaker view.
 
@@ -2896,18 +2913,37 @@ The speaker view opens on one keypress, and a *real* keypress is the condition:
 === Drawing, pointing, writing
 
 You draw on the running slide, and the strokes appear on the projector and stay
-with their slide. The pen is chosen when the view opens, with the colours, the
-eraser and "Undo last stroke" beside it. Pressing "Pen" puts it away, and then
-the hand points (see "The pointer").
+with their slide. The pen is chosen when the view opens.
+
+#table(
+  columns: (auto, 1fr),
+  stroke: 0.5pt + luma(180),
+  table.header([*Button*], [*What it does*]),
+  [Pen], [writes. A second press puts it away, and then the hand points (see "The
+    pointer")],
+  [Highlighter], [draws broad and translucent behind the text, in yellow, green, pink
+    or blue. It leaves gaps alone],
+  [Eraser], [takes the whole stroke it touches, or only that spot],
+  [Undo], [takes back the last stroke; it also returns what was erased, and the whole
+    drawing after "Clear drawing"],
+)
+
+A second press on the highlighter or the eraser goes back to the pen.
 
 - *With a stylus* on a tablet the stylus always writes, even while "Pen" is not
   chosen. Once it has touched the screen the finger no longer draws but points
-  and operates. "More → Finger draws" changes that.
+  and operates. Pick a tool or a colour with the finger and it draws with that until the
+  stylus touches down again. "Finger draws" sets it for good.
 - *On a text box or a gap* a tap operates, a stroke writes. The details are under
   "Stylus, finger, mouse".
-- *Other colours* come from the "+" behind the fixed four, see "Pen colours".
-- *"More → Clear drawing"* or `x` clears the slide. For eight seconds "Bring
-  back" stands at the bottom.
+
+The button with the sliders beside "Undo" opens the sheet *"Drawing"*:
+
+#show-example(rendered: image("bilder/farben-en.png", width: 100%, alt: "The speaker view with the sheet Drawing: three widths each for pen and highlighter, eraser Whole stroke or Only that spot, six more colours, Custom colour, Finger draws and Clear drawing. On the slide a yellow stroke lies behind the x axis."), width: 15.2cm)
+
+- Pen and highlighter come in fine, medium and broad.
+- The eraser takes the "Whole stroke" or "Only that spot".
+- "Clear drawing" or `x` clears the slide, or the board while it is open.
 
 Printing from the browser takes the strokes along, each slide in its last state.
 The PDF from Typst stays the clean slide set as long as it gets no
@@ -2915,24 +2951,23 @@ The PDF from Typst stays the clean slide set as long as it gets no
 
 === Pen colours
 
-Four colours stand beside the pen and follow the slide: black, red, blue and green
+Four colours stand in the bar and follow the slide: black, red, blue and green
 on a light ground, white and three light tones on a dark one. Finished strokes keep
-their colour. `c` steps through them.
+their colour. `c` steps through them. While the highlighter is chosen, its own four
+colours stand there.
 
-*During the lesson* the *"+"* behind the colours brings another one:
+*During the lesson* you get another one on the sheet "Drawing":
 
-#show-example(rendered: image("bilder/farben-en.png", width: 100%, alt: "The speaker view with the colour choice open above the plus: six colours, below them your own colour and the button that removes it. Orange stands in the bar as the fifth colour."), width: 15.2cm)
-
-- Six colours that read well on the slide. They follow a light or dark ground as
+- Six more colours that read well on the slide. They follow a light or dark ground as
   the fixed four do.
-- *"Own colour …"* opens the colour picker of your device. That colour stays
+- *"Custom colour …"* opens the colour picker of your device. That colour stays
   exactly as it is. If it is hard to see on the slide, the speaker view says so.
 
-The one you choose then stands in the bar as the fifth colour, applies at once and
+The colour you choose then stands in the fourth place of the bar, applies at once and
 stays with this deck, the next day too. There is only ever one; the next choice
-replaces it, and "Remove own colour" takes it away.
+replaces it, and "Remove own colour" brings the former fourth back.
 
-*In the deck*, `pen` says which colours always stand in the bar:
+*In the deck*, `pen` says which colours stand in the bar:
 
 // check: dokument
 #show-code[```typ
@@ -2941,50 +2976,41 @@ replaces it, and "Remove own colour" takes it away.
 ))
 ```]
 
-They are Typst colours, not strings, and there may be more or fewer than four. They
-hold on every slide and do *not* adapt: black cannot be seen on a dark slide, nor
-white on a light one. The "+" is there all the same.
+They are Typst colours, not strings, and four at most; what goes beyond that is left
+out. They hold on every slide and do *not* adapt: black cannot be seen on a dark slide,
+nor white on a light one.
 
 === More
 
-"More" or `,` opens what is seldom needed, over the note and, as long as the window
-leaves room, never over the slide:
+"More" or `,` opens what is seldom needed:
 
 #table(
   columns: (auto, 1fr),
   stroke: 0.5pt + luma(180),
-  table.header([*Group*], [*What stands in it*]),
-  [Projector], [freeze, set class clock; on a slide with video or
-    audio the media as well],
-  [Drawing and class], [clear drawing, change class, lesson as PDF, finger
-    draws; also "Values of the class" when the bar has no button for it],
-  [This view], [overview, light or dark, all keys, customize view],
+  table.header([*Line*], [*What it does*]),
+  [Freeze], [the projector keeps its picture],
+  [From iPads …], [opens the value sheet; only in decks with a collection],
+  [Single gaps …], [each gap of the slide on its own, with "Reveal all" and "Cover
+    all"],
+  [Class …], [choose or create the class],
+  [All slides], [the overview],
+  [Lesson as PDF …], [see "The lesson as PDF"],
+  [Light / dark], [for this view alone],
+  [View …], [what the view shows, see "What of it is shown"],
+  [All keys …], [the keys, in groups],
 )
 
-"Customize view" also holds these two:
-
-*Elapsed time* puts the talk times, that is the elapsed time and the target duration into the header, with
-remaining time and pace. `d` does the same and goes straight into the field for
-the target duration; a second `d` takes them away again.
-
-*Note: below* is offered only while a note is shown. It is the arrangement up to
-0.5.1: the slide across the whole width, under it note and preview, under those the number tiles. There `↑` and
-`↓` scroll the note, and two handles divide the room. In a window less than 700
-pixels wide or 520 pixels high it applies by itself. Below 480 pixels of height the
-number tiles give way, and slide, step and time stand in the header.
-
-Video and audio on the slide have a playback button and a timeline in the bar at
-the bottom, beside "Next".
+If the slide has video or audio, the buttons to play and to seek ten seconds stand under
+it. "…" beside them opens the sheet "Media" with the timeline.
 
 #tip[
   The preview shows the next step, not the next slide: what the next keypress
-  does, be it a new slide or one more reveal on the current one. The label above
-  it says which.
+  does, be it a new slide or one more reveal on the current one.
 ]
 
 === The keys of the speaker view
 
-`?` shows them all, in groups; the panel stays while you page, until `?`, `Esc`
+`?` shows them all, in groups; the sheet stays while you page, until `?`, `Esc`
 or the cross takes it away.
 
 #table(
@@ -2996,33 +3022,34 @@ or the cross takes it away.
   [`↑` `↓`], [enlarge the previous or the next line of the note],
   [`+` `-`], [the size of the note],
   [`⇧S`], [open or cover the model solution],
-  [`o`], [the overview],
+  [`o`], [all slides],
   [`b` `.`], [turn the projector black, and back],
   [`⇧B`], [open or close the board],
-  [`⇧K`], [choose the class, the lesson as PDF],
+  [`⇧K`], [choose the class],
   [`e`], [freeze the picture on the projector],
   [`n`], [bring the talk window forward],
   [`1`…`9`], [that many minutes as a clock on the slide; `0` ends it. On a slide
     with gaps the digit reveals or covers the gap with that number],
-  [`t`], [the class clock, full screen on the projector],
-  [`⇧T`], [the same clock, but on the slide instead of over it],
+  [`t`], [the sheet "Clock" with "Full" chosen; while a clock runs, `t` ends it],
+  [`⇧T`], [the same with "Pinned" chosen],
   [`⇧←` `⇧→`], [one minute less or more, while a clock runs],
-  [`d`], [show the talk times and enter the target duration],
-  [`r`], [set the elapsed time to zero; can be brought back for eight seconds],
+  [`d`], [the sheet "Clock", straight into the field for the target duration],
+  [`r`], [set the elapsed time to zero; a second `r` brings it back],
   [`m`], [switch between pen and pointer],
-  [`c`], [the next drawing colour, your own included],
-  [`z`], [take back the last stroke, `Cmd+Z` and `Ctrl+Z` as well],
-  [`x`], [clear the strokes on this slide, or on the board while it is open; can
-    be brought back for eight seconds],
+  [`⇧M`], [switch between highlighter and pen],
+  [`c`], [the next colour],
+  [`z`], [undo, `Cmd+Z` and `Ctrl+Z` as well],
+  [`x`], [clear the strokes on this slide, or on the board while it is open; `z`
+    brings them back],
   [`k`], [pause or resume video and audio],
   [`j` `l`], [seek ten seconds backward or forward],
   [`,`], [open or close "More"],
   [`⇧L`], [light or dark, for this view alone],
   [`f`], [full screen],
   [`?`], [all keys, the deck's sound keys included],
-  [`Esc`], [closes what is open: the QR code, a field, the class, the key panel or "More", the
-    colour choice, the enlarged figure, the value sheet, the solution, the board,
-    the overview. Black and freeze stay; only their own key or a tap in the header
+  [`Esc`], [closes what is open, one after the other: the sheet, the enlarged figure, the
+    QR code, the solution, the board, the overview. With the value sheet the QR code
+    goes first. Black and freeze stay; only their own key or a tap in the header
     lifts them],
 )
 
@@ -3049,18 +3076,18 @@ whole time.
 ```]
 
 What is not named is on: a deck that says nothing gets the whole view.
-`tools: false` takes pen, board, pointer, eraser and colours away; the playback
+`tools: false` takes pen, highlighter, board, pointer, eraser and colours away; the playback
 controls for video and audio, "Black" and "More" stay.
 
 What is switched off takes its keys with it: with `clock: false`, `t` and `⇧T`
-do nothing; with `tools: false` neither do `m`, `c`, `z`, `x` and `⇧B`.
+do nothing; with `tools: false` neither do `m`, `⇧M`, `c`, `z`, `x` and `⇧B`.
 
 === What of it is shown
 
 What `speaker-view` switches off does not exist in this deck. Which of the rest
-is shown is your own choice, made at the lectern: "More → Customize view" opens a
-small sheet. It holds three presets, the choice between a note on the right or
-below, and a checkbox for each part of the view, each *module*:
+is shown is your own choice, made at the lectern: "More → View …" opens a
+sheet. It holds three presets, a check mark for each part of the view, each *module*,
+and the choice between "note right" and "note below":
 
 #table(
   columns: (auto, auto, 1fr),
@@ -3070,19 +3097,20 @@ below, and a checkbox for each part of the view, each *module*:
   [note], [`notes`], [the note with its table and figure],
   [solution button], [`solution`], [the button "Solution"; it stands only in
     decks that have one],
-  [elapsed time], [`elapsed`], [the time since the first keypress],
-  [slide and step], [`progress`], [the numbers at the top left],
-  [target duration], [`target`], [planned length, remaining and pace],
-  [class clock], [`clock`], [the clock for the class],
-  [drawing tools], [`tools`], [pen, eraser, colours and undo],
+  [elapsed time], [`elapsed`], ["12 min in" under the slide],
+  [slide and step], [`progress`], [the button "Slide 1/6 · Step 2/3"],
+  [target duration], [`target`], ["33 min left" under the slide, once a target is set],
+  [class clock], [`clock`], [the button "Clock"],
+  [drawing tools], [`tools`], [pen, board, highlighter, eraser, colours and undo],
   [media controls], [`media`], [the playback controls; they appear only on
     slides with video or audio anyway],
-  [values of the class], [`values`], [the bar and the sheet for tables and charts; stands
-    only in decks that have a collection],
+  [values of the class], [`values`], ["Values" and "Result"; only in decks that have a
+    collection],
 )
 
-With the note on the right the target duration has no checkbox of its own: it appears
-in the header together with the elapsed time, which is off at first.
+"note below" puts the note across the whole width under the slide, with the preview
+beside the slide. That takes a window held sideways and high enough; otherwise the
+button is pale.
 
 The running slide (`slide`) is always there. The three presets:
 
@@ -3091,15 +3119,13 @@ The running slide (`slide`) is always there. The three presets:
   values.
 - *Minimal* (`minimal`): next step, note, solution and values.
 
-Anything else is a *custom* view. Every change takes effect at once. Without a
-note the slide grows and the preview stands beside it; the bar at the bottom with Back, Black,
-More and Next always stays. `Esc` closes the sheet. It is not modal: while the focus is in it, space and the
-arrows do not page; click the slide or tab out, and they page as usual.
-"Reset everything" in it forgets what the browser remembered for the lectern.
+Anything else is a view of your own. Every change takes effect at once. What is hidden
+leaves its place empty, and the other buttons do not move up. Back, Black, More and Next
+always stay. "Reset everything" forgets what the browser remembered for the lectern.
 
 Hiding is not switching off: the keys stay. `r`, `d`, the digits, `m`, `c`, `z`,
-`x` and `⇧S` work while their part is out of sight. The class clock shows itself
-while its minutes field is open or while it runs, and not afterwards.
+`x` and `⇧S` work while their part is out of sight. The button "Clock" shows itself
+while a class clock runs.
 
 The deck can give the starting value -- for browsers that remember nothing yet,
 such as the machine in the classroom:
@@ -3120,14 +3146,12 @@ list: `("notes",)`.
 === What the browser remembers
 
 The choice of modules, note on the right or below, the split between slide and
-note, the size of the note, "Finger draws", the talk times and light or dark
-are remembered by the browser in `localStorage` -- not per deck but for all of them: a lectern set up
+note, the size of the note, "Finger draws", the widths, the kind of eraser and light or
+dark are remembered by the browser in `localStorage` -- not per deck but for all of them: a lectern set up
 once is there again in the next deck. It is read only when the view opens; a
 change made in another deck does not rebuild an open view in the middle of a
 talk. Whether a solution was open is not remembered: after a reload it is closed.
 
-Whoever had moved a divider in an earlier version reads once, on first opening,
-"The note is on the right now", with a button that goes back.
 
 How far "all of them" reaches is the browser's decision:
 
@@ -3167,34 +3191,38 @@ the same whatever the room does.
 
 === A clock the class can see
 
-`t` asks for a number of minutes, and the wall then carries nothing but a clock:
-black ground, white digits, `mm:ss`, large enough to read from the back row. It
-replaces the slide rather than sitting on it -- the twin of `b`, only with
-something on it. It is meant for the break, the group work, the experiment being
-set up.
+"Clock" in the bar opens the sheet for it:
+
++ Pick the minutes with "−" and "+", or type into the number.
++ Choose "Full" or "Pinned". That also works while it runs.
++ "Start".
+
+While the clock runs, its remaining time stands in the bar above the word "Clock", and
+the sheet offers "+1 min" and "Stop". Where the slide has planned a time (`class-clock`,
+see "Two clocks for the class"), the minutes are set already and "Pinned" is chosen.
+
+*Full* means that the wall carries nothing but the clock: black ground, white digits,
+`mm:ss`, large enough to read from the back row. It is meant for the break, the group
+work, the experiment being set up. On the keyboard:
 
 #table(
   columns: (auto, 1fr),
   stroke: 0.5pt + luma(180),
   table.header([*Key*], [*What it does*]),
-  [`t`], [ask for minutes; `Enter` starts it, `Esc` leaves it],
+  [`t`], [open the sheet "Clock"; type the minutes, `Enter` starts it],
   [`t` (while it runs)], [end the clock, the slide is back],
   [`⇧→`, `⇧←`], [one minute more or less, while it runs as well],
   [`→` (or any other paging key)], [ends it and uncovers the slide],
 )
 
-With a finger it goes through "More → Set class clock": enter the minutes, choose
-full screen or on the slide, tick. A clock that is already running goes on until
-the tick starts the new one. Where the slide has
-planned a time (`class-clock`, see "Two clocks for the class"), "Start 5 min"
-already stands in the header. A running clock shows its remaining time there; a
-tap on it brings "+1 min" and "Stop".
+On the same sheet stands "Lesson running for", and under "Target" you enter how long it is
+to last. Under the slide it then says how many minutes are left;
+"Show timings" hides that and shows it again. The arrow sets the elapsed time to zero, a
+second press brings it back.
 
 At zero it does not stop but carries on to `+00:01` in the deck's accent colour,
 with the word "over" above it. Nothing blinks and nothing chimes. The overtime
-is capped at the duration itself and at thirty minutes. At the lectern the clock
-in the header changes to the warning colour at the same moment, so that the
-teacher sees the overtime no later than the class does.
+is capped at the duration itself and at thirty minutes.
 
 #warning[
   `t` when nothing else is on the wall. No clock while you are talking: a clock
@@ -3211,7 +3239,7 @@ teacher sees the overtime no later than the class does.
 
 === The pointer
 
-`m` switches between the pen and the pointer. What the pointer does is point:
+`m`, or a second press on "Pen", switches from the pen to the pointer. What the pointer does is point:
 move the mouse across the slide copy in the speaker view and a lit dot appears
 at the same spot on the wall. Hovering is enough -- no button, no key. The dot
 carries the accent colour at 2.2% of the slide width, and it travels as a
@@ -3341,9 +3369,9 @@ sees the strokes, texts, gaps, boards and collected values of 7a. The projector 
 shows the name of a class.
 
 At the far left of the header it says "Class". A tap on it, `⇧K` or "More →
-Change class" opens the sheet:
+Class …" opens the sheet:
 
-#show-example(rendered: image("bilder/klasse-en.png", width: 100%, alt: "The sheet Class beside the slide: 7a is chosen and saved, next to it 7b, 9c and No class, below them New class and Lesson as PDF."), width: 15.2cm)
+#show-example(rendered: image("bilder/klasse-en.png", width: 100%, alt: "The sheet Class beside the slide: 7a is chosen and saved, next to it 7b, 9c and No class, below them New class with Create, Show file in Finder, Load file and Clear 7a."), width: 15.2cm)
 
 The first time, type a name under "New class" and tap "Create". From then on the
 name stands at the top left, and everything is saved by itself. If something
@@ -3384,7 +3412,7 @@ speaker view asks during the first half hour:
   [no PDF], [The PDF was not made. The sheet says why.],
 )
 
-=== Under "More" on the sheet
+=== Further down on the sheet
 
 - *Two answers in one gap*: if you typed something without a class into a gap where
   the class already had an answer, the one of the class counts. Yours stands here.
@@ -3431,7 +3459,7 @@ answer with the point. Simply remember: *the stylus writes, the finger reveals.*
 On a touch screen in front of the class gaps can be tapped directly as well;
 writing is always done in the speaker view.
 
-`z` and the arrow beside the eraser take back the last stroke, be it on the slide,
+`z` and "Undo" take back the last stroke, be it on the slide,
 on an area or in a gap. `x` clears them all. What was revealed or typed stays.
 With a board open both work on the board alone.
 
@@ -3504,8 +3532,8 @@ and the arrows are letters and cursor. It is left by any of these:
     that is unwanted, take one of the other ways.],
   [`Cmd+Enter` or `Ctrl+Enter`], [Leaves the box only.],
   [A click beside it], [Closes the box and does not page. The next click does.],
-  [The "Done" button], [In the bar above the box; in the speaker view on the right
-    of the header.],
+  [The "Done" button], [In the bar above the box; in the speaker view under the
+    slide.],
 )
 
 A clicker sending Page Up and Page Down pages again once the box is left.
@@ -3533,8 +3561,8 @@ is read as markup or script.
 `size` is the text size and `font` the face (both default to the slide's),
 `alt-font` a second face. Above an open box stands a bar: smaller, larger,
 "Aa" to switch where there are two faces, "Clear" (asks once and restores the
-starting text) and "Done". In the speaker view these buttons stand in the header,
-where they do not cover the slide. `default` is the text the box starts from:
+starting text) and "Done". In the speaker view these buttons stand under the slide,
+where they do not cover it. `default` is the text the box starts from:
 
 // check: folie
 #show-code[````typ
@@ -3579,14 +3607,15 @@ dot; the finger always opens it.
 "Board" in the bar or `⇧B` lays an empty board over the slide. The deck says
 nothing about it, it is always there.
 
-#show-example(rendered: image("bilder/tafel-en.png", width: 100%, alt: "The speaker view with an open board of squares. At the bottom stand the symbols for squares, lines, dots, axes and blank, beside them New."), width: 15.2cm)
+#show-example(rendered: image("bilder/tafel-en.png", width: 100%, alt: "The speaker view with an open board of squares. Under the board stand Board 1 of 1, for slide 1, Paper and New. On the right the sheet Boards is open: Squares, Lines, Dots, Axes, Blank, a small picture of the board and Delete board."), width: 15.2cm)
 
-- At the bottom you choose *Squares, Lines, Dots, Axes* or *Blank*, also when
-  something stands on the board already.
+- *"Paper"* under the board opens the sheet "Boards". There you choose *Squares, Lines,
+  Dots, Axes* or *Blank*, also when something stands on the board already. A tap on a
+  picture brings that board; "Delete board" asks first.
 - *"Next" and "Back" only close the board.* You are then on the same slide and the
   same step as before.
 - *"New"* adds another. `‹` and `›` go through all boards of the class; "for slide
-  4" beside them says that one belongs to another slide.
+  4" says at which slide one was made.
 - The first time you open it after choosing a class the board is always empty.
   Those of last lesson are behind `‹`.
 - In the overview the slide says "+ 1 board". In the speaker view a tap on that
@@ -3612,14 +3641,13 @@ A tap reveals the answer, another covers it; the talk does not page. With the pe
 you write into the gap what the class says. Reveal it afterwards and the answer
 stands there, while the writing is only covered, not gone.
 
-#show-example(rendered: image("bilder/luecken-en.png", width: 100%, alt: "The speaker view with gaps: the first is revealed, the fourth has been written into with the pen. At the bottom stand the numbers 1, 2, 3 and Reveal gaps."), width: 15.2cm)
+#show-example(rendered: image("bilder/luecken-en.png", width: 100%, alt: "The speaker view with gaps: the first is revealed, 2 and 3 carry their number, the fourth has been written into with the pen. The bar says 1/3 above the word Gap."), width: 15.2cm)
 
 In the speaker view every empty gap carries a small number, on the projector it does
-not. Once a gap is revealed or written into, its number goes. The same numbers stand
-in the bar at the bottom, for gaps too small to hit; those revealed are underlined.
-"Reveal gaps" opens them all and wants to be pressed twice. On such a slide a digit
-key reveals or covers the gap with that number. From five gaps on there is a single button
-such as "Reveal gap 2": it names the next one covered and reveals it.
+not. Once a gap is revealed or written into, its number goes. "Gap" in the bar reveals
+the next one covered; "1/3" above it says how many are open. A certain gap that is too
+small to hit, or all of them at once, is under "More → Single gaps …". On such a slide a
+digit key reveals or covers the gap with that number.
 
 - *Without an answer* a gap needs a name and a width. A tap then opens a line for
   typing, 200 characters at most. `tap: "type"` does the same for a gap that has
@@ -3647,7 +3675,7 @@ says how to write it.
 Seven groups throw dice, each calls out its results, and on the slide they become
 a chart. You type the numbers in the speaker view, or the groups send them themselves,
 see #zu("Values from student iPads"). *The class sees them only once
-you press "Show result"*; until then it sees who has finished. That leaves time
+you press "Result"*; until then it sees who has finished. That leaves time
 for a guess.
 
 In the deck this takes two things: a *collection*, which says what is counted or
@@ -3726,7 +3754,7 @@ Current and voltage at a resistor, as many measurements as time allows:
 - The name in quotation marks, here `"U"`, stands in the equation when `label` is
   longer than three characters. Use the symbol for it.
 - `fit: "proportional"` puts the line through the origin, `"linear"` leaves the
-  intercept free. It appears only when you press "Line" in the speaker view.
+  intercept free. It appears only when you press "Details → Line" in the speaker view.
 
 === Example 3: A show of hands
 
@@ -3744,26 +3772,39 @@ The wire becomes twice as long, the voltage stays.
 
 #show-example(rendered: image("bilder/werte-abstimmung-en.png", width: 100%, alt: "The slide in the classroom: three bars, rises 3, stays 8, falls 16."), width: 11cm)
 
-The speaker view has *+1* and *−1* for this. The bar grows on the projector as you
+The value sheet has *+1* and *−1* for this. The bar grows on the projector as you
 tap once the result is shown; for an honest vote count while it is covered and
 show it at the end.
 
 === Typing the values in
 
-On a slide with a table or a chart the bar at the bottom says "Values 5/7", and
-beside it "Show result". "Values" opens the sheet in place of the note:
+On a slide with a table or a chart "Values" and "Result" in the bar are available. "5/7"
+above "Values" means that five of seven groups are entered. "Values" opens the sheet in
+place of the note, with one line per group:
 
-#show-example(rendered: image("bilder/werte-eingabe-en.png", width: 100%, alt: "The speaker view with the value sheet open: groups 1 to 7 with check marks or an exclamation mark, below them six fields and the line 38 of 80, 42 missing, at the bottom the number pad. The slide shows only check marks."), width: 15.2cm)
+#show-example(rendered: image("bilder/werte-eingabe-en.png", width: 100%, alt: "The speaker view with the value sheet open: at the top Groups 6, 7 missing, below it a table with one line per group, group 4 shows 83 with an exclamation mark, at the bottom the number pad. The slide shows only check marks."), width: 15.2cm)
 
-+ Type a number, *OK*, next number. After the last field it goes on to the next
-  empty group by itself, in a series to the next measurement.
-+ A check mark means complete. A *!* means that something is missing or the sum is
-  not right.
-+ To correct a value, tap the group, then the field, then type the new number. It
-  is quicker to tap *the cell of the table with your finger*. The stylus goes on
-  writing on the slide there.
-+ If the sheet refuses a number, the first tap on the cross at the top leaves
-  it open and says why. The second closes it without that number.
++ Tap a field, or press *"Type in"*, which picks the first group still missing.
++ Type a number, *OK*, next number. After the last field it goes on by itself to the
+  next group still missing.
++ To correct a value, tap the field and type the new number. You can also tap *the cell
+  of the table on the slide with your finger*. The stylus goes on writing on the slide
+  there.
++ In a series *"+ New"* adds a line.
+
+#table(
+  columns: (auto, 1fr),
+  stroke: 0.5pt + luma(180),
+  table.header([*On the right of the line*], [*What it means*]),
+  [check mark], [complete],
+  [83 !], [the sum is 83 and not right; a "!" also marks other things you should look
+    at],
+  [small iPad], [an iPad is here and has not sent anything yet],
+  [dash, numbers struck through], [does not count],
+)
+
+If the sheet refuses a number, the first tap on the cross at the top leaves
+it open and says why. The second closes it without that number.
 
 No keyboard folds out on the iPad. On the Mac the keys work too:
 
@@ -3780,32 +3821,32 @@ No keyboard folds out on the iPad. On the Mac the keys work too:
 
 === Showing and discussing
 
-"Show result" uncovers the table and the charts of this collection, "Hide result"
-takes them away again. In the *Overview* of the sheet you see the chart
-beforehand, for your eyes only, and all entries, the conspicuous ones first:
+*"Result"* in the bar uncovers the table and the charts of this collection and is lit as
+long as the class sees them. Another press covers them again. If a group is still missing
+while you collect from iPads, the speaker view asks first.
 
-#show-example(rendered: image("bilder/werte-uebersicht-en.png", width: 100%, alt: "The speaker view with the overview: scatter plot with line, below it the button for the line and the measurements; measurement 4 is struck through and can be brought back in."), width: 15.2cm)
+#show-example(rendered: image("bilder/werte-uebersicht-en.png", width: 100%, alt: "The speaker view with a series of measurements: on the slide the table and a scatter plot with its line, on the value sheet six measurements. Measurement 4 is struck through and does not count."), width: 15.2cm)
 
-- *"leave out"* takes an outlier out of the chart, the sum and the line. It stays
-  stored, "bring back in" returns it. Below the chart it says
-  "n = 5", at the top right of a scatter plot "1 left out". A tap on a point leads to its entry.
+*An outlier:* tap the line, then "counts". The value leaves the chart, the sum and the
+line of best fit but stays stored; another tap returns it. Below the chart it says
+"n = 5", at the top right of a scatter plot "1 left out".
+
+Everything else stands on the sheet under *"Details"*. There you also see the chart
+beforehand, for your eyes only:
+
 - *"Percent"* or *"Count"* for bars, *"Line"* for a scatter plot.
+- *"Show up to group 3"*: with − and + the sample grows in front of the class, first
+  80 throws, then 240, then all.
 - *"Groups today"*: set it to 6 when the seventh is missing. It holds for this
   class.
-- *"show groups 1–3"*: with − and + the sample grows in front of the class, first
-  80 throws, then 240, then all.
-- *"Clear all values"* asks before it does so. "Bring back" works afterwards until
+- *"Clear all values …"* asks before it does so. "Bring back" works afterwards until
   you change the class or reload the talk window.
-
-If the slide has gaps as well, or the board is open, their buttons take the bar.
-Then open the sheet with "More → Values of the class" or a tap on the table; "Show
-result" stands in the overview.
 
 === What stays covered
 
 As long as the result is not shown, the projector carries nothing but check marks,
 one per filled cell, and "5 of 7". A chart with a single row says "entered". The numbers are not hidden somewhere in the talk window either. With
-"show groups 1–3" the same holds for the other groups.
+"Show up to group 3" the same holds for the other groups.
 
 The values belong to the class you have chosen, as strokes and texts do: 7b starts empty, and next lesson everything is
 back. While "Which class?" is open, the sheet waits for the answer, so that no
@@ -3833,7 +3874,7 @@ the talk window.
 
 The name in quotation marks stands at the top of the sheet, and the values are kept
 under it. Do not change it between two lessons. If a field gets another name later,
-the old value is kept and stands in the overview and in the CSV. Two different collections must not
+the old value is kept and stands on the value sheet and in the CSV. Two different collections must not
 share a name; write each once with `#let` and use that name everywhere.
 
 Long bar names wrap onto two lines. Tables and charts do not go into a `scene`. Put
@@ -3843,21 +3884,23 @@ them beside it.
 
 Before the lesson the PDF is a worksheet: an empty table and empty axes to draw in.
 The PDF of the lesson shows exactly what the class saw. *What you never showed stays
-empty in the PDF as well.* If you want the values in it, press "Show result" first.
+empty in the PDF as well.* If you want the values in it, press "Result" first.
 
-For Excel, Numbers or GeoGebra there is "Save CSV" at the bottom of the overview on
-the Mac. The Typstage app puts the file beside the talk, "7a – Dice –
+For Excel, Numbers or GeoGebra there is "Save as CSV" under "Details" on the Mac. The Typstage app puts the file beside the talk, "7a – Dice –
 2026-12-23.csv" for instance, a browser into "Downloads". It holds all entries,
-covered and left-out ones too, with a column for their state. The iPad does not
-have the button.
+covered ones and those that do not count too, with a column for their state. It does not
+work on the iPad.
 
 == Values from student iPads
 
-The groups can also send their numbers themselves: a school iPad scans the code on
-the projector, a page with a number pad opens in the browser, and the values land in
+*Values → From iPads.* The QR code is up, the class scans and types.
+
+#show-example(rendered: image("bilder/ipads-karte-en.png", width: 100%, alt: "The projector in the classroom: a large QR code, beside it the question of the slide, Scan and enter the numbers, the address for the browser, the code K7M 4QX and 0 of 7 groups in."), width: 11cm)
+
+A page with a number pad opens in the browser of the school iPad, and the values land in
 the same collection as the ones you type. The students need no app and no account, and
-the deck stays as it is. It takes the *Typstage app on the Mac* (a browser alone does
-not have the button) and a Wi-Fi network in which the iPads can reach the Mac.
+the deck stays as it is. It takes the *Typstage app on the Mac* (in a browser alone the
+button is pale) and a Wi-Fi network in which the iPads can reach the Mac.
 
 #block(breakable: false)[#warning[
   *This has not been tried in a school network yet*, nor with real school iPads. So
@@ -3868,56 +3911,52 @@ not have the button) and a Wi-Fi network in which the iPads can reach the Mac.
 
 === How it goes
 
-#show-example(rendered: image("bilder/ipads-karte-en.png", width: 100%, alt: "The slide in the classroom: a white card with a large QR code, beside it Scan, the address for the browser and the code K7M 4QX."), width: 11cm)
-
-+ Open "Values", then *"Overview"* at the top, then *"Collect from iPads"*. The code
-  stands large on the projector. If a group is missing today, set "Groups today" first.
++ "Values", then *"From iPads"*. If a group is missing today, set "Groups today" under
+  "Details" first.
 + Each group scans with the camera, taps its number, enters the numbers and presses
   *"Send"*. *"Received"* means that the value has reached you.
-+ *"Next"* only takes the code away, collecting goes on. "Show QR code" brings it back.
-+ The speaker view says who is missing: "5 iPads · missing: 2, 6, 7". A group without
-  an iPad calls out its numbers, and you type them under "Entry". A small iPad sign on
-  the button "Values" means that collecting is on; the button then opens the overview.
-+ *"Show result"* uncovers and ends the collecting at the same time. After that no
++ *"Next"* only takes the QR code away, collecting goes on. "QR code" on the sheet
+  brings it back and takes it away again.
++ The sheet says who is missing: "5 iPads here. Groups 2, 6, 7 missing." A group without
+  an iPad calls out its numbers, and you type them. While collecting is on, the button
+  "Values" carries a small iPad.
++ *"Result"* uncovers and ends the collecting at the same time. After that no
   iPad changes anything the class sees.
 
 #show-example(rendered: image("bilder/ipads-seite-en.png", width: 100%, alt: "The page on the school iPad: at the top Received, Group 3, below it six filled fields and the button Send change, on the right the number pad."), width: 11cm)
 
-#show-example(rendered: image("bilder/ipads-pult-en.png", width: 100%, alt: "The speaker view while collecting: at the top of the overview 5 iPads, missing 2, 6, 7, below it Show QR code and Stop collecting, then the groups with their numbers, which only you see. The slide shows only check marks."), width: 15.2cm)
+#show-example(rendered: image("bilder/ipads-pult-en.png", width: 100%, alt: "The speaker view while collecting: at the top of the value sheet the code K7M 4QX, 5 iPads here, groups 2, 6, 7 missing, below it the groups with their numbers, which only you see. The slide shows only check marks."), width: 15.2cm)
 
-- *Latecomers:* "Collect more" covers the result again and only accepts groups that
-  have no value yet. "Start over" asks and then clears everything first.
+- *Latecomers:* another press on "From iPads" covers the result again and shows a new QR
+  code; only groups that have no value yet are accepted. If all are in, the speaker view
+  asks whether to clear everything and collect again.
 - *Fewer iPads than groups:* after sending, the iPad offers "Pass on the iPad: other
-  group". That works for two groups per iPad, with "Allow passing on" for more.
+  group". That works for two groups per iPad, for more with "Details → More than two
+  groups per iPad".
 - *A series of measurements* (`multiple: true`) takes several values from each iPad;
   "Next value" stands below them.
-- *It ends* with "Show result", "Stop collecting", a change of class, closing the talk,
-  and after two hours at the latest. Only one talk collects at a time: if a second open
-  one starts, it ends in the first.
+- *To stop without showing,* press "From iPads" again, then "End".
+- *It also ends* with a change of class, closing the talk, and after two hours at the
+  latest. Only one talk collects at a time: if a second open one starts, it ends in the
+  first.
 
-The button is there for every collection with `groups` or `multiple: true` and at most
+This works for every collection with `groups` or `multiple: true` and at most
 12 fields; more than 30 groups do not work. A show of hands you still count yourself.
 
 === Whose value counts
 
-What you enter always comes first. The overview says for each group where its value
-comes from:
+What you enter always comes first.
 
-#table(
-  columns: (auto, 1fr),
-  stroke: 0.5pt + luma(180),
-  table.header([*At the group*], [*What it means*]),
-  [iPad], [The group sent it and can correct it until you show the result.],
-  [by hand], [You entered or changed it. No iPad overwrites it; the iPad then says "Your
-    teacher has taken over your value".],
-  [! wanted to change], [The group sent something else afterwards. Tap the group under
-    "Entry" to read what. You can take it over by hand.],
-  [left out], [If the group corrects its value, the new one stays left out as well until
-    you bring it back in. It then says "new, left out", and the button "Values" shows
-    "!". If you type new numbers yourself, the group counts again.],
-  [button "Release iPad"], [Frees the number, after a wrong choice or with an empty
-    battery. The value stays, and the former iPad does not get this number again.],
-)
+- *What a group sends* it can correct until you show the result.
+- *What you enter or change* no iPad overwrites. The iPad then says "Your teacher has
+  taken over your value".
+- *If the group sends something else afterwards*, its line carries a "!". Tap the sign to
+  read "iPad reports" and the numbers. "Accept" enters them, "Cancel" keeps yours.
+- *If a value does not count* and the group corrects it, the new one does not count
+  either. The line then carries a "!". If you type new numbers yourself, it counts again.
+- *"Release iPad"* frees the number, after a wrong choice or with an empty battery: tap
+  the line, then the button above the number pad. The value stays, and the former iPad
+  does not get this number again.
 
 === Trying it beforehand
 
@@ -3926,7 +3965,7 @@ the Mac and a *school iPad with a student profile*; your own is often allowed mo
 
 + Put the Mac on the school network and open a deck with a collection in the Typstage
   app. Create a class "Test" for it, so that nothing of this stays with 7a.
-+ Tap "Collect from iPads". If macOS asks whether Typstage may accept incoming
++ Tap "Values", then "From iPads". If macOS asks whether Typstage may accept incoming
   connections, allow it.
 + Scan the code with the camera of the school iPad and open the link.
 + Choose a group, enter numbers, press "Send".
@@ -3959,19 +3998,20 @@ again. If a lesson depends on it, scan with one iPad shortly before.
   columns: (1fr, 1.7fr),
   stroke: 0.5pt + luma(180),
   table.header([*What you see*], [*What helps*]),
-  ["No iPad here yet. Call out the values?"], [This appears after 30 seconds without an
-    iPad. If the page loads nowhere, have the numbers called out. If there is a button
-    "other address", the Mac is on two networks; it is worth one try.],
-  ["No network: enter the values by hand"], [The Mac has no connection on
+  ["No iPad here yet. Type in the values as they are called out?"], [This appears after a
+    minute without an iPad. If the page loads nowhere, have the numbers called out. If
+    "Other address" under "Details" can be pressed, the Mac is on two networks; it is
+    worth one try.],
+  ["No network. Type in the values by hand."], [The Mac has no connection on
     which it could reach the iPads. Typing goes on.],
-  ["The address has changed: show the code again"], ["Show QR code", and everybody scans
+  ["The address is new. Show the QR code again."], [Press "QR code", and everybody scans
     again. Numbers not sent yet stand on the old page, to be copied.],
   [A group reads "is already taken"], [Somebody took the wrong number and has sent values
-    already: "Release iPad" in the row of that group, then choose again.],
-  [Somebody sends nonsense], ["leave out". If it does not stop: "New code" at the very
-    bottom of the overview. The values stay, everybody scans again.],
+    already: tap the line of that group, "Release iPad", then choose again.],
+  [Somebody sends nonsense], [Tap the line, then switch "counts" off. If it does not stop:
+    "Details → New code …". The values stay, everybody scans again.],
   [Somebody takes every number with one device], [This cannot be prevented, as the page
-    asks for no names. "New code" frees all numbers again; if it does not stop, end the
+    asks for no names. "New code …" frees all numbers again; if it does not stop, end the
     collecting and have the numbers called out.],
   [On the iPad "No connection – your values are saved"], [Nothing. The iPad sends by
     itself as soon as it is connected again.],
@@ -3981,8 +4021,8 @@ again. If a lesson depends on it, scan with one iPad shortly before.
 
 If you reload the talk or the app crashes, collecting goes on with the same code as soon
 as the deck and the class are open again. What had not been saved when it crashed, the
-iPads send again by themselves, as long as the page is open there. Only the card stays
-away until you press "Show QR code".
+iPads send again by themselves, as long as the page is open there. Only the QR code stays
+away until you press "QR code".
 
 === What data this creates
 
@@ -4010,12 +4050,13 @@ Whether and for what you may use it, this manual cannot say.
 
 == The lesson as PDF
 
-"Lesson as PDF" stands on the sheet "Class" (`⇧K`). The PDF holds the slides the class has
-seen, with everything that was added. The line below says how far it goes, "up to
-slide 12" for instance; "only up to here (8)" makes the slide you are on the last
-one. It never contains model solutions or notes.
+"More → Lesson as PDF …" opens the sheet for it. The PDF holds the slides the class has
+seen, with everything that was added. At the top you choose how far it
+goes: "All slides" or "Up to slide 12", the slide you are on. If you go back
+afterwards, "Only up to here (8)" joins them. It never contains model solutions or
+notes.
 
-*In the Typstage app* that one tap is enough, from the iPad too. The PDF then lies
+*In the Typstage app* "Create PDF" is then enough, from the iPad too. The PDF then lies
 on the Mac beside the talk and is called something like "7a – Slope –
 2026-12-22.pdf". On the Mac "Show in Finder" and "Share …" appear below. If the
 app does not find Typst or the `.typ` file, it makes the PDF from the picture in
@@ -4046,14 +4087,14 @@ If no class is chosen yet, the button first asks which one it is for.
     after],
   [Permanent], [yes], [only with "Save file": clearing the browser's data clears
     the classes too],
-  [Lesson as PDF], [one tap], [print, or a command in the terminal],
+  [Lesson as PDF], ["Create PDF"], [print, or a command in the terminal],
   [After "Clear 7a"], [the old state is in the bin as well], ["Bring back" is
     the only way],
 )
 
 Where the app may not write beside the talk, it uses a folder of its own and names
-it on the sheet. "Save file" and "Load file" stand on the sheet under "More"; from
-an iPad, do both on the Mac.
+it on the sheet. "Save file" and "Load file" stand on the sheet "Class", but only on
+the Mac, not on the iPad.
 
 == What holds for all building blocks
 
@@ -4366,7 +4407,7 @@ speaker view sets the part for the current step large.
 ```]
 
 - *Count as with the arrow key.* Step 1 is the slide as it appears, the first
-  reveal is step 2. The header of the speaker view says which one is running. A
+  reveal is step 2. The line under the slide in the speaker view says which one is running. A
   whole list can stand under one number.
 - *A number the slide does not have* stops the HTML build with a message. If you
   put a `#pause` in front later, count again: the package does not notice that a
@@ -4438,11 +4479,13 @@ goes to the class. `typstage-audience=teacher` keeps the notes.
 
 == Two clocks for the class
 
-`t` starts the *full-screen clock*. It covers the slide edge to edge, with
+Both are set on the sheet "Clock", see "A clock the class can see".
+
+`t` is the *full-screen clock*, "Full" on the sheet. It covers the slide edge to edge, with
 digits the back row can read: the room is on a break. Paging ends it and
 uncovers the slide again.
 
-`⇧T` starts the *pinned clock*. It stands #emph[on] the slide and leaves the
+`⇧T` is the *pinned clock*. It stands #emph[on] the slide and leaves the
 task underneath in place, so paging deliberately does not end it. In the
 presenter view it takes the mouse: a drag in the middle moves it, a drag at
 the edge makes it larger or smaller, and the cursor says which of the two a
@@ -4465,9 +4508,8 @@ What a deck knows about the pinned clock it writes with `class-clock`:
   width: 12cm,
 )
 
-Nothing starts from that. The header of the speaker view then says "Start 12
-min", and a tap on it starts the clock on the slide. `⇧T` offers the same twelve
-minutes and lets you change them first. The deck knows how long the task was meant to take,
+Nothing starts from that. Open "Clock" on this slide and twelve minutes and "Pinned" are
+set already; one press on "Start" is enough. Both can be changed first. The deck knows how long the task was meant to take,
 the room decides how long it gets.
 
 === The digits set the clock
@@ -6361,9 +6403,9 @@ The traps, in roughly the order they are usually hit.
   bridge-targets().len())`. In the tour deck that took two warnings to none.
 / A flying equation has the wrong font: a tracked element is typeset in a frame
   of its own, which `#set` does not reach. `style:` on `presentation` does.
-/ The values are missing in the PDF of the lesson: they were never shown. Press "Show
-  result" in the speaker view and make the PDF again.
-/ "Collect from iPads" is missing on the sheet with the values: it needs the Mac app
+/ The values are missing in the PDF of the lesson: they were never shown. Press "Result"
+  in the speaker view and make the PDF again.
+/ "From iPads" is pale on the sheet with the values: it needs the Mac app
   and a collection with `groups` or `multiple: true` and at most twelve fields.
 / The page on the school iPad does not load: mostly the network keeps the devices
   apart, see "Trying it beforehand". You can still type the values by hand.

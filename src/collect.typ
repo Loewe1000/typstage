@@ -88,7 +88,7 @@
 /// ```
 ///
 /// The values are typed in the speaker view during the lesson and are kept per
-/// class. The class sees them once "Show result" is pressed, and what was never
+/// class. The class sees them once "Result" is pressed, and what was never
 /// shown stays empty in the PDF as well.
 ///
 /// With the Mac app the class can also hand in its values from iPads on the

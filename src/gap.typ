@@ -242,7 +242,7 @@
             if type(getipptes) == str and getipptes.trim() != "" {
               setzen(context getippt(getipptes, r.width), 0pt)
             }
-            striche-in(hier.name)
+            striche-in(hier.name, t.paper)
           }))
         }
       }

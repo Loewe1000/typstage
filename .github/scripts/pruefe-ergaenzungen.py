@@ -21,6 +21,9 @@ pruefe-ergaenzungen.py — kommen Striche und Texte einer Klasse richtig aufs Pa
  9  Ein Auftritt mitten im Satz ist mit Ergänzungen ein eigener Block.
 10  Was keinen Platz mehr hat, steht am Ende: verwaister Strich, verwaister,
     verdrängter und zu langer Text. Gelöschtes nicht.
+11  Der Textmarker mischt sich mit dem, was unter ihm steht, hell und dunkel:
+    auf Folie, Fläche, Tafel, Handzettel, in fremdem Format, mit Ausschnitt und
+    verwaist. Und wo der Radierer hindurchging, ist nichts (`ab`).
 
 Rückgabewert 0, wenn alles stimmt, sonst 1. Braucht poppler-utils.
 """
@@ -460,6 +463,8 @@ bricht(wege["ohne"], dokument(striche=[{"i": "aaaaaa-1", "an": "folie:f:Eins", "
 strich = {"i": "aaaaaa-1", "an": "folie:f:Eins", "f": "#ff0000", "p": [1, 2]}
 bricht(wege["ohne"], dokument(striche=[dict(strich, p=[1e30, 2])]), 'the stroke "aaaaaa-1" is broken', "eine Riesenzahl")
 bricht(wege["ohne"], dokument(striche=[dict(strich, k=[0, 0, 0, 0])]), 'the stroke "aaaaaa-1" is broken', "ein leerer Ausschnitt")
+for ab in ([0], [2], [1.5], "1"):
+    bricht(wege["ohne"], dokument(striche=[dict(strich, p=[1, 2, 3, 4], ab=ab)]), 'the stroke "aaaaaa-1" is broken', f"ab: {ab}")
 bricht(wege["ohne"], dokument(verdraengt=[{"name": ["b"], "t": "x"}]), 'a text in "verdraengt" is broken', "ein kaputter verdrängter Text")
 bricht(wege["ohne"], " ", "typstage-annotations= is empty", "eine leere Eingabe")
 soll("Vorgabe" in text(pdf("weg-null", wege["ohne"], erg=dokument(
@@ -519,6 +524,88 @@ t = text(pdf("rest-betont", REST, erg=dokument(texte={
 ganz = t.split("vollständiger Text")[-1].replace("\n", " ")
 soll("fett0 und" in ganz and "fett99 und schief99" in ganz and "*" not in ganz, "zweihundert Hervorhebungen in einer Zeile")
 soll(seiten(pdf("rest-ohne", REST, erg=dokument(texte={"b": {"t": "x"}}))) == 2, "ohne Rest keine Restseite")
+
+# ── 11: Textmarker und Radierstellen ─────────────────────────────────────────
+print("11 — Textmarker")
+
+
+def feld(bild, x, y, dpi=144):
+    """Die Farbe an einer Stelle in pt."""
+    z, i = bild[2][round(y * dpi / 72)], round(x * dpi / 72) * 3
+    return tuple(z[i:i + 3])
+
+
+def nah(a, b, um=4):
+    return max(abs(x - y) for x, y in zip(a, b)) <= um
+
+
+def gemischt(grund, farbe, dunkel):
+    """Dieselbe Rechnung wie im Browser: malnehmen, oder aufhellen mit einem Drittel."""
+    if dunkel:
+        return tuple(255 - (255 - g) * (255 - .34 * f) / 255 for g, f in zip(grund, farbe))
+    return tuple(g * f / 255 for g, f in zip(grund, farbe))
+
+
+GELB = (255, 230, 0)
+
+
+def marker(nr, an, *punkte, **k):
+    return {"i": f"aaaaaa-{nr}", "an": an, "f": "#ffe600", "w": 20, "m": 1, "p": zug(*punkte), **k}
+
+
+for thema, tinte, dunkel in (("klar", "#0000ff", False), ("night", "#fdfcfb", True)):
+    q = deck("marker-" + thema, f"""
+#show: presentation.with(theme: "{thema}", handout: if "h" in sys.inputs {{ 2 }} else {{ false }})
+== Eins
+#place(top + left, dx: 40pt, dy: 10pt, rect(width: 120pt, height: 40pt, fill: rgb("{tinte}"), stroke: none))
+== Zwei
+#ink-area("fl", width: 300pt, height: 100pt)
+""")
+    ohne = bilder(pdf("marker-ohne-" + thema, q))
+    ka = kasten(ohne[0], bytes.fromhex(tinte[1:]))
+    soll(ka and abs(ka[2] - ka[0] - 120) < 2, thema + ": der Kasten ist da", ka)
+    x, y = ka[0], (ka[1] + ka[3]) / 2
+    papier = feld(ohne[0], x + 200, y)
+    quer = [(x + 20, y), (x + 300, y)]
+    voll = gemischt(papier, GELB, dunkel)
+    def liegt(b, was, f=1, dx=0, dy=0):
+        innen, neben = feld(b, (x + 60) * f + dx, y * f + dy), feld(b, (x + 200) * f + dx, y * f + dy)
+        kern = gemischt(bytes.fromhex(tinte[1:]), GELB, dunkel)
+        soll(nah(innen, kern) and nah(neben, voll), f"{thema}: {was}", (innen, kern, neben, voll))
+    p = pdf("marker-" + thema, q, erg=dokument(striche=[
+        marker(1, "folie:f:Eins", *quer), marker(2, "folie:f:Eins", *quer),
+        # Über den Rand der Fläche nach links oben: negative Punkte.
+        marker(3, "flaeche:fl", (-20, -15), (150, 50)), marker(4, "folie:f:Weg", *quer),
+        marker(5, "tafel:tafel-aaaaaa-1", *quer)],
+        tafeln={"tafel-aaaaaa-1": {"nach": "f:Eins", "grund": "blank", "zeit": "2026-12-22T09:41:00+01:00"}}))
+    b = bilder(p)
+    liegt(b[0], "zwei übereinander sind eine Farbe, und der Kasten bleibt")
+    soll(not subprocess.run(["pdfimages", "-list", p], capture_output=True, text=True).stdout.split("\n")[2:3][0],
+         thema + ": als Vektor, nicht als Bild")
+    # Die Mitte des Zugs liegt bei (65, 17,5) der Fläche, ein Punkt davor außerhalb.
+    fl = [i for i, (v, n) in enumerate(zip(ohne, bilder(pdf("marker-fl-" + thema, q, erg=dokument(
+        striche=[marker(3, "flaeche:fl", (-20, -15), (150, 50))]))))) if v[2] != n[2]]
+    soll(fl == [1], thema + ": auf der Fläche, und nur dort", fl)
+    n = sum(1 for i in b if any(nah(feld(i, xx, yy), gemischt(feld(i, 830, 460), GELB, dunkel))
+                                or nah(feld(i, xx, yy), GELB) for xx in range(20, 800, 20) for yy in range(20, 460, 5)))
+    soll(n == len(b) == 4, thema + ": auf Folie, Fläche, Tafel und verwaist am Ende", (n, len(b)))
+    # Fremdes Format und Ausschnitt.
+    doppelt = marker(1, "folie:f:Eins", *[(2 * a, 2 * c) for a, c in quer])
+    doppelt["w"] = 40
+    liegt(bilder(pdf("marker-fremd", q, erg=dict(dokument(striche=[doppelt]), format=[2 * B, 2 * H])))[0], "in doppelt großem Format")
+    k = [.1, .05, .5, .5]
+    liegt(bilder(pdf("marker-k", q, erg=dokument(striche=[dict(marker(1, "folie:f:Eins", *[
+        ((a - k[0] * B) / k[2], (c - k[1] * H) / k[3]) for a, c in quer]), k=k, w=40)])))[0], "mit einem Ausschnitt")
+    hand = bilder(pdf("marker-hand", q, "--input", "h=1", erg=dokument(striche=[marker(1, "folie:f:Eins", *quer)])))[0]
+    farben = [z[i:i + 3] for z in hand[2][::3] for i in range(0, len(z), 9)]
+    soll(sum(nah(f, voll) for f in farben) > 50, thema + ": auf dem Handzettel")
+    # Wo der Radierer war, steht die Folie wie zuvor. Ein Stück aus einem Punkt bleibt ein Tupfer.
+    teile = [(x + 180, y), (x + 210, y), (x + 250, y), (x + 280, y), (x + 320, y)]
+    for art, mehr, soll_f in (("Marker", {"m": 1, "w": 8}, voll), ("Stift", {"w": 8, "f": "#ff0000"}, (255, 0, 0))):
+        s = {k: v for k, v in marker(1, "folie:f:Eins", *teile).items() if k != "m"} | mehr
+        b1 = bilder(pdf("ab", q, erg=dokument(striche=[dict(s, ab=[2, 4], r=1)])))[0]
+        soll([nah(feld(b1, x + a, y), papier) for a in (195, 230, 265, 300, 320)] == [False, True, False, True, False]
+             and nah(feld(b1, x + 195, y), soll_f), f"{thema}, {art}: die Lücken sind Lücken")
 
 # ── 8: Konvergenz ───────────────────────────────────────────────────────────
 print("8 — Konvergenz")

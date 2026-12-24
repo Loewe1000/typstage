@@ -80,20 +80,22 @@ def main():
                     f"{name}.{fehlt} fehlt in „{sprache}“ "
                     f"(vorhanden in {', '.join(andere)})")
 
-    # Taste der Tafel -> Schlüssel des Wortes am Pult.
+    # Taste der Tafel -> Schlüssel des Wortes am Knopf.
     for sprache, rumpf in teile.items():
-        wort = dict(re.findall(r'([a-zA-Z]\w*): "([^"]*)"', rumpf))
+        pult = re.search(r"pult: \((.*?)\n\s*klasse:", rumpf, re.S).group(1)
+        wort = dict(re.findall(r'([a-zA-Z]\w*): "([^"]*)"', pult))
         tafel = re.search(r'help-speaker: "([^"]*)"', rumpf).group(1)
         gruppen = [g.partition(":") for g in tafel.split("§")]
         namen = [g[0].strip() for g in gruppen]
         tasten = dict(t.strip().split("|", 1) for g in gruppen for t in g[2].split("·"))
-        if wort["moreRoom"] not in namen:
-            klagen.append(f"help-speaker ({sprache}): keine Gruppe „{wort['moreRoom']}“, nur {namen}")
-        for taste, k in (("x", "mClear"), ("z", "undoStroke"), (",", "more"), ("o", "mOverview"),
-                         ("d", "mTimes")):
+        if not 4 <= len(gruppen) <= 6 or not all(namen):
+            klagen.append(f"help-speaker ({sprache}): Gruppen {namen}")
+        # Eine Taste heißt auf der Tafel wie das Blatt oder der Knopf, den sie bedient.
+        for taste, k in ((",", "more"), ("⇧B", "board"), ("b .", "black"),
+                         ("x", "wipe"), ("z", "undo"), ("o", "allSlides"), ("e", "freeze")):
             if tasten.get(taste, "").lower() != wort[k].lower():
                 klagen.append(f"help-speaker ({sprache}): „{taste}“ heißt „{tasten.get(taste)}“, "
-                              f"in „Mehr“ aber „{wort[k]}“")
+                              f"am Knopf aber „{wort[k]}“")
         if not {"Esc", "Échap"} & set(tasten):
             klagen.append(f"help-speaker ({sprache}): Esc fehlt")
 

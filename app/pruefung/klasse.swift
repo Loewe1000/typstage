@@ -492,6 +492,8 @@ final class Leitungsprobe: RemoteHost {
     pruefe(u.map { $0.deletingLastPathComponent().path == P.path } == true, "… neben dem Deck")
     let t = text(u)
     pruefe(t.contains("Klasse 7a") && t.contains("von=Größe/r+t"), "… das Dokument ist angekommen, ein Feld namens „von“ auch", t)
+    // Swift hielte „ü“ und „u¨“ für gleich, darum vergleicht Typst.
+    pruefe(t.contains("Umlaut heil"), "… und „Größe“ heißt noch so, wie das Deck es schreibt", t)
     pruefe(t.contains("Striche a-2") && t.contains("Roh 0,40 / r+roh"), "… ohne Gelöschtes und Gerätespuren, „0,40“ bleibt", t)
     (u, w, _) = await baue("stunde.html", D("Größen: 1/2"))
     pruefe(u?.lastPathComponent == "7a – Größen 1 2 – \(tag) (2).pdf", "ein zweites heißt (2)", u?.lastPathComponent ?? w)

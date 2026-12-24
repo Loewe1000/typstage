@@ -2127,7 +2127,8 @@ nur diesen Ausschnitt.
        start: 30, end: 75, loop: true)
 ```]
 
-Die Sprecheransicht hat Wiedergabetasten und eine ziehbare Zeitleiste. `k`
+In der Sprecheransicht stehen die Knöpfe dafür unter der Folie, die ziehbare
+Zeitleiste im Blatt „Medien“ („…“). `k`
 startet oder pausiert, `j` und `l` springen zehn Sekunden innerhalb des Ausschnitts.
 `Shift+L` wechselt Hell/Dunkel. YouTube braucht HTTP(S) und Internetzugang.
 Seine Bedienleiste ist standardmäßig verborgen; `?controls=1` in der URL zeigt
@@ -3291,7 +3292,7 @@ derselben oder auf der nächsten Folie liegt.
   [`1` bis `9`, `0`], [die Klassenuhr für so viele Minuten, `0` beendet sie;
     auf einer Folie mit `cue`-Gruppe rufen die Ziffern deren Punkte],
   [die Klangtasten des Decks], [spielen ihren Klang im Saal, siehe „Ein Klang
-    auf einer Taste"],
+    auf einer Taste“],
   [`?`], [eine Zeile mit den wichtigsten Tasten einblenden; die Klangtasten
     des Decks nennt `?` in der Sprecheransicht],
 )
@@ -3334,35 +3335,51 @@ Fenster für den Beamer, eines für dich. Beide reden miteinander, auch als
 lokale Dateien ohne Server. Die Klasse sieht davon nur, was zur Folie gehört:
 Striche, Zeigerpunkt, geschriebenen Text und die Klassenuhr.
 
-#show-example(rendered: image("bilder/pult-de.png", width: 100%, alt: "Die Sprecheransicht am iPad quer: links die Folie, darunter der nächste Klick und eine Tabelle, rechts die Notiz mit hervorgehobener Zeile 2, unten die Leiste."), width: 15.2cm)
+#show-example(rendered: image("bilder/pult-de.png", width: 100%, alt: "Die Sprecheransicht am iPad quer: links die Folie, darunter Folie 1/6, der nächste Schritt und eine Tabelle, rechts die Notiz mit hervorgehobener Zeile 2, unten die Leiste."), width: 15.2cm)
 
-- *Oben*: die Klasse, Folie und Schritt, was der Beamer zeigt, die Uhrzeit.
-- *Links*: die laufende Folie, auf der du auch schreibst. Darunter der nächste
-  Klick und, was die Notiz an Tabellen und Abbildungen hat.
-- *Rechts*: die Notiz, darunter die Lösung, solange sie offen ist.
-- *Unten*: Zurück, Stift, Tafel, Schwarz, Mehr und Weiter, dazwischen Farben und
-  was gerade zur Folie gehört.
+- *Oben*: die Klasse, was der Beamer zeigt, die Uhrzeit.
+- *Links*: die laufende Folie, auf der du auch schreibst. Darunter „Folie 1/6 ·
+  Schritt 2/3“; ein Tipp darauf zeigt alle Folien. Dann, was als Nächstes kommt,
+  wie lange die Stunde schon läuft und was die Notiz an Tabellen und Abbildungen
+  hat.
+- *Rechts*: die Notiz.
+- *Unten*: die Leiste.
 
-Im hochkanten Fenster steht die Folie oben, darunter links die Notiz und rechts
-der nächste Klick mit Tabelle und Abbildung. Hat das Deck keine Notizen oder ist
-die Notiz ausgeblendet, wird die Folie größer, und der nächste Klick steht
-daneben.
+In der *Leiste* hat jeder Knopf seinen festen Platz. Was auf dieser Folie nicht
+geht, ist blass:
 
-#warning[
+#table(
+  columns: (auto, 1fr),
+  stroke: 0.5pt + luma(180),
+  table.header([*Teil der Leiste*], [*Knöpfe*]),
+  [links], [Zurück, Stift, Tafel, Schwarz, Mehr],
+  [Mitte], [vier Farben, Textmarker, Radierer, Rückgängig, Zeichnen einstellen],
+  [rechts], [Lücke, Werte, Ergebnis, Uhr, Weiter],
+)
+
+Was mehr Platz braucht, öffnet sich als *Blatt* an der Stelle der Notiz, zum
+Beispiel „Uhr“, „Werte“ oder „Mehr“. Die Folie bleibt dabei frei. Es ist immer nur ein
+Blatt offen. Das Kreuz, `Esc` oder derselbe Knopf schließt es.
+
+Im hochkanten Fenster steht die Folie oben, darunter links die Notiz und rechts der
+nächste Schritt; die Leiste hat dann zwei Reihen. In einem kleinen Fenster und auf dem
+Handy fehlt die Vorschau, und eine Tabelle steht bei der Notiz.
+
+#block(breakable: false)[#warning[
   *Den Bildschirm erweitern, nicht spiegeln.* Im Browser merkt typstage nicht, ob
   dein Bildschirm gespiegelt wird; dann liest die Klasse Notiz und Lösung mit,
   solange du sie nicht mit dem Augen-Knopf über der Notiz zudeckst. Die Mac- und
   die iPad-App erkennen eine Spiegelung und decken beides von selbst zu; „Trotzdem
   zeigen“ gilt nur für diese eine. Eine Bildschirmfreigabe, etwa in einer
   Videokonferenz, erkennt die Mac-App nicht.
-]
+]]
 
 === Die Notiz lesen
 
 Trägt die Notiz Schrittangaben (siehe „Notizen“), steht der Teil zum laufenden
 Schritt groß und hinterlegt da, der Rest kleiner. Solange alles passt, steht
-alles ungekürzt da. Reicht der Platz nicht, schrumpfen die übrigen Zeilen auf
-je eine; erst wenn auch das nicht genügt, rollt die Notiz. Ein Tipp auf eine
+alles ungekürzt da. Reicht der Platz nicht, schrumpfen die übrigen Teile auf
+zwei Zeilen oder eine; erst wenn auch das nicht genügt, rollt die Notiz. Ein Tipp auf eine
 Zeile vergrößert sie, `↑` und `↓` gehen Zeile für Zeile, und der nächste
 Schritt holt den aktuellen Teil zurück.
 
@@ -3370,7 +3387,7 @@ Schritt holt den aktuellen Teil zurück.
   columns: (auto, 1fr),
   stroke: 0.5pt + luma(180),
   table.header([*Knopf über der Notiz*], [*Wirkung*]),
-  [Lösung], [öffnet die Musterlösung; nur auf Folien, die eine haben],
+  [Lösung], [öffnet die Musterlösung; blass, wenn die Folie keine hat],
   [A− und A+], [die Schrift kleiner und größer, wie `-` und `+`],
   [durchgestrichenes Auge], [deckt Notiz, Tabelle, Abbildung und Lösung mit
     einem Griff zu, etwa wenn jemand ans Pult kommt],
@@ -3386,15 +3403,15 @@ Verweise in Notiz und Lösung stehen am Pult als Text da und lassen sich nicht
 antippen. Ein Fehlgriff führte sonst mitten in der Stunde aus dem Vortrag.
 
 Im Querformat ist die Naht zwischen Folie und Notiz ein Griff: nach links
-gezogen gibt er der Notiz mehr Platz, nach rechts der Folie. Die Tabulatortaste
-erreicht ihn; dann schieben ihn die Pfeiltasten um 16 Pixel, mit Umschalt um
-64, `Pos1` und `Ende` stellen ihn an die Anschläge, und ein Doppelklick oder
-`Eingabe` stellt ihn zurück.
+gezogen gibt er der Notiz mehr Platz, nach rechts der Folie. Hochkant ziehst du
+am Wort „Notiz“ nach oben. Ein Doppelklick stellt den Griff zurück. Mit der
+Tastatur erreicht ihn Tab; dann schieben ihn die Pfeiltasten, mit Umschalt in
+größeren Stufen, und `Eingabe` stellt ihn zurück.
 
 === Die Musterlösung
 
-Hat die Folie eine Lösung (siehe „Musterlösungen“), steht über der Notiz der
-Knopf „Lösung“. Ein Tipp öffnet sie, an derselben Stelle steht dann „Zudecken“;
+Hat die Folie eine Lösung (siehe „Musterlösungen“), öffnet sie der Knopf „Lösung“
+über der Notiz. Er leuchtet, solange sie offen ist, und noch ein Tipp deckt sie zu;
 `⇧S` tut dasselbe. Beim Blättern auf derselben Folie bleibt sie offen und hebt
 die Zeile zum Schritt hervor. Von selbst zu geht sie, sobald du die Folie, das
 Fenster oder die App wechselst.
@@ -3408,20 +3425,21 @@ Vortragsfenster wirft Notizen und Lösungen weg, bevor es das erste Bild zeigt.
 
 === Was der Beamer zeigt
 
-Oben in der Mitte steht „Beamer zeigt diese Folie“. Stimmt das nicht, wird
-daraus ein großer Knopf, und ein Tipp darauf bringt es in Ordnung:
+Oben in der Mitte steht, was die Klasse gerade sieht: „Beamer: diese Folie“, „Beamer:
+Tafel 1“, „Beamer: QR-Code“ oder „Beamer: Ergebnis“. Stimmt etwas nicht, wird daraus
+ein Knopf, und ein Tipp darauf bringt es in Ordnung:
 
 - *schwarz*, nach „Schwarz“, `b` oder `.`: Der Beamer ist dunkel, auch die
   Folie im Pult wird es. Viele Klicker haben eine Taste dafür.
 - *eingefroren*, nach „Mehr → Einfrieren“ oder `e`: Der Beamer behält sein
   Bild, während du bei dir weiterblätterst.
-- *kein Vortragsfenster*: Es ist zu oder antwortet nicht. Ein Tipp öffnet es.
+- *nicht verbunden*: Das Vortragsfenster ist zu oder antwortet nicht. Ein Tipp
+  öffnet es.
 
-In der iPad-App steht bei abgerissener Leitung „Kein Mac · Geschriebenes kommt
-nach“, auf schmalem Schirm „Keine Verbindung zum Beamer“. Schreib ruhig weiter: Die
-App verbindet sich von selbst und reicht das Fehlende nach, ohne neu zu laden.
-Solange darf nur die App nicht beendet werden.
-Das ist ein Hinweis und kein Knopf: Die App verbindet sich selbst neu.
+In der iPad-App steht bei abgerissener Leitung ebenfalls „nicht verbunden“. Das ist
+dort ein Hinweis und kein Knopf, denn die App verbindet sich von selbst. Schreib ruhig
+weiter: Das Fehlende reicht sie nach. Beende die App nur nicht, bis die Verbindung
+wieder da ist.
 
 `b` und `.` wirken auch im Vortragsfenster selbst, ohne Sprecheransicht.
 
@@ -3434,18 +3452,37 @@ Das ist ein Hinweis und kein Knopf: Die App verbindet sich selbst neu.
 === Zeichnen, zeigen, schreiben
 
 Auf der laufenden Folie lässt sich zeichnen; die Striche erscheinen auf dem
-Beamer und bleiben an ihrer Folie. Der Stift ist beim Öffnen gewählt, und neben
-ihm stehen die Farben, der Radierer und „Letzten Strich weg“. Ein Druck auf
-„Stift“ legt ihn weg, dann zeigt die Hand (siehe „Der Zeiger“).
+Beamer und bleiben an ihrer Folie. Der Stift ist beim Öffnen gewählt.
+
+#table(
+  columns: (auto, 1fr),
+  stroke: 0.5pt + luma(180),
+  table.header([*Knopf*], [*Wirkung*]),
+  [Stift], [schreibt. Ein zweiter Druck legt ihn weg, dann zeigt die Hand (siehe
+    „Der Zeiger“)],
+  [Textmarker], [malt breit und durchscheinend hinter der Schrift, in Gelb, Grün,
+    Rosa oder Blau. Lücken lässt er in Ruhe],
+  [Radierer], [nimmt den ganzen Strich weg, den er berührt, oder nur die Stelle],
+  [Rückgängig], [nimmt den letzten Strich zurück, holt auch Radiertes wieder und
+    die ganze Zeichnung nach „Zeichnung leeren“],
+)
+
+Vom Textmarker und vom Radierer führt ein zweiter Druck zurück zum Stift.
 
 - *Mit einem Eingabestift* auf dem Tablet schreibt der Stift immer, auch wenn
   „Stift“ nicht gewählt ist. Sobald er einmal aufgesetzt hat, malt der Finger
-  nicht mehr, sondern zeigt und bedient. „Mehr → Finger malt“ ändert das.
+  nicht mehr, sondern zeigt und bedient. Wählst du mit dem Finger ein Werkzeug oder eine
+  Farbe, malt er damit, bis der Stift wieder aufsetzt. „Finger malt“ stellt es fest ein.
 - *Auf einem Textfeld oder einer Lücke* bedient ein Tipp, ein Strich schreibt.
   Die Einzelheiten stehen unter „Stift, Finger, Maus“.
-- *Andere Farben* holt das „+“ hinter den vier festen, siehe „Stiftfarben“.
-- *„Mehr → Zeichnung leeren“* oder `x` räumt die Folie ab. Acht Sekunden lang
-  steht unten „Zurückholen“.
+
+Der Knopf mit den Reglern neben „Rückgängig“ öffnet das Blatt *„Zeichnen“*:
+
+#show-example(rendered: image("bilder/farben-de.png", width: 100%, alt: "Das Pult mit dem Blatt Zeichnen: je drei Stärken für Stift und Textmarker, Radierer Ganzer Strich oder Nur die Stelle, sechs weitere Farben, Eigene Farbe, Finger malt und Zeichnung leeren. Auf der Folie liegt ein gelber Strich hinter der x-Achse."), width: 15.2cm)
+
+- Stift und Textmarker gibt es fein, mittel und breit.
+- Der Radierer nimmt „Ganzer Strich“ oder „Nur die Stelle“.
+- „Zeichnung leeren“ oder `x` räumt die Folie ab, bei offener Tafel die Tafel.
 
 Der Druck aus dem Browser nimmt die Striche mit, jede Folie in ihrem letzten
 Zustand. Das PDF aus Typst bleibt der saubere Foliensatz, solange es keine
@@ -3453,24 +3490,23 @@ Zustand. Das PDF aus Typst bleibt der saubere Foliensatz, solange es keine
 
 === Stiftfarben
 
-Vier Farben stehen neben dem Stift und passen sich der Folie an: auf hellem Grund
+Vier Farben stehen in der Leiste und passen sich der Folie an: auf hellem Grund
 Schwarz, Rot, Blau und Grün, auf dunklem Weiß und drei helle Töne. Fertige Striche
-behalten ihre Farbe. `c` geht reihum.
+behalten ihre Farbe. `c` geht reihum. Ist der Textmarker gewählt, stehen dort seine
+vier Farben.
 
-*Während der Stunde* holt *„+“* hinter den Farben eine weitere:
+*Während der Stunde* holst du eine andere im Blatt „Zeichnen“:
 
-#show-example(rendered: image("bilder/farben-de.png", width: 100%, alt: "Das Pult mit geöffneter Farbauswahl über dem Plus: sechs Farben, darunter Eigene Farbe und Eigene Farbe entfernen. In der Leiste steht Orange als fünfte Farbe."), width: 15.2cm)
-
-- Sechs Farben, die auf der Folie gut zu lesen sind. Sie passen sich hellem und
-  dunklem Grund an wie die festen vier.
+- Sechs weitere Farben, die auf der Folie gut zu lesen sind. Sie passen sich hellem
+  und dunklem Grund an wie die festen vier.
 - *„Eigene Farbe …“* öffnet den Farbwähler des Geräts. Diese Farbe bleibt genau
   so. Ist sie auf der Folie kaum zu sehen, sagt das Pult es.
 
-Die gewählte steht dann als fünfte Farbe in der Leiste, gilt sofort und bleibt in
-diesem Deck, auch am nächsten Tag. Es gibt immer nur eine; die nächste ersetzt
-sie, und „Eigene Farbe entfernen“ nimmt sie weg.
+Die gewählte Farbe steht dann auf dem vierten Platz der Leiste, gilt sofort und bleibt
+in diesem Deck, auch am nächsten Tag. Es gibt immer nur eine; die nächste ersetzt
+sie, und „Eigene Farbe entfernen“ stellt die alte vierte wieder her.
 
-*Im Deck* bestimmt `pen`, welche Farben fest in der Leiste stehen:
+*Im Deck* bestimmt `pen`, welche Farben in der Leiste stehen:
 
 // check: dokument
 #show-code[```typ
@@ -3479,47 +3515,38 @@ sie, und „Eigene Farbe entfernen“ nimmt sie weg.
 ))
 ```]
 
-Es sind Typst-Farben, keine Zeichenketten, und es dürfen mehr oder weniger als
-vier sein. Sie gelten auf jeder Folie und passen sich *nicht* an: Schwarz ist auf
-einer dunklen Folie nicht zu sehen, Weiß nicht auf einer hellen. Das „+“ gibt es
-trotzdem.
+Es sind Typst-Farben, keine Zeichenketten, und höchstens vier; was darüber hinausgeht,
+bleibt weg. Sie gelten auf jeder Folie und passen sich *nicht* an: Schwarz ist auf
+einer dunklen Folie nicht zu sehen, Weiß nicht auf einer hellen.
 
 === Mehr
 
-„Mehr“ oder `,` öffnet das Seltene, über der Notiz und, solange das Fenster Platz
-lässt, nie über der Folie:
+„Mehr“ oder `,` öffnet das Seltene:
 
 #table(
   columns: (auto, 1fr),
   stroke: 0.5pt + luma(180),
-  table.header([*Gruppe*], [*was darin steht*]),
-  [Beamer], [Einfrieren, Klassenuhr stellen; auf einer Folie mit
-    Video oder Audio auch die Medien],
-  [Zeichnung und Klasse], [Zeichnung leeren, Klasse wechseln, Stunde als PDF,
-    Finger malt; dazu „Werte der Klasse“, wenn der Knopf unten gerade fehlt],
-  [Dieses Pult], [Übersicht, hell oder dunkel, alle Tasten, Ansicht
-    anpassen],
+  table.header([*Zeile*], [*Wirkung*]),
+  [Einfrieren], [der Beamer behält sein Bild],
+  [iPads sammeln …], [öffnet das Werteblatt; steht nur in Decks mit einer Sammlung],
+  [Lücken einzeln …], [jede Lücke der Folie für sich, dazu „Alle zeigen“ und „Alle
+    zudecken“],
+  [Klasse …], [die Klasse wählen oder anlegen],
+  [Alle Folien], [die Übersicht],
+  [Stunde als PDF …], [siehe „Die Stunde als PDF“],
+  [Hell / dunkel], [nur für diese Ansicht],
+  [Ansicht …], [was die Ansicht zeigt, siehe „Was davon zu sehen ist“],
+  [Alle Tasten …], [die Tasten, nach Gruppen],
 )
 
-In „Ansicht anpassen“ stehen auch diese beiden:
-
-*Verstrichene Zeit* setzt die Vortragszeiten, also verstrichene Zeit und Zieldauer in den Kopf, dazu Rest
-und Plan. `d` tut dasselbe und springt gleich in das Feld für die Zieldauer; ein
-zweites `d` nimmt sie wieder weg.
-
-*Notiz: unten* gibt es nur, wenn eine Notiz zu sehen ist. Es ist die Anordnung
-bis 0.5.1: die Folie über die ganze Breite, darunter Notiz und Vorschau, darunter Zahlkacheln. Dort rollen `↑` und
-`↓` die Notiz, und zwei Griffe teilen den Platz. In einem Fenster unter 700
-Pixel Breite oder 520 Pixel Höhe gilt sie von selbst. Unter 480 Pixel Höhe
-weichen die Zahlkacheln, und Folie, Schritt und Uhrzeit stehen im Kopf.
-
-Video und Audio der Folie haben Wiedergabeknopf und Zeitregler in der Fußleiste
-neben „Weiter“.
+Hat die Folie Video oder Audio, stehen unter ihr die Knöpfe zum Abspielen und für
+zehn Sekunden vor und zurück. „…“ daneben öffnet das Blatt „Medien“ mit dem
+Zeitregler.
 
 === Die Tasten der Sprecheransicht
 
-`?` zeigt sie alle, nach Gruppen; die Tafel bleibt beim Blättern stehen, bis
-`?`, `Esc` oder das Kreuz sie wegnimmt.
+`?` zeigt sie alle, nach Gruppen; das Blatt bleibt beim Blättern stehen, bis
+`?`, `Esc` oder das Kreuz es wegnimmt.
 
 #table(
   columns: (auto, 1fr),
@@ -3530,33 +3557,34 @@ neben „Weiter“.
   [`↑` `↓`], [die vorige oder nächste Zeile der Notiz vergrößern],
   [`+` `-`], [die Größe der Notiz],
   [`⇧S`], [die Musterlösung öffnen oder zudecken],
-  [`o`], [die Übersicht],
+  [`o`], [alle Folien],
   [`b` `.`], [den Beamer schwarz schalten und wieder zeigen],
   [`⇧B`], [die Tafel öffnen oder schließen],
-  [`⇧K`], [die Klasse wählen, die Stunde als PDF],
+  [`⇧K`], [die Klasse wählen],
   [`e`], [das Bild auf dem Beamer einfrieren],
   [`n`], [das Vortragsfenster nach vorn holen],
   [`1`…`9`], [so viele Minuten als Uhr auf der Folie; `0` beendet sie. Auf einer
     Folie mit Lücken deckt die Ziffer die Lücke dieser Nummer auf oder zu],
-  [`t`], [die Klassenuhr, auf dem Beamer als Vollbild],
-  [`⇧T`], [dieselbe Uhr, aber auf der Folie statt über ihr],
+  [`t`], [das Blatt „Uhr“, Vollbild gewählt; läuft eine Uhr, beendet `t` sie],
+  [`⇧T`], [dasselbe, „Auf der Folie“ gewählt],
   [`⇧←` `⇧→`], [eine Minute weniger oder mehr, während eine Uhr läuft],
-  [`d`], [Vortragszeiten zeigen und die Zieldauer eintragen],
-  [`r`], [den Stundenzähler auf null; acht Sekunden lang zurückzuholen],
+  [`d`], [das Blatt „Uhr“, gleich im Feld für die Zieldauer],
+  [`r`], [den Stundenzähler auf null; ein zweites `r` holt ihn zurück],
   [`m`], [zwischen Stift und Zeiger umschalten],
-  [`c`], [die nächste Zeichenfarbe, auch die eigene],
-  [`z`], [den letzten Strich zurücknehmen, auch `Cmd+Z` und `Strg+Z`],
-  [`x`], [die Striche dieser Folie löschen, bei offener Tafel die der Tafel; acht
-    Sekunden lang zurückzuholen],
+  [`⇧M`], [zwischen Textmarker und Stift umschalten],
+  [`c`], [die nächste Farbe],
+  [`z`], [Rückgängig, auch `Cmd+Z` und `Strg+Z`],
+  [`x`], [die Striche dieser Folie löschen, bei offener Tafel die der Tafel; `z` holt
+    sie zurück],
   [`k`], [Video und Audio pausieren oder fortsetzen],
   [`j` `l`], [zehn Sekunden zurück oder vor],
   [`,`], [„Mehr“ öffnen oder schließen],
   [`⇧L`], [hell oder dunkel, nur für diese Ansicht],
   [`f`], [Vollbild],
   [`?`], [alle Tasten, auch die Klangtasten des Decks],
-  [`Esc`], [schließt, was offen ist: den QR-Code, ein Feld, die Klasse, die Tastentafel oder
-    „Mehr“, die Farbauswahl, die große Abbildung, das Werteblatt, die Lösung, die Tafel,
-    die Übersicht. Schwarz und Einfrieren bleiben; die nimmt nur die eigene Taste
+  [`Esc`], [schließt, was offen ist, eines nach dem anderen: das Blatt, die große
+    Abbildung, den QR-Code, die Lösung, die Tafel, die Übersicht. Beim Werteblatt geht
+    erst der QR-Code weg. Schwarz und Einfrieren bleiben; die nimmt nur die eigene Taste
     oder ein Tipp oben im Kopf weg],
 )
 
@@ -3617,17 +3645,17 @@ nicht steht, bleibt an:
 ))
 ```]
 
-`tools: false` nimmt Stift, Tafel, Zeiger, Radierer und Farben weg; die Wiedergabe von
+`tools: false` nimmt Stift, Textmarker, Tafel, Zeiger, Radierer und Farben weg; die Wiedergabe von
 Video und Audio, „Schwarz“ und „Mehr“ bleiben. Was abbestellt ist, nimmt seine
 Tasten mit: mit `clock: false` tun `t` und `⇧T` nichts mehr, mit `tools: false`
-weder `m`, `c`, `z` und `x` noch `⇧B`.
+weder `m`, `⇧M`, `c`, `z` und `x` noch `⇧B`.
 
 === Was davon zu sehen ist
 
 Was `speaker-view` abbestellt, gibt es in diesem Deck nicht. Was davon zu
-sehen ist, entscheidest du selbst, am Pult: „Mehr → Ansicht anpassen“ öffnet ein
-kleines Blatt. Darin stehen drei Voreinstellungen, die Wahl „Notiz rechts oder
-unten“ und ein Häkchen je Teil der Ansicht, je *Modul*:
+sehen ist, entscheidest du selbst, am Pult: „Mehr → Ansicht …“ öffnet ein
+Blatt. Darin stehen drei Voreinstellungen, ein Häkchen je Teil der Ansicht, je
+*Modul*, und die Wahl „Notiz rechts“ oder „Notiz unten“:
 
 #table(
   columns: (auto, auto, 1fr),
@@ -3637,19 +3665,20 @@ unten“ und ein Häkchen je Teil der Ansicht, je *Modul*:
   [Notiz], [`notes`], [die Notiz mit Tabelle und Abbildung],
   [Lösungsknopf], [`solution`], [der Knopf „Lösung“; steht nur in Decks, die
     eine haben],
-  [verstrichene Zeit], [`elapsed`], [der Stundenzähler],
-  [Folie und Schritt], [`progress`], [die Zahlen links oben],
-  [Zieldauer], [`target`], [Zieldauer, Rest und Plan],
-  [Klassenuhr], [`clock`], [die Uhr für die Klasse],
-  [Zeichenwerkzeuge], [`tools`], [Stift, Radierer, Farben und Zurücknehmen],
+  [verstrichene Zeit], [`elapsed`], [„seit 12 min“ unter der Folie],
+  [Folie und Schritt], [`progress`], [der Knopf „Folie 1/6 · Schritt 2/3“],
+  [Zieldauer], [`target`], [„noch 33 min“ unter der Folie, wenn ein Ziel gesetzt ist],
+  [Klassenuhr], [`clock`], [der Knopf „Uhr“],
+  [Zeichenwerkzeuge], [`tools`], [Stift, Tafel, Textmarker, Radierer, Farben und
+    Rückgängig],
   [Mediensteuerung], [`media`], [die Wiedergabe; erscheint ohnehin nur auf
     Folien mit Video oder Audio],
-  [Werte der Klasse], [`values`], [Leiste und Blatt zu Tabellen und Diagrammen;
-    steht nur in Decks, die eine Sammlung haben],
+  [Werte der Klasse], [`values`], [„Werte“ und „Ergebnis“; geht nur in Decks, die
+    eine Sammlung haben],
 )
 
-Steht die Notiz rechts, hat die Zieldauer dort kein eigenes Häkchen: Sie erscheint
-im Kopf zusammen mit der verstrichenen Zeit, die anfangs aus ist.
+„Notiz unten“ legt die Notiz in voller Breite unter die Folie, die Vorschau daneben.
+Das geht nur quer und in einem Fenster, das hoch genug ist; sonst ist der Knopf blass.
 
 Die laufende Folie (`slide`) ist immer da. Die drei Voreinstellungen:
 
@@ -3658,17 +3687,14 @@ Die laufende Folie (`slide`) ist immer da. Die drei Voreinstellungen:
   Medien und Werte.
 - *Schlank* (`minimal`): nächster Schritt, Notiz, Lösung und Werte.
 
-Wer davon abweicht, hat eine *angepasste* Ansicht. Jede Änderung wirkt sofort.
-Ohne Notiz wird die Folie größer, und die Vorschau steht daneben; die Fußleiste
-mit Zurück, Schwarz, Mehr und Weiter bleibt immer. `Esc` schließt das Blatt. Es ist nicht modal:
-solange der Fokus darin liegt, blättern Leertaste und Pfeile nicht; wer auf die
-Folie klickt oder mit Tab hinausgeht, blättert wie gewohnt. „Alles zurücksetzen“ darin vergisst, was
+Wer davon abweicht, hat eine eigene Ansicht. Jede Änderung wirkt sofort. Was
+ausgeblendet ist, lässt seinen Platz leer, die übrigen Knöpfe rücken nicht nach.
+Zurück, Schwarz, Mehr und Weiter bleiben immer. „Alles zurücksetzen“ vergisst, was
 sich der Browser für das Pult gemerkt hat.
 
 Ausblenden ist nicht Abbestellen: die Tasten bleiben. `r`, `d`, die Ziffern,
-`m`, `c`, `z`, `x` und `⇧S` wirken auch, wenn ihr Teil nicht zu sehen ist. Die
-Klassenuhr zeigt sich dabei von selbst, solange ihr Minutenfeld offen ist oder
-sie läuft, und danach nicht mehr.
+`m`, `c`, `z`, `x` und `⇧S` wirken auch, wenn ihr Teil nicht zu sehen ist. Der
+Knopf „Uhr“ zeigt sich von selbst, solange eine Klassenuhr läuft.
 
 Das Deck kann den Startwert geben -- für Browser, die sich noch nichts gemerkt
 haben, etwa am Rechner im Klassenzimmer:
@@ -3689,16 +3715,14 @@ Komma der Typst-Liste: `("notes",)`.
 === Was sich der Browser merkt
 
 Die Wahl der Module, Notiz rechts oder unten, die Teilung zwischen Folie und
-Notiz, die Größe der Notiz, „Finger malt“, die Vortragszeiten und hell oder
-dunkel merkt sich der Browser im `localStorage` -- nicht je Deck,
+Notiz, die Größe der Notiz, „Finger malt“, die Stärken, die Art des Radierers und
+hell oder dunkel merkt sich der Browser im `localStorage` -- nicht je Deck,
 sondern für alle: wer sein Pult einmal eingerichtet hat, findet es im nächsten
 Deck wieder. Gelesen wird
 nur beim Öffnen der Ansicht; eine Änderung in einem anderen Deck baut eine
 offene Ansicht nicht mitten im Vortrag um. Ob eine Lösung offen war, merkt er
 sich nicht: Nach einem Neuladen ist sie zu.
 
-Wer seinen Griff in einer früheren Fassung selbst gestellt hatte, liest beim
-ersten Öffnen einmal „Die Notiz steht jetzt rechts“, mit einem Knopf zurück.
 
 Wie weit „alle“ reicht, entscheidet der Browser:
 
@@ -3737,30 +3761,38 @@ aussieht, nicht das Pult vor dem Vortragenden.
 
 === Eine Uhr, die die Klasse sieht
 
-`t` fragt nach einer Zahl in Minuten, und danach steht auf der Leinwand nichts
-als eine Uhr: weiße `mm:ss`-Ziffern auf Schwarz, aus der letzten Reihe zu lesen.
-Sie ersetzt die Folie und ist für die Minuten gedacht, in denen die Klasse etwas
-tut und nicht zuhört.
+„Uhr“ in der Leiste öffnet das Blatt dazu:
+
++ Mit „−“ und „+“ die Minuten wählen, oder in die Zahl tippen.
++ „Vollbild“ oder „Auf der Folie“ wählen. Das geht auch noch, während sie läuft.
++ „Starten“.
+
+Läuft die Uhr, steht der Rest in der Leiste über dem Wort „Uhr“, und im Blatt gehen „+1
+min“ und „Beenden“. Hat die Folie eine Zeit eingeplant (`class-clock`, siehe „Zwei
+Uhren für die Klasse“), sind die Minuten schon eingestellt und „Auf der Folie“ ist
+gewählt.
+
+Im *Vollbild* steht auf der Leinwand nichts als die Uhr: weiße `mm:ss`-Ziffern auf
+Schwarz, aus der letzten Reihe zu lesen. Das ist für die Minuten gedacht, in denen die
+Klasse etwas tut und nicht zuhört. Mit der Tastatur:
 
 #table(
   columns: (auto, 1fr),
   stroke: 0.5pt + luma(180),
   table.header([*Taste*], [*Wirkung*]),
-  [`t`], [nach Minuten fragen; `Eingabe` startet, `Esc` lässt es],
+  [`t`], [das Blatt „Uhr“ öffnen; Minuten tippen, `Eingabe` startet],
   [`t` (während sie läuft)], [Uhr beenden, Folie wieder da],
   [`⇧→`, `⇧←`], [eine Minute mehr oder weniger, auch während sie läuft],
   [`→` (oder jede andere Blättertaste)], [beendet sie und deckt die Folie auf],
 )
 
-Mit dem Finger geht es über „Mehr → Klassenuhr stellen“: Minuten eintragen,
-„Vollbild“ oder „auf der Folie“ wählen, Haken. Läuft schon eine Uhr, läuft sie
-weiter, bis der Haken die neue startet. Hat die Folie eine
-Zeit eingeplant (`class-clock`, siehe „Zwei Uhren für die Klasse“), steht oben im
-Kopf schon „5 min starten“. Eine laufende Uhr zeigt dort ihren Rest; ein Tipp
-darauf bringt „+1 min“ und „Beenden“.
+Im selben Blatt steht „Stunde läuft seit“, und unter „Ziel“ trägst du ein, wie lange
+sie dauern soll. Unter der Folie steht dann, wie viele Minuten noch bleiben;
+„Vortragszeiten anzeigen“ blendet das aus und wieder ein. Der Pfeil setzt den
+Stundenzähler auf null, ein zweiter Druck holt ihn zurück.
 
 Bei null hört sie nicht auf, sondern geht auf `+00:01` weiter; die Ziffern
-nehmen die Signalfarbe an, und über ihnen erscheint das Wort „Überzeit".
+nehmen die Signalfarbe an, und über ihnen erscheint das Wort „Überzeit“.
 
 #warning[
   `t`, wenn sonst nichts an der Wand steht. Keine Uhr, solange du redest -- eine
@@ -3856,9 +3888,9 @@ Stand: Striche, Texte, Lücken, Tafeln und gesammelte Werte der 7a sieht die 7b 
 Auf dem Beamer erscheint kein Klassenname.
 
 Ganz links oben am Pult steht „Klasse“. Ein Tipp darauf, `⇧K` oder „Mehr →
-Klasse wechseln“ öffnet das Blatt:
+Klasse …“ öffnet das Blatt:
 
-#show-example(rendered: image("bilder/klasse-de.png", width: 100%, alt: "Das Blatt Klasse rechts neben der Folie: 7a ist gewählt und gesichert, daneben 7b, 9c und Ohne Klasse, darunter Neue Klasse und Stunde als PDF."), width: 15.2cm)
+#show-example(rendered: image("bilder/klasse-de.png", width: 100%, alt: "Das Blatt Klasse rechts neben der Folie: 7a ist gewählt und gesichert, daneben 7b, 9c und Ohne Klasse, darunter Neue Klasse mit Anlegen, Datei im Finder zeigen, Datei laden und 7a leeren."), width: 15.2cm)
 
 Trage beim ersten Mal unter „Neue Klasse“ einen Namen ein und tippe auf
 „Anlegen“. Ab dann steht der Name oben links, und gesichert wird von selbst.
@@ -3901,7 +3933,7 @@ fragt das Pult in der ersten halben Stunde nach:
   [PDF fehlt], [Das PDF ist nicht entstanden. Warum, steht im Blatt.],
 )
 
-=== Unter „Mehr“ im Blatt
+=== Weiter unten im Blatt
 
 - *Zwei Antworten auf eine Lücke*: Hast du ohne Klasse etwas in eine Lücke
   getippt, in der die Klasse schon etwas stehen hat, gilt das der Klasse. Deines
@@ -3950,8 +3982,8 @@ schreibt, soll mit dem Komma nicht die Lösung aufdecken. Merke dir einfach: *De
 Stift schreibt, der Finger deckt auf.* An einer Tafel mit Touch lassen sich
 Lücken auch direkt antippen; geschrieben wird immer am Pult.
 
-`z` und der Pfeil neben dem Radierer nehmen den letzten Strich zurück, gleich ob
-er auf der Folie, einer Fläche oder in einer Lücke liegt. `x` leert sie alle.
+`z` und „Rückgängig“ nehmen den letzten Strich zurück, gleich ob er auf der
+Folie, einer Fläche oder in einer Lücke liegt. `x` leert sie alle.
 Aufgedecktes und Getipptes bleibt dabei stehen. Ist die Tafel offen, gilt beides
 nur für sie.
 
@@ -4027,8 +4059,8 @@ sind Buchstaben und Schreibmarke. Verlassen wird es auf jedem dieser Wege:
   [`Cmd+Enter` oder `Strg+Enter`], [Verlässt nur das Feld.],
   [Klick daneben], [Schließt das Feld und blättert nicht. Erst der nächste
     Klick blättert.],
-  [Knopf „Fertig“], [In der Leiste über dem Feld, in der Sprecheransicht oben
-    rechts im Kopf.],
+  [Knopf „Fertig“], [In der Leiste über dem Feld, in der Sprecheransicht unter der
+    Folie.],
 )
 
 Ein Presenter, der Bild auf und Bild ab sendet, blättert erst wieder, wenn das
@@ -4058,7 +4090,7 @@ Getipptes wird als Markup oder Skript gelesen.
 (Vorgabe: die der Folie), `alt-font` eine zweite. Über dem offenen Feld steht
 eine Leiste: kleiner, größer, bei zwei Schriften „Aa“ zum Wechseln, „Leeren“
 (fragt einmal nach und stellt den Vorgabetext wieder her) und „Fertig“. In der
-Sprecheransicht stehen diese Knöpfe im Kopf, damit sie die Folie nicht verdecken.
+Sprecheransicht stehen diese Knöpfe unter der Folie, damit sie sie nicht verdecken.
 `default` ist der Text, mit dem das Feld beginnt:
 
 // check: folie
@@ -4105,14 +4137,15 @@ Tipp mit dem Eingabestift nur einen Punkt; der Finger öffnet es immer.
 „Tafel“ in der Leiste oder `⇧B` legt eine leere Tafel über die Folie. Im Deck
 steht dafür nichts, sie ist immer da.
 
-#show-example(rendered: image("bilder/tafel-de.png", width: 100%, alt: "Das Pult mit offener Tafel auf Karo. Unten stehen die Zeichen für Karo, Linien, Punkte, Achsen und Leer, daneben Neu."), width: 15.2cm)
+#show-example(rendered: image("bilder/tafel-de.png", width: 100%, alt: "Das Pult mit offener Tafel auf Karo. Unter der Tafel stehen Tafel 1 von 1, zu Folie 1, Papier und Neu. Rechts ist das Blatt Tafeln offen: Karo, Linien, Punkte, Achsen, Leer, ein kleines Bild der Tafel und Tafel löschen."), width: 15.2cm)
 
-- Unten wählst du *Karo, Linien, Punkte, Achsen* oder *Leer*. Das geht auch,
-  wenn schon etwas darauf steht.
+- *„Papier“* unter der Tafel öffnet das Blatt „Tafeln“. Dort wählst du *Karo, Linien,
+  Punkte, Achsen* oder *Leer*, auch wenn schon etwas darauf steht. Ein Tipp auf ein
+  Bild holt diese Tafel, „Tafel löschen“ fragt vorher nach.
 - *„Weiter“ und „Zurück“ schließen nur die Tafel.* Du stehst danach auf
   derselben Folie und demselben Schritt wie vorher.
 - *„Neu“* legt eine weitere an. Mit `‹` und `›` gehst du durch alle Tafeln der
-  Klasse; steht „zu Folie 4“ dabei, gehört sie zu einer anderen Folie.
+  Klasse. „zu Folie 4“ sagt, bei welcher Folie sie entstanden ist.
 - Beim ersten Öffnen nach der Klassenwahl ist die Tafel immer leer. Die von
   letzter Stunde holst du mit `‹`.
 - In der Übersicht steht an der Folie „+ 1 Tafel“. Am Pult öffnet ein Tipp
@@ -4139,14 +4172,13 @@ dabei nicht. Mit dem Stift schreibst du hinein, was die Klasse sagt. Deckst du
 danach auf, steht die Lösung da und das Geschriebene ist nur verdeckt, nicht
 weg.
 
-#show-example(rendered: image("bilder/luecken-de.png", width: 100%, alt: "Das Pult mit drei Lücken: Die erste ist aufgedeckt, in die vierte ist mit dem Stift geschrieben. Unten stehen die Nummern 1, 2, 3 und Lücken auf."), width: 15.2cm)
+#show-example(rendered: image("bilder/luecken-de.png", width: 100%, alt: "Das Pult mit Lücken: Die erste ist aufgedeckt, 2 und 3 tragen ihre Nummer, in die vierte ist mit dem Stift geschrieben. In der Leiste steht 1/3 über dem Wort Lücke."), width: 15.2cm)
 
 Am Pult trägt jede leere Lücke eine kleine Nummer, auf dem Beamer nicht. Ist sie
-offen oder beschrieben, verschwindet die Nummer. Dieselben Nummern stehen unten in
-der Leiste, für Lücken, die zu klein zum Treffen sind; unterstrichen ist, was offen
-ist. „Lücken auf“ öffnet alle und will zweimal gedrückt sein. Mit der Tastatur
-schaltet auf so einer Folie die Ziffer ihre Lücke auf und zu. Ab fünf Lücken steht dort ein einziger
-Knopf, etwa „Lücke 2 auf“: Er nennt die nächste verdeckte und deckt sie auf.
+offen oder beschrieben, verschwindet die Nummer. „Lücke“ in der Leiste deckt die nächste
+verdeckte auf; „1/3“ darüber sagt, wie viele schon offen sind. Eine bestimmte, die zu
+klein zum Treffen ist, oder alle auf einmal gibt es unter „Mehr → Lücken einzeln …“.
+Mit der Tastatur schaltet auf so einer Folie die Ziffer ihre Lücke auf und zu.
 
 - *Ohne Lösung* braucht die Lücke einen Namen und eine Breite. Ein Tipp öffnet
   dann eine Zeile zum Tippen, höchstens 200 Zeichen. `tap: "type"` macht das
@@ -4174,7 +4206,7 @@ ab und sagt, wie es heißen muss.
 Sieben Gruppen würfeln, jede ruft ihre Ergebnisse herein, und auf der Folie
 entsteht daraus das Diagramm. Du tippst die Zahlen am Pult ein, oder die Gruppen
 geben sie selbst ab, siehe #zu("Werte von Schülergeräten"). *Die Klasse sieht
-sie erst, wenn du „Ergebnis zeigen“ drückst*, vorher nur, wer schon fertig ist.
+sie erst, wenn du „Ergebnis“ drückst*, vorher nur, wer schon fertig ist.
 So bleibt Zeit für eine Vermutung.
 
 Im Deck stehen dafür zwei Dinge: eine *Sammlung*, die sagt, was gezählt oder
@@ -4254,7 +4286,8 @@ hergibt:
 - Der Name in Anführungszeichen, hier `"U"`, steht in der Gleichung, wenn `label`
   länger als drei Zeichen ist. Nimm dafür das Formelzeichen.
 - `fit: "proportional"` legt die Gerade durch den Ursprung, `"linear"` lässt den
-  Achsenabschnitt frei. Zu sehen ist sie erst, wenn du am Pult „Gerade“ drückst.
+  Achsenabschnitt frei. Zu sehen ist sie erst, wenn du am Pult „Details → Gerade“
+  drückst.
 
 === Beispiel 3: Abstimmen mit Handzeichen
 
@@ -4272,27 +4305,39 @@ Der Draht wird doppelt so lang, die Spannung bleibt.
 
 #show-example(rendered: image("bilder/werte-abstimmung-de.png", width: 100%, alt: "Die Folie im Klassenraum: drei Balken, steigt 3, bleibt gleich 8, fällt 16."), width: 11cm)
 
-Am Pult stehen dafür *+1* und *−1*. Der Balken wächst auf dem Beamer mit, sobald
+Im Werteblatt stehen dafür *+1* und *−1*. Der Balken wächst auf dem Beamer mit, sobald
 das Ergebnis gezeigt ist; für eine ehrliche Abstimmung zählst du verdeckt und
 zeigst am Ende.
 
 === Eingeben
 
-Auf einer Folie mit Tabelle oder Diagramm steht unten in der Leiste „Werte 5/7“
-und daneben „Ergebnis zeigen“. „Werte“ öffnet das Blatt dazu an der Stelle der
-Notiz:
+Auf einer Folie mit Tabelle oder Diagramm gehen in der Leiste „Werte“ und „Ergebnis“.
+„5/7“ über „Werte“ heißt: Fünf von sieben Gruppen sind eingetragen. „Werte“ öffnet das
+Blatt dazu an der Stelle der Notiz. Dort steht je Gruppe eine Zeile:
 
-#show-example(rendered: image("bilder/werte-eingabe-de.png", width: 100%, alt: "Das Pult mit geöffnetem Werteblatt: oben die Gruppen 1 bis 7 mit Haken oder Ausrufezeichen, darunter sechs Felder und der Satz 38 von 80, es fehlen 42, unten das Zahlenfeld. Auf der Folie stehen nur Haken."), width: 15.2cm)
+#show-example(rendered: image("bilder/werte-eingabe-de.png", width: 100%, alt: "Das Pult mit geöffnetem Werteblatt: oben der Satz Es fehlen die Gruppen 6, 7, darunter eine Tabelle mit einer Zeile je Gruppe, bei Gruppe 4 steht 83 mit Ausrufezeichen, unten das Zahlenfeld. Auf der Folie stehen nur Haken."), width: 15.2cm)
 
++ Ein Feld antippen oder *„Eintippen“* drücken; das wählt die erste fehlende Gruppe.
 + Zahl tippen, *OK*, nächste Zahl. Nach dem letzten Feld geht es von selbst zur
-  nächsten leeren Gruppe, bei einer Messreihe zur nächsten Messung.
-+ Ein Haken heißt: vollständig. Ein *!* heißt: Da fehlt etwas, oder die Summe
-  stimmt nicht.
-+ Verbessern: Tippe die Gruppe an, dann das Feld, dann die neue Zahl. Schneller
-  geht es, wenn du *mit dem Finger auf die Zelle der Tabelle* tippst. Der Stift
-  schreibt dort weiter auf die Folie.
-+ Nimmt das Blatt eine Zahl nicht an, bleibt es beim ersten Tipp auf das Kreuz
-  oben offen und sagt, warum. Der zweite schließt es ohne die Zahl.
+  nächsten Gruppe, die noch fehlt.
++ Verbessern: das Feld antippen und die neue Zahl tippen. Es geht auch, wenn du *mit
+  dem Finger auf die Zelle der Tabelle auf der Folie* tippst. Der Stift schreibt dort
+  weiter auf die Folie.
++ Bei einer Messreihe legt *„+ Neu“* eine weitere Zeile an.
+
+#table(
+  columns: (auto, 1fr),
+  stroke: 0.5pt + luma(180),
+  table.header([*rechts in der Zeile*], [*was es heißt*]),
+  [Haken], [vollständig],
+  [83 !], [die Summe ist 83 und stimmt nicht; ein „!“ steht auch bei anderem, das du
+    prüfen solltest],
+  [kleines iPad], [ein iPad ist da und hat noch nichts abgegeben],
+  [Strich, Zahlen durchgestrichen], [zählt nicht mit],
+)
+
+Nimmt das Blatt eine Zahl nicht an, bleibt es beim ersten Tipp auf das Kreuz
+oben offen und sagt, warum. Der zweite schließt es ohne die Zahl.
 
 Auf dem iPad klappt keine Tastatur auf. Am Mac gehen auch die Tasten:
 
@@ -4310,34 +4355,33 @@ Auf dem iPad klappt keine Tastatur auf. Am Mac gehen auch die Tasten:
 
 === Zeigen und besprechen
 
-„Ergebnis zeigen“ deckt Tabelle und Diagramme dieser Sammlung auf, „Ergebnis
-verbergen“ nimmt sie wieder weg. In der *Übersicht* des Blatts siehst du das
-Diagramm schon vorher, nur bei dir, und alle Einträge, Auffälliges zuerst:
+*„Ergebnis“* in der Leiste deckt Tabelle und Diagramme dieser Sammlung auf und
+leuchtet, solange die Klasse sie sieht. Noch ein Druck verdeckt sie wieder. Fehlt beim
+Sammeln mit iPads noch eine Gruppe, fragt das Pult vorher.
 
-#show-example(rendered: image("bilder/werte-uebersicht-de.png", width: 100%, alt: "Das Pult mit der Übersicht: Punktwolke mit Gerade, darunter der Knopf Gerade und die Messungen; Messung 4 ist durchgestrichen und trägt den Knopf wieder einblenden."), width: 15.2cm)
+#show-example(rendered: image("bilder/werte-uebersicht-de.png", width: 100%, alt: "Das Pult mit einer Messreihe: Auf der Folie Tabelle und Punktwolke mit Gerade, im Werteblatt sechs Messungen. Messung 4 ist durchgestrichen und zählt nicht mit."), width: 15.2cm)
 
-- *„ausblenden“* nimmt einen Ausreißer heraus, aus Diagramm, Summe und Gerade.
-  Er bleibt gespeichert, „wieder einblenden“ holt ihn zurück. Unter dem Diagramm
-  steht „n = 5“, bei Punktwolken oben rechts „1 ausgeblendet“. Ein Tipp auf einen Punkt führt zu seinem
-  Eintrag.
+*Ein Ausreißer:* Tippe die Zeile an, dann „zählt mit“. Der Wert fällt aus Diagramm,
+Summe und Gerade heraus, bleibt aber gespeichert; noch ein Tipp holt ihn zurück. Unter
+dem Diagramm steht „n = 5“, bei Punktwolken oben rechts „1 ausgeblendet“.
+
+Alles Weitere steht im Blatt unter *„Details“*. Dort siehst du auch das Diagramm schon
+vorher, nur bei dir:
+
 - *„Prozent“* oder *„Anzahl“* bei Balken, *„Gerade“* bei einer Punktwolke.
+- *„Zeige bis Gruppe 3“*: Mit − und + wächst die Stichprobe vor der Klasse, erst
+  80 Würfe, dann 240, dann alle.
 - *„Gruppen heute“*: Stelle hier 6 ein, wenn die siebte fehlt. Gilt für diese
   Klasse.
-- *„zeige Gruppen 1–3“*: Mit − und + wächst die Stichprobe vor der Klasse, erst
-  80 Würfe, dann 240, dann alle.
-- *„Alle Werte leeren“* fragt nach. „Zurückholen“ geht danach, bis du die Klasse
+- *„Alle Werte leeren …“* fragt nach. „Zurückholen“ geht danach, bis du die Klasse
   wechselst oder das Vortragsfenster neu lädst.
-
-Hat die Folie auch Lücken oder ist die Tafel offen, stehen deren Knöpfe in der
-Leiste. Das Blatt öffnest du dann über „Mehr → Werte der Klasse“ oder mit einem
-Tipp auf die Tabelle, und „Ergebnis zeigen“ steht in der Übersicht.
 
 === Was verdeckt bleibt
 
 Solange das Ergebnis nicht gezeigt ist, stehen auf dem Beamer nur Haken, einer je
 ausgefüllter Zelle, und „5 von 7“. Ein Diagramm mit einer einzigen Zeile sagt
-„eingetragen“. Die Zahlen sind im Vortragsfenster auch nicht versteckt vorhanden. Bei „zeige
-Gruppen 1–3“ gilt dasselbe für die übrigen Gruppen.
+„eingetragen“. Die Zahlen sind im Vortragsfenster auch nicht versteckt vorhanden. Bei „Zeige
+bis Gruppe 3“ gilt dasselbe für die übrigen Gruppen.
 
 Die Werte gehören zur gewählten Klasse wie Striche und Texte: 7b fängt leer an, und
 nächste Stunde ist alles wieder da.
@@ -4366,7 +4410,7 @@ Vortragsfenster.
 
 Der Name in Anführungszeichen steht oben im Blatt, und unter ihm liegen die Werte.
 Ändere ihn nicht zwischen zwei Stunden. Heißt ein Feld später anders, bleibt der
-alte Wert erhalten und steht in der Übersicht und in der CSV. Zwei verschiedene Sammlungen dürfen nicht
+alte Wert erhalten und steht im Werteblatt und in der CSV. Zwei verschiedene Sammlungen dürfen nicht
 gleich heißen; schreibe sie einmal mit `#let` und benutze den Namen überall.
 
 Lange Balkennamen brechen auf zwei Zeilen um. Tabellen und Diagramme gehen nicht
@@ -4377,88 +4421,83 @@ in eine `scene`. Setze sie daneben.
 Vor der Stunde ist das PDF ein Arbeitsblatt: eine leere Tabelle und leere Achsen
 zum Selberzeichnen. Das PDF der Stunde zeigt genau das, was die Klasse gesehen
 hat. *Was du nie gezeigt hast, bleibt auch im PDF leer.* Willst du die Werte darin
-haben, drücke vorher „Ergebnis zeigen“.
+haben, drücke vorher „Ergebnis“.
 
-Für Excel, Numbers oder GeoGebra steht am Mac in der Übersicht ganz unten „CSV
+Für Excel, Numbers oder GeoGebra steht am Mac unter „Details“ der Knopf „Als CSV
 sichern“. Die Typstage-App legt die Datei neben die Präsentation, etwa „7a – Würfe
 – 2026-12-23.csv“, der Browser in „Downloads“. Sie enthält alle Einträge, auch
-verdeckte und ausgeblendete, mit einer Spalte „Status“. Auf dem iPad gibt es den
-Knopf nicht.
+verdeckte und solche, die nicht mitzählen, mit einer Spalte „Status“. Auf dem iPad
+geht das nicht.
 
 == Werte von Schülergeräten
 
-Die Gruppen können ihre Zahlen auch selbst abgeben: Ein Schul-iPad scannt den Code
-vom Beamer, im Browser öffnet sich eine Seite mit Zahlenfeld, und die Werte stehen
+*Werte → iPads sammeln.* Der QR-Code steht vorn, die Klasse scannt und tippt.
+
+#show-example(rendered: image("bilder/ipads-karte-de.png", width: 100%, alt: "Der Beamer im Klassenraum: ein großer QR-Code, daneben die Frage der Folie, Scannen und Zahlen eintragen, die Adresse für den Browser, der Code K7M 4QX und 0 von 7 Gruppen da."), width: 11cm)
+
+Im Browser des Schul-iPads öffnet sich eine Seite mit Zahlenfeld, und die Werte stehen
 in derselben Sammlung wie die, die du eintippst. Eine App oder ein Konto brauchen
 die Schülerinnen und Schüler nicht, und am Deck änderst du nichts. Nötig sind die
-*Typstage-App auf dem Mac* (nur im Browser fehlt der Knopf) und ein WLAN, in dem die
+*Typstage-App auf dem Mac* (nur im Browser ist der Knopf blass) und ein WLAN, in dem die
 iPads den Mac erreichen.
 
-#warning[
+#block(breakable: false)[#warning[
   *In einem Schul-WLAN ist dieser Weg noch nicht erprobt*, mit echten
   Schul-iPads auch nicht. Geprüft ist er bisher nur an einem einzelnen Rechner.
   Probiere ihn vor der ersten Stunde aus, siehe #zu("Vorher ausprobieren"). Von Hand
   eintippen kannst du jederzeit, auch während gesammelt wird.
-]
+]]
 
 === So läuft es
 
-#show-example(rendered: image("bilder/ipads-karte-de.png", width: 100%, alt: "Die Folie im Klassenraum: eine weiße Karte mit großem QR-Code, daneben Scannen, die Adresse für den Browser und der Code K7M 4QX."), width: 11cm)
-
-+ „Werte“ öffnen, oben *„Übersicht“*, dann *„iPads sammeln“*. Der Code steht groß
-  auf dem Beamer. Fehlt heute eine Gruppe, stelle vorher „Gruppen heute“ ein.
++ „Werte“, dann *„iPads sammeln“*. Fehlt heute eine Gruppe, stelle vorher unter
+  „Details“ „Gruppen heute“ ein.
 + Jede Gruppe scannt mit der Kamera, tippt auf ihre Nummer, trägt die Zahlen ein und
   drückt *„Abgeben“*. *„Angekommen“* heißt: Der Wert steht bei dir.
-+ *„Weiter“* nimmt nur den Code weg, gesammelt wird weiter. „QR-Code an“ holt ihn
-  zurück.
-+ Am Pult steht, wer fehlt: „5 iPads · fehlt: 2, 6, 7“. Wer kein iPad hat, ruft die
-  Zahlen herein, und du tippst sie unter „Eingabe“ ein. Ein kleines iPad-Zeichen am
-  Knopf „Werte“ heißt: Es wird gesammelt; der Knopf öffnet dann gleich die Übersicht.
-+ *„Ergebnis zeigen“* deckt auf und beendet zugleich das Sammeln. Danach ändert kein
++ *„Weiter“* nimmt nur den QR-Code weg, gesammelt wird weiter. „QR-Code“ im Blatt holt
+  ihn zurück und nimmt ihn auch wieder weg.
++ Das Blatt sagt, wer fehlt: „5 iPads da. Es fehlen die Gruppen 2, 6, 7.“ Wer kein iPad
+  hat, ruft die Zahlen herein, und du tippst sie ein. Solange gesammelt wird, trägt der
+  Knopf „Werte“ ein kleines iPad.
++ *„Ergebnis“* deckt auf und beendet zugleich das Sammeln. Danach ändert kein
   iPad mehr etwas an dem, was die Klasse sieht.
 
 #show-example(rendered: image("bilder/ipads-seite-de.png", width: 100%, alt: "Die Seite auf dem Schul-iPad: oben Angekommen, Gruppe 3, darunter sechs ausgefüllte Felder und der Knopf Änderung abgeben, rechts das Zahlenfeld."), width: 11cm)
 
-#show-example(rendered: image("bilder/ipads-pult-de.png", width: 100%, alt: "Das Pult während des Sammelns: in der Übersicht oben 5 iPads, fehlt 2, 6, 7, darunter QR-Code an und Sammeln beenden, dann die Gruppen mit ihren Zahlen, die nur du siehst. Auf der Folie stehen nur Haken."), width: 15.2cm)
+#show-example(rendered: image("bilder/ipads-pult-de.png", width: 100%, alt: "Das Pult während des Sammelns: im Werteblatt oben der Code K7M 4QX, 5 iPads da, es fehlen die Gruppen 2, 6, 7, darunter die Gruppen mit ihren Zahlen, die nur du siehst. Auf der Folie stehen nur Haken."), width: 15.2cm)
 
-- *Nachzügler:* „Weiter sammeln“ verdeckt das Ergebnis wieder und nimmt nur
-  Gruppen an, die noch keinen Wert haben. „Neu beginnen“ fragt nach und leert vorher
-  alles.
+- *Nachzügler:* Noch ein Druck auf „iPads sammeln“ verdeckt das Ergebnis wieder und
+  zeigt einen neuen QR-Code; angenommen werden nur Gruppen, die noch keinen Wert haben.
+  Sind alle da, fragt das Pult, ob es alles leeren und neu sammeln soll.
 - *Weniger iPads als Gruppen:* Nach dem Abgeben steht auf dem iPad „iPad
-  weitergeben: andere Gruppe“. Das geht für zwei Gruppen je iPad, mit „Weitergeben
-  erlauben“ für mehr.
+  weitergeben: andere Gruppe“. Das geht für zwei Gruppen je iPad, für mehr mit
+  „Details → Mehr als zwei Gruppen je iPad“.
 - *Eine Messreihe* (`multiple: true`) nimmt von jedem iPad mehrere Werte,
   „Nächster Wert“ steht darunter.
-- *Es endet* mit „Ergebnis zeigen“, „Sammeln beenden“, einem Klassenwechsel, dem
-  Schließen des Vortrags und spätestens nach zwei Stunden. Es sammelt immer nur ein
-  Vortrag: Beginnt ein zweiter offener damit, endet es beim ersten.
+- *Aufhören, ohne zu zeigen:* „iPads sammeln“ noch einmal drücken, dann „Beenden“.
+- *Es endet* auch mit einem Klassenwechsel, dem Schließen des Vortrags und spätestens
+  nach zwei Stunden. Es sammelt immer nur ein Vortrag: Beginnt ein zweiter offener
+  damit, endet es beim ersten.
 
-Den Knopf gibt es bei jeder Sammlung mit `groups` oder `multiple: true` und
+Das geht bei jeder Sammlung mit `groups` oder `multiple: true` und
 höchstens 12 Feldern; mehr als 30 Gruppen gehen nicht. Handzeichen zählst du
 weiter selbst.
 
 === Wessen Wert gilt
 
-Deine Eingabe geht immer vor. In der Übersicht steht bei jeder Gruppe, woher ihr
-Wert kommt:
+Deine Eingabe geht immer vor.
 
-#table(
-  columns: (auto, 1fr),
-  stroke: 0.5pt + luma(180),
-  table.header([*bei der Gruppe*], [*was es heißt*]),
-  [iPad], [Die Gruppe hat ihn abgegeben und kann ihn verbessern, bis du das Ergebnis
-    zeigst.],
-  [Hand], [Du hast ihn eingetragen oder geändert. Kein iPad überschreibt ihn; dort
-    steht dann „Die Lehrkraft hat euren Wert übernommen“.],
-  [! wollte ändern], [Die Gruppe hat danach etwas anderes abgegeben. Tippe unter
-    „Eingabe“ auf die Gruppe, dann liest du, was. Übernehmen kannst du es von Hand.],
-  [ausgeblendet], [Verbessert die Gruppe ihren Wert, bleibt auch der neue
-    ausgeblendet, bis du ihn einblendest. Dann steht dort „neu, ausgeblendet“ und am
-    Knopf „Werte“ ein „!“. Trägst du selbst neue Zahlen ein, zählt die Gruppe wieder.],
-  [Knopf „iPad lösen“], [Macht die Nummer frei, etwa nach einem Vertippen oder bei
-    leerem Akku. Der Wert bleibt, und das bisherige iPad bekommt diese Nummer nicht
-    wieder.],
-)
+- *Was eine Gruppe abgibt*, kann sie verbessern, bis du das Ergebnis zeigst.
+- *Was du einträgst oder änderst*, überschreibt kein iPad. Dort steht dann „Die Lehrkraft
+  hat euren Wert übernommen“.
+- *Gibt die Gruppe danach etwas anderes ab*, trägt ihre Zeile ein „!“. Tippe auf
+  das Zeichen, dann liest du „iPad meldet“ und die Zahlen. „Übernehmen“ trägt sie ein,
+  „Abbrechen“ lässt deine stehen.
+- *Zählt ein Wert nicht mit* und die Gruppe verbessert ihn, zählt auch der neue nicht. Die
+  Zeile trägt dann ein „!“. Trägst du selbst neue Zahlen ein, zählt sie wieder.
+- *„iPad freigeben“* macht die Nummer frei, etwa nach einem Vertippen oder bei leerem
+  Akku: Zeile antippen, dann der Knopf über dem Zahlenfeld. Der Wert bleibt, und das
+  bisherige iPad bekommt diese Nummer nicht wieder.
 
 === Vorher ausprobieren
 
@@ -4467,7 +4506,7 @@ den Mac und ein *Schul-iPad mit Schülerprofil*; dein eigenes darf oft mehr.
 
 + Den Mac ins Schul-WLAN bringen und ein Deck mit einer Sammlung in der Typstage-App
   öffnen. Lege dafür eine Klasse „Test“ an, dann bleibt bei der 7a nichts davon.
-+ „iPads sammeln“ tippen. Fragt macOS, ob Typstage eingehende Verbindungen annehmen
++ „Werte“, dann „iPads sammeln“ tippen. Fragt macOS, ob Typstage eingehende Verbindungen annehmen
   darf, erlaube es.
 + Den Code mit der Kamera des Schul-iPads scannen und den Link öffnen.
 + Eine Gruppe wählen, Zahlen eintragen, „Abgeben“.
@@ -4501,20 +4540,20 @@ iPad.
   columns: (1fr, 1.7fr),
   stroke: 0.5pt + luma(180),
   table.header([*was du siehst*], [*was hilft*]),
-  [„Noch kein iPad da. Werte auf Zuruf?“], [So steht es nach 30 Sekunden ohne iPad. Lädt
-    die Seite nirgends, lass dir die Zahlen zurufen. Steht der Knopf „andere Adresse“
-    da, hat der Mac zwei Netze; ein Versuch damit lohnt sich.],
-  [„Kein Netz: Werte von Hand eintragen“], [Der Mac hat gerade keine Verbindung, auf der er
+  [„Noch kein iPad da. Werte auf Zuruf eintippen?“], [So steht es nach einer Minute ohne
+    iPad. Lädt die Seite nirgends, lass dir die Zahlen zurufen. Geht unter „Details“ der
+    Knopf „Andere Adresse“, hat der Mac zwei Netze; ein Versuch damit lohnt sich.],
+  [„Kein Netz. Werte von Hand eintippen.“], [Der Mac hat gerade keine Verbindung, auf der er
     die iPads erreicht. Eintippen geht weiter.],
-  [„Adresse hat sich geändert: Code noch einmal zeigen“], [„QR-Code an“, und alle
+  [„Die Adresse ist neu. QR-Code noch einmal zeigen.“], [„QR-Code“ drücken, und alle
     scannen neu. Noch nicht abgegebene Zahlen stehen auf der alten Seite zum
     Abtippen.],
   [Eine Gruppe liest „ist schon vergeben“], [Jemand hat die falsche Nummer genommen und
-    schon abgegeben: „iPad lösen“ in der Zeile dieser Gruppe, dann neu wählen.],
-  [Jemand gibt Unsinn ab], [„ausblenden“. Hört es nicht auf: „Neuer Code“ ganz unten in
-    der Übersicht. Die Werte bleiben, alle scannen neu.],
+    schon abgegeben: die Zeile dieser Gruppe antippen, „iPad freigeben“, dann neu wählen.],
+  [Jemand gibt Unsinn ab], [Die Zeile antippen, dann „zählt mit“ ausschalten. Hört es nicht
+    auf: „Details → Neuer Code …“. Die Werte bleiben, alle scannen neu.],
   [Jemand besetzt mit einem Gerät alle Nummern], [Verhindern lässt sich das nicht, denn die
-    Seite fragt nach keinem Namen. „Neuer Code“ gibt alle Nummern wieder frei; hört es
+    Seite fragt nach keinem Namen. „Neuer Code …“ gibt alle Nummern wieder frei; hört es
     nicht auf, beende das Sammeln und lass dir die Zahlen zurufen.],
   [Auf dem iPad „Keine Verbindung – eure Werte sind gemerkt“], [Nichts. Das iPad sendet
     von selbst, sobald es wieder Netz hat.],
@@ -4524,8 +4563,8 @@ iPad.
 
 Lädst du den Vortrag neu oder stürzt die App ab, geht das Sammeln mit demselben Code
 weiter, sobald Deck und Klasse wieder offen sind. Was beim Absturz noch nicht gesichert
-war, senden die iPads von selbst noch einmal, solange die Seite dort offen ist. Nur die
-Karte bleibt zu, bis du „QR-Code an“ drückst.
+war, senden die iPads von selbst noch einmal, solange die Seite dort offen ist. Nur der
+QR-Code bleibt weg, bis du „QR-Code“ drückst.
 
 === Welche Daten dabei entstehen
 
@@ -4553,12 +4592,12 @@ Ob und wofür du es einsetzen darfst, kann dieses Handbuch nicht sagen.
 
 == Die Stunde als PDF
 
-„Stunde als PDF“ steht im Blatt „Klasse“ (`⇧K`). Das PDF enthält die Folien, die die
-Klasse gesehen hat, mit allem, was dazukam. Darunter steht, wie weit es reicht,
-etwa „bis Folie 12“; „nur bis hier (8)“ macht die Folie, auf der du gerade stehst,
-zur letzten. Musterlösungen und Notizen stehen nie darin.
+„Mehr → Stunde als PDF …“ öffnet das Blatt dazu. Das PDF enthält die Folien, die die
+Klasse gesehen hat, mit allem, was dazukam. Oben wählst du, wie weit es reicht: „Alle
+Folien“ oder „Bis Folie 12“, die Folie, auf der du gerade stehst. Gehst du danach
+zurück, kommt „Nur bis hier (8)“ dazu. Musterlösungen und Notizen stehen nie darin.
 
-*In der Typstage-App* genügt der eine Griff, auch vom iPad aus. Das PDF liegt
+*In der Typstage-App* genügt dann „PDF erstellen“, auch vom iPad aus. Das PDF liegt
 danach auf dem Mac neben der Präsentation und heißt etwa „7a – Steigung –
 2026-12-22.pdf“. Am Mac stehen dort dann „Im Finder zeigen“ und „Teilen …“.
 Findet die App Typst oder die `.typ`-Datei nicht, macht sie das PDF aus dem Bild
@@ -4590,14 +4629,14 @@ Ist noch keine Klasse gewählt, fragt der Knopf zuerst, für welche.
     danach laden],
   [Dauerhaft], [ja], [nur mit „Datei sichern“: Browserdaten löschen löscht auch
     die Klassen],
-  [Stunde als PDF], [ein Griff], [drucken oder ein Befehl im Terminal],
+  [Stunde als PDF], [„PDF erstellen“], [drucken oder ein Befehl im Terminal],
   [nach „7a leeren“], [liegt der alte Stand auch im Papierkorb], [hilft nur
     „Zurückholen“],
 )
 
 Darf die App neben die Präsentation nicht schreiben, nimmt sie einen eigenen
 Ordner und nennt ihn im Blatt. „Datei sichern“ und „Datei laden“ stehen im Blatt
-unter „Mehr“, aber nur am Mac, nicht am iPad.
+„Klasse“, aber nur am Mac, nicht am iPad.
 
 == Was für alle Bausteine gilt
 
@@ -4822,8 +4861,8 @@ Die Sprecheransicht stellt den Teil zum laufenden Schritt groß heraus.
 ```]
 
 - *Gezählt wird wie mit der Pfeiltaste.* Schritt 1 ist die Folie, wie sie
-  erscheint, das erste Aufdecken ist Schritt 2. Der Kopf der Sprecheransicht
-  sagt, welcher gerade läuft. Unter einer Nummer kann eine ganze Liste stehen.
+  erscheint, das erste Aufdecken ist Schritt 2. Welcher gerade läuft, steht in der
+  Sprecheransicht unter der Folie. Unter einer Nummer kann eine ganze Liste stehen.
 - *Eine Nummer, die es nicht gibt*, bricht den Bau der HTML mit einer Meldung
   ab. Schiebst du später ein `#pause` davor, zählst du neu: Dass eine Zeile nun
   einen Schritt zu früh kommt, merkt das Paket nicht.
@@ -4897,10 +4936,12 @@ bleiben die Notizen stehen.
 
 == Zwei Uhren für die Klasse
 
-`t` startet die *Vollbilduhr*. Sie deckt die Folie zu, von Rand zu Rand, mit
+Gestellt werden beide im Blatt „Uhr“, siehe „Eine Uhr, die die Klasse sieht“.
+
+`t` ist die *Vollbilduhr*. Sie deckt die Folie zu, von Rand zu Rand, mit
 Ziffern für die letzte Reihe: Der Saal macht Pause. Blättern beendet sie.
 
-`⇧T` startet die *angeheftete Uhr*. Sie steht #emph[auf] der Folie und lässt
+`⇧T` ist die *angeheftete Uhr*, im Blatt „Auf der Folie“. Sie steht #emph[auf] der Folie und lässt
 die Aufgabe darunter stehen; Blättern beendet sie nicht. In der
 Sprecheransicht lässt sie sich mit der Maus anfassen: ein Zug in der Mitte
 verschiebt sie, ein Zug am Rand zieht sie größer oder kleiner. Der Zeiger sagt
@@ -4924,9 +4965,9 @@ einmal beendet die Uhr.
   width: 12cm,
 )
 
-Gestartet wird dadurch nichts. Im Kopf der Sprecheransicht steht dann „12 min
-starten“, und ein Tipp darauf startet die Uhr auf der Folie. `⇧T` bietet
-dieselben zwölf Minuten an und lässt sie vorher ändern.
+Gestartet wird dadurch nichts. Öffnest du auf dieser Folie „Uhr“, stehen dort schon
+zwölf Minuten und „Auf der Folie“; ein Druck auf „Starten“ genügt. Ändern lässt sich
+beides vorher.
 
 === Die Ziffern stellen die Uhr
 
@@ -6997,8 +7038,8 @@ Die Stolpersteine, ungefähr in der Reihenfolge, in der man über sie fällt.
   einem eigenen Rahmen gesetzt, den ein `#set` nicht erreicht. `style:` an
   `presentation` erreicht beides.
 / In der PDF der Stunde fehlen die Werte: sie waren nie gezeigt. Am Pult
-  „Ergebnis zeigen“ drücken und die PDF noch einmal machen.
-/ Im Werteblatt fehlt „iPads sammeln“: das geht nur in der Mac-App, und nur bei
+  „Ergebnis“ drücken und die PDF noch einmal machen.
+/ Im Werteblatt ist „iPads sammeln“ blass: das geht nur in der Mac-App, und nur bei
   einer Sammlung mit `groups` oder `multiple: true` und höchstens zwölf Feldern.
 / Die Seite auf dem Schul-iPad lädt nicht: meist trennt das WLAN die Geräte, siehe
   „Vorher ausprobieren“. Die Werte lassen sich weiter von Hand eintippen.

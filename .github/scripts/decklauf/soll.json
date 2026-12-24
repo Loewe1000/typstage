@@ -455,6 +455,24 @@
    "Danach 18 Bytes weniger, 1405681: Der Eintrag zur gestrichenen Taste h.",
    "Ebenso faellt `sprecher` in jedem Deck um 2: Kasten und Wort dieser Taste in der Leiste.",
   "",
+  "Umbau des Pults (feste Plaetze, ein Blatt): nur `sprecher` und pruefdeck/satz samt",
+  "satzBytes. `sprecher` faellt je Deck, meist um 10: Kacheln, Zusatzzeile und",
+  "Schwebekaesten sind fort, dafuer steht jeder Knopf immer da. satzBytes, 1405681",
+  "auf 1386146, sind das kuerzere Stilblatt und die Woerter; das Markup ohne style",
+  "und script ist Zeichen fuer Zeichen gleich. Linux gerechnet, nicht gemessen.",
+  "",
+  "Zeichnen am Pult: nur satz und satzBytes, 1386146 auf 1386836. Eine leere Ebene",
+  "`ts-marker` vor `ts-ink`, die Regeln des Textmarkers und der drei Reihen im Blatt",
+  "Zeichnen, und deren Woerter samt der Taste \u21e7M.",
+  "",
+  "Das Werteblatt: nur satz und satzBytes, 1386836 auf 1388068. Eine Tabelle fuer",
+  "Eintippen und Sammeln statt zweier Ansichten; nur Stilblatt und Woerter.",
+  "",
+  "Nacharbeit am Pult: `sprecher` in jedem Deck 2 mehr, das Wort \"Feld\" unter A- und A+",
+  "eines offenen Felds. satz und satzBytes, 1388068 auf 1388452: neue Woerter (Film, Ton,",
+  "Abspielen, Uebernehmen, PDF erstellen) und wenige Regeln im Stilblatt. `sprecher` ist",
+  "fuer linux gerechnet, nicht gemessen.",
+  "",
   "Dieser Absatz stand einmal von Hand in soll.json und war nach dem ersten",
   "--neu-soll fort: was hier nicht steht, ueberlebt keine Neuaufnahme."
  ],
@@ -469,7 +487,7 @@
    "federRueck": 0,
    "hash": 8,
    "hashStand": "2/1",
-   "sprecher": 299,
+   "sprecher": 291,
    "grund": [
     "#ffffff",
     "#e6f0f6",
@@ -541,7 +559,7 @@
    "federRueck": 0,
    "hash": 8,
    "hashStand": "3/2",
-   "sprecher": 303,
+   "sprecher": 295,
    "grund": [
     "#ffffff",
     "#e6f0f6",
@@ -668,7 +686,7 @@
    "federRueck": 2,
    "hash": 8,
    "hashStand": "2/0",
-   "sprecher": 477,
+   "sprecher": 460,
    "grund": [
     "#ffffff",
     "#ffffff",
@@ -1101,7 +1119,7 @@
    "federRueck": 0,
    "hash": 8,
    "hashStand": "2/0",
-   "sprecher": 316,
+   "sprecher": 308,
    "grund": [
     "#fafafa",
     "#23303f",
@@ -1185,7 +1203,7 @@
    "federRueck": 0,
    "hash": 8,
    "hashStand": "1/0",
-   "sprecher": 745,
+   "sprecher": 737,
    "grund": [
     "#f7f2e6",
     "#f7f2e6",
@@ -1275,7 +1293,7 @@
    "federRueck": 0,
    "hash": 8,
    "hashStand": "3/0",
-   "sprecher": 316,
+   "sprecher": 308,
    "grund": [
     "#ffffff",
     "#e6f0f6",
@@ -1366,8 +1384,8 @@
    "hash": 8,
    "hashStand": "3/0",
    "sprecher": {
-    "darwin": 1293,
-    "linux": 1292
+    "darwin": 1285,
+    "linux": 1284
    },
    "grund": [
     "#0f1319",
@@ -1468,7 +1486,7 @@
    "federRueck": 0,
    "hash": 8,
    "hashStand": "1/0",
-   "sprecher": 301,
+   "sprecher": 293,
    "grund": [
     "#ffffff",
     "#ffffff",
@@ -1565,7 +1583,7 @@
    "federRueck": 0,
    "hash": 8,
    "hashStand": "0/0",
-   "sprecher": 306,
+   "sprecher": 298,
    "grund": [
     "#fafafa",
     "#23303f",
@@ -1674,7 +1692,7 @@
    "federRueck": 0,
    "hash": 8,
    "hashStand": "3/0",
-   "sprecher": 557,
+   "sprecher": 554,
    "grund": [
     "#fafafa",
     "#fafafa",
@@ -1723,8 +1741,8 @@
    "hash": 8,
    "hashStand": "3/0",
    "sprecher": {
-    "darwin": 1050,
-    "linux": 1054
+    "darwin": 1042,
+    "linux": 1046
    },
    "grund": [
     "#ffffff",
@@ -1780,7 +1798,7 @@
    "federRueck": 0,
    "hash": 8,
    "hashStand": "0/0",
-   "sprecher": 322,
+   "sprecher": 314,
    "grund": [
     "#f5f3ee",
     "#20372c",
@@ -1877,7 +1895,7 @@
    "federRueck": 6,
    "hash": 8,
    "hashStand": "0/0",
-   "sprecher": 320,
+   "sprecher": 312,
    "grund": [
     "#ffffff",
     "#c1361c",
@@ -2031,7 +2049,7 @@
    "federRueck": 0,
    "hash": 8,
    "hashStand": "3/2",
-   "sprecher": 303,
+   "sprecher": 295,
    "grund": [
     "#ffffff",
     "#e6f0f6",
@@ -2158,7 +2176,7 @@
    "federRueck": 2,
    "hash": 8,
    "hashStand": "4/0",
-   "sprecher": 378,
+   "sprecher": 369,
    "grund": [
     "#f2eee5",
     "#f2eee5",
@@ -2223,7 +2241,7 @@
    "federRueck": 3,
    "hash": 8,
    "hashStand": "2/0",
-   "sprecher": 332,
+   "sprecher": 324,
    "grund": [
     "#fffcf9",
     "#fffcf9",
@@ -2319,7 +2337,7 @@
    "federRueck": 0,
    "hash": 8,
    "hashStand": "0/0",
-   "sprecher": 392,
+   "sprecher": 384,
    "grund": [
     "#111111",
     "#f7f7f5",
@@ -2388,7 +2406,7 @@
    "federRueck": 0,
    "hash": 8,
    "hashStand": "2/1",
-   "sprecher": 303,
+   "sprecher": 291,
    "grund": [
     "#ffffff",
     "#e6f0f6",
@@ -2463,7 +2481,7 @@
    "federRueck": 0,
    "hash": 8,
    "hashStand": "1/0",
-   "sprecher": 305,
+   "sprecher": 297,
    "grund": [
     "#f7f2e6",
     "#7b2d26",
@@ -2545,7 +2563,7 @@
    "federRueck": 0,
    "hash": 8,
    "hashStand": "1/0",
-   "sprecher": 299,
+   "sprecher": 296,
    "grund": [
     "#ffffff",
     "#ffffff",
@@ -2598,8 +2616,8 @@
    "hash": 6,
    "hashStand": "1/0",
    "sprecher": {
-    "darwin": 408,
-    "linux": 407
+    "darwin": 405,
+    "linux": 404
    },
    "grund": [
     "#ffffff",
@@ -2636,8 +2654,8 @@
    "hash": 8,
    "hashStand": "2/0",
    "sprecher": {
-    "darwin": 2086,
-    "linux": 2087
+    "darwin": 2078,
+    "linux": 2079
    },
    "grund": [
     "#ffffff",
@@ -2781,7 +2799,7 @@
    "federRueck": 3,
    "hash": 8,
    "hashStand": "0/0",
-   "sprecher": 280,
+   "sprecher": 272,
    "grund": [
     "#0f1319",
     "#0c2733",
@@ -2960,10 +2978,10 @@
    "zeichnung": "3+3 Pfade · hinein/heraus · 0>1 · 0/0 offen · Sprung 0/1/6",
    "kurve": "cubic-bezier(.34,1.56,.64,1) · cubic-bezier(.34,1.56,.64,1) · cubic-bezier(.34,1.56,.64,1)",
    "satz": {
-    "darwin": "657159657e65edc6"
+    "darwin": "1601ca6b62a2b5f8"
    },
    "satzBytes": {
-    "darwin": 1405681
+    "darwin": 1388452
    },
    "szene": "4 Halte · 28 Bilder · 0/9/18/27/27 · Mitte 7 · Sprung 27",
    "kino": "at 1- 0/0/0/12/23 · at 3- 0/0/0/12/23",

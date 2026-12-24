@@ -71,6 +71,8 @@ HTMLHeadElement.prototype.appendChild=function(n){
   await b.taste('k');await b.taste('j');assert.equal(await b.ev('players[0].time'),30,'YouTube lower seek bound');
   await b.ruf('Runtime.evaluate',{expression:"window.__p=window.open(location.href.split('#')[0]+'#speaker')",userGesture:true});
   await until(`__p?.typstage?.kanal.verbunden()`,'presenter connected');
+  await until(`__p.document.querySelector('.ts-sp-fk[data-k=medien]')?.getBoundingClientRect().height>0`,'presenter offers media');
+  await b.ev(`__p.document.querySelector('.ts-sp-fk[data-k=medien]').click()`);
   await until(`__p.document.querySelector('.ts-sp-medien input')?.min==='30'&&__p.document.querySelector('.ts-sp-medien input')?.max==='75'`,'presenter slider shows segment');
   await b.ev(`let s=__p.document.querySelector('.ts-sp-medien input');s.value=75;s.dispatchEvent(new __p.Event('input',{bubbles:true}));s.dispatchEvent(new __p.Event('change',{bubbles:true}))`);
   await until('players[0].time===75','presenter seeks to clip end');

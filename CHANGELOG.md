@@ -8,7 +8,7 @@ All notable changes to this package are recorded here. The format follows
 
 ### In short
 
-- The speaker view is new: the note beside the slide, everything else in one bar.
+- The speaker view is new: the note beside the slide, one bar whose buttons never move.
 - Model solutions (`solution`) and notes that follow the step, for you alone.
 - Gaps that a tap reveals (`gap`), areas to draw on (`ink-area`), an empty board.
 - Values from the class as a table or a chart (`collection`, `data-table`,
@@ -16,7 +16,7 @@ All notable changes to this package are recorded here. The format follows
   groups can send them from school iPads.
 - Each class keeps its own drawings, texts and values; the lesson becomes a PDF.
 - `typstage-audience=students` builds a file without notes and solutions.
-- Strokes without a shadow, a pen colour of your own.
+- A highlighter, an eraser for a stroke or a spot, a pen colour of your own.
 
 ### When you upgrade
 
@@ -36,22 +36,26 @@ All notable changes to this package are recorded here. The format follows
 ### Changed
 
 - **The speaker view is laid out anew.** The note stands beside the slide over the
-  full height instead of below it, the preview and what the note carries in
-  tables and figures under the slide, the clocks in the header, and one bar with
-  Back, Pen, Board, Black, More and Next at the bottom. "Note: below" in
-  "Customize view" brings the old arrangement back, and a small window uses it by itself. A deck needs no
-  change.
-- A deck without notes, or with the note hidden, uses the same arrangement with a
-  larger slide and the preview beside it.
+  full height instead of below it, the preview, the time and what the note carries in
+  tables and figures under the slide. "note below" under "More → View" puts the note
+  under the slide. A deck needs no change.
+- **Every button of the bar has a fixed place:** Back, Pen, Board, Black, More, the
+  drawing tools, Gap, Values, Result, Clock and Next. What does not work on a slide is
+  pale instead of gone, and a hidden module leaves its place empty. Everything that
+  needs room opens as a sheet in place of the note, one at a time; it asks before it
+  deletes, and the question does not run out.
 - **The pen colours follow the ground of the slide:** black, red, blue and green on
   a light one, white and three light tones on a dark one. Strokes keep the colour
   they were drawn in, and `speaker-view: (pen: (colors: ..))` wins as before.
 - **Strokes carry no shadow any more.** What is drawn is its colour and nothing
   else, on the projector, at the desk, in print and in the PDF. A white pen set in
   the deck is therefore invisible on a white slide.
-- The buttons for an open `textbox` stand in the header of the speaker view instead
-  of over the slide.
+- The buttons for an open `textbox` stand under the slide in the speaker view instead
+  of over it.
 - Links in a note are plain text in the speaker view.
+- `t`, `⇧T` and `d` open the sheet "Clock", with the class clock, the elapsed time and the
+  target in one place.
+- `pen: (colors: ..)` shows four colours at most.
 - `,` opens "More"; the sheet with the modules is one tap further. The gear, `?`
   and the sun have moved there. `?` opens a table of all keys, the deck's
   sound keys included. The row with the keys at the bottom stands only with
@@ -80,8 +84,8 @@ All notable changes to this package are recorded here. The format follows
 
 - **`gap[..]`, something left open until the class has said it,** in a sentence, a
   formula, a list or a table. A tap reveals the answer and covers it again without
-  paging, the pen writes into the gap, numbered buttons in the speaker view reach
-  the small ones. `reveal: auto` gives the answer a step, a gap without an answer
+  paging, the pen writes into the gap, "Gap" in the bar reveals the next one, and "More →
+  Single gaps" reaches each of them. `reveal: auto` gives the answer a step, a gap without an answer
   opens for typing. `frame: "box"` suits exponents and numerators. On paper it is empty, in the teacher's handout it is filled.
   The answers are readable in the HTML source, `typstage-audience=students`
   included.
@@ -94,19 +98,19 @@ All notable changes to this package are recorded here. The format follows
 - **Values from the class, collected in the speaker view.** `collection` says what
   is counted or measured, by group, as a series or as a show of hands;
   `data-table`, `bar-chart` and `scatter-chart` set it, with a comparison line or a
-  line of best fit. You type into a sheet beside the slide that has its own number
-  pad, and the class sees only who has finished until you press "Show result". An
+  line of best fit. You type into a table beside the slide that has its own number
+  pad, and the class sees only who has finished until you press "Result". An
   outlier can be left out, the number of groups fits the day, the sample grows in
   front of the class. A field that is called something else later keeps its values
-  in the overview and in the CSV.
+  on the sheet and in the CSV.
 - **Covered values stay covered:** they are not in the talk window, not even
   hidden, and not in the PDF of the lesson. Without a lesson the PDF is a worksheet
-  with empty rows and axes. "Save CSV" writes all values for a spreadsheet; the Mac
+  with empty rows and axes. "Details → Save as CSV" writes all values for a spreadsheet; the Mac
   app puts the file beside the deck.
-- **Collect values from student iPads (Mac app).** "Collect from iPads" in the overview of
-  the value sheet puts a QR code on the projector; a page in the browser takes the
+- **Collect values from student iPads (Mac app).** "Values", then "From iPads" puts a QR
+  code on the projector; a page in the browser takes the
   numbers of each group, without an app, an account or names. The values stay covered,
-  "Show result" ends the collecting, and what you type yourself is never overwritten.
+  "Result" ends the collecting, and what you type yourself is never overwritten.
   The server for it is separate from the remote control: it has a port and a code of its
   own, runs only while you collect, and knows neither the deck nor the notes nor the key
   of the speaker view. Reloading the talk or a crash of the app keeps the code, and what the
@@ -114,8 +118,12 @@ All notable changes to this package are recorded here. The format follows
   tried in a school network yet;** the manual says how to test yours beforehand.
 - **The manual has a chapter "Working with the class"** that gathers what a teacher needs
   in a lesson: choosing a class, writing, board, gaps, values, the lesson as PDF.
-- **A pen colour of your own.** "+" beside the four colours offers six more and the
-  colour picker. The choice applies at once, stands in the bar as a fifth button
+- **A highlighter**, in the bar or with `⇧M`: four colours, behind the text on a light
+  slide and brightening on a dark one, on the projector, in print and in the PDF.
+- **An eraser for a whole stroke or only one spot,** three widths each for pen and
+  highlighter, and rounded lines. "Undo" also returns what was erased.
+- **A pen colour of your own.** The sheet "Drawing" offers six more and the
+  colour picker. The choice applies at once, takes the fourth place in the bar
   and is remembered per deck.
 - **Classes at the speaker view.** "Class" in the header or `⇧K` keeps strokes,
   texts, gaps, boards and values of each class apart. Once there is a class, every deck
@@ -143,10 +151,10 @@ All notable changes to this package are recorded here. The format follows
 - **At the speaker view:** the header says what the projector shows, and a tap
   puts it right; `b` and `.` work in the talk window too; an eye covers note and
   solution, two arrows enlarge the note; the class clock a slide has planned
-  starts with one tap; what `x` and `r` removed can be brought back for eight
-  seconds.
+  is set when you open "Clock"; `z` brings back what `x` removed, a second `r` the
+  elapsed time.
 - **A stylus always writes, the finger points and operates** as soon as the stylus
-  has touched the screen. A stylus tap opens an empty `textbox` or gap; where
+  has touched the screen, until a finger picks a tool or a colour. A stylus tap opens an empty `textbox` or gap; where
   something is written it sets a dot, so that a decimal point reveals nothing. A
   finger always operates.
 - **What a class wrote goes into the PDF.** `annotations:` on `presentation`, or
@@ -390,7 +398,7 @@ All notable changes to this package are recorded here. The format follows
 - Both manuals have chapters on writing on slides and on classes and the lesson as
   PDF, and show the speaker view in pictures.
 - Both manuals have a chapter on collecting values, with three lessons as examples,
-  and a section on pen colours.
+  and sections on drawing and pen colours.
 - Both manuals describe the new speaker view, writing notes, model solutions, and
   which file to hand out.
 

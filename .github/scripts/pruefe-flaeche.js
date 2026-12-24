@@ -123,8 +123,8 @@ function text(name, w) { var t = el(name, w).querySelector(".ts-gap-text"); retu
 function tafel(w) { return D(w).getElementById("ts-tafel").hasAttribute("data-on"); }
 function B2(w) { taste(w || "A", "B", { shiftKey: true }); }
 function knopf(t, w) {
-  return [].filter.call(D(w).querySelectorAll("#ts-speaker button"), function (b) {
-    return b.getClientRects().length && b.textContent.trim().indexOf(t) === 0; })[0];
+  return [].filter.call(D(w).querySelectorAll("#ts-speaker button,#ts-sp-blatt button"), function (b) {
+    return b.getClientRects().length && (b.textContent.trim().indexOf(t) === 0 || (b.getAttribute("aria-label") || "").indexOf(t) === 0); })[0];
 }
 function tippe(name, s, w) {
   var f = el(name, w).querySelector("input"); f.value += s;
@@ -250,12 +250,12 @@ if (!NUR && !TEIL) {
       await gemein(2);
       await ev(`var m = mitte(el("karte")); b = el("karte").getBoundingClientRect().width * .4; zug(plus(m, -b, 0), plus(m, b, 0), "pen", "A", 1)`);
       await gleich("eine Strecke", `linien("karte", "S")`, 1);
-      await ev(`knopf("Radierer") ? 0 : 0; D().querySelector('[data-wz="radier"],.ts-sp-tat[aria-label*="adier"]').click()`);
+      await ev(`knopf("Radierer").click()`);
       await ist("Radierer gewählt", `D().documentElement.dataset.tsModus`, "radier");
       await ev(`zug(plus(m, 10, -40), plus(m, 10, 40), "pen")`);
       await gleich("getroffen", `wo() + "/" + linien("karte", "S")`, "/0");
       await gemein(1);
-      await ev(`D().querySelector('.ts-sp-tat[aria-label*="adier"]').click()`);
+      await ev(`knopf("Radierer").click()`);
       await ev(`tipp(mitte(el("a")), "pen")`);
       await bleibt("er deckt nichts auf", `auf("a")`, false, 400);
     });
@@ -296,7 +296,7 @@ if (!NUR && !TEIL) {
       await ev(`geh("A", 4, 1)`); await schlaf(300);
       await ev(`frames.A.typstage.klasse.setze("luecken", "r", { auf: false })`);
       await schlaf(300);
-      const v = `D().querySelector(".ts-sp-vor [data-fl-name=r],.ts-sp-naechst [data-fl-name=r],#ts-speaker .ts-mini [data-fl-name=r]")`;
+      const v = `D().querySelector(".ts-sp-vorbild [data-fl-name=r]")`;
       await gleich("Vorschau zeigt sie", `!!${v}`, true);
       await ist("zu, wie von Hand gestellt", `${v}.hasAttribute("data-auf")`, false);
       await ev(`frames.A.typstage.klasse.setze("luecken", "r", { auf: true })`);
@@ -460,10 +460,10 @@ if (!NUR && !TEIL) {
       await ev(`setzeKlasse("7a")`); await schlaf(900);
       await ev(`geh("A", 4, 2); B2()`);
       await gleich("nach der Wahl eine leere", `tafel("S") + "/" + gemalt("S")`, "true/0");
-      await ev(`D().querySelector('.ts-sp-kn[aria-label="Zurück"]').click()`);
+      await ev(`knopf("Vorige Tafel").click()`);
       await gleich("‹ zeigt die alte", `gemalt("S")`, 1);
-      await ist("und wozu sie gehört", `D().querySelector("#ts-speaker").textContent.indexOf("zu Folie 2") >= 0`, true);
-      await ev(`knopf("Tafel").click()`);
+      await ist("und wozu sie gehört", `/^Tafel 1 von 1 zu Folie 2$/.test(D().querySelector("[data-k=tname]").innerText.replace(/\\s+/g, " ").trim())`, true);
+      await ev(`D().querySelector("[data-k=tafel]").click()`);
       await gleich("zurück zu Folie und Schritt", `"" + tafel("S") + ort("S")`, "false4.2");
     });
 
@@ -504,17 +504,16 @@ if (!NUR && !TEIL) {
 
     await faelle("23 „wirklich leeren?“ gilt einer Klasse", 2, async () => {
       await ev(`klassen(["7a", "7b"]); KL = frames.A.typstage.klasse;
-        function kn(t) { return [].filter.call(D().querySelectorAll(".ts-kl-blatt button"), function (b) { return b.textContent.trim().indexOf(t) === 0; })[0]; }`);
+        function kn(t) { return [].filter.call(D().querySelectorAll("#ts-sp-blatt button"), function (b) { return b.textContent.trim().indexOf(t) === 0; })[0]; }`);
       await ev(`setzeKlasse("7b")`); await schlaf(900);
       await ev(`KL.setze("luecken", "t", { t: "wichtig" })`); await schlaf(900);
       await ev(`KL.waehle("7a", { mit: false })`); await schlaf(900);
       await ev(`KL.setze("luecken", "t", { t: "x" })`); await schlaf(600);
       await ev(`taste("A", "K", { shiftKey: true })`); await schlaf(300);
-      await ev(`kn("Mehr").click()`); await schlaf(200);
       await ev(`kn("7a leeren").click()`);
-      await gleich("fragt mit Namen", `!!kn("7a wirklich leeren?")`, true);
+      await gleich("fragt mit Namen", `D().querySelector(".ts-sp-nachfrage").getClientRects().length && D().querySelector(".ts-sp-nachfrage").textContent.indexOf("7a wirklich leeren?") === 0`, true);
       await ev(`frames.B.typstage.klasse.waehle("7b")`); await schlaf(1200);
-      await gleich("nach dem Wechsel fragt niemand mehr", `[].some.call(D().querySelectorAll(".ts-kl-blatt button"), function (b) { return /irklich/.test(b.textContent); })`, false);
+      await gleich("nach dem Wechsel fragt niemand mehr", `D().querySelector(".ts-sp-nachfrage").getClientRects().length > 0`, false);
       await ist("7b ist voll", `doku("S").luecken.t.t`, "wichtig");
     });
 
@@ -582,9 +581,9 @@ if (!NUR && !TEIL) {
           await ev(`B2()`); await schlaf(300);
           await ist(`Tafel ${b}`, `${buehneMass} + " " + ${farbe}`, folie + " " + wo);
           await ev(`var m = mitte(buehne()); zug(m, plus(m, 60, 30), "pen"); taste("A", "x")`); await schlaf(200);
-          await ist(`geleert ${b}`, `${buehneMass} + !!knopf("Zurückholen") + !!knopf("Tafel") + !!knopf("Karo")`, folie + "truetruetrue");
-          await ev(`knopf("Zurückholen").click()`);
-          await gleich(`zurückgeholt ${b}`, `gemalt("S") + "" + !!knopf("Neu")`, "1true");
+          await ist(`geleert ${b}`, `${buehneMass} + !knopf("Rückgängig").disabled + !!knopf("Tafel") + !!knopf("Papier")`, folie + "truetruetrue");
+          await ev(`knopf("Rückgängig").click()`);
+          await gleich(`zurückgeholt ${b}`, `gemalt("S") + "" + !D().querySelector("[data-k=neu]").disabled`, "1true");
           // Mitten im Strich ändert sich das Fenster: erst danach wird gerückt.
           await ev(`zeig("down", m, "pen"); zeig("move", plus(m, 20, 20), "pen")`);
           await gross(b - 200, h); await schlaf(300);
@@ -597,10 +596,10 @@ if (!NUR && !TEIL) {
 
       await faelle("29 Lösung ohne Notizspalte", 1, async () => {
         await gross(1180, 820); await schlaf(300);
-        await ist("keine leere Notiz", `!!D().querySelector(".ts-sp-notizkasten").getClientRects().length`, false);
-        await ev(`knopf("Lösung").click()`); await schlaf(300);
-        await ist("die Lösung steht da", `D().querySelector(".ts-sp-loesung").textContent.indexOf("eins") >= 0 && !!knopf("Zudecken")`, true);
-        await ev(`knopf("Zudecken").click()`); await schlaf(200);
+        await ist("keine leere Notiz", `!!D().querySelector(".ts-sp-notiz").getClientRects().length`, false);
+        await ev(`knopf("Lösung").click()`); await schlaf(450);
+        await ist("die Lösung steht da", `D().querySelector(".ts-sp-loesung").textContent.indexOf("eins") >= 0 && D().querySelector("[data-k=loesung]").getAttribute("aria-pressed") === "true"`, true);
+        await ev(`knopf("Lösung").click()`); await schlaf(200);
         await ist("und ist wieder zu", `!!D().querySelector(".ts-sp-loesung").getClientRects().length + "" + !!knopf("Lösung")`, "falsetrue");
         await gross(600, 430); await schlaf(300);
         await ist("auch in einem kleinen Fenster", `!!knopf("Lösung")`, true);
@@ -612,10 +611,10 @@ if (!NUR && !TEIL) {
         await ist("leer mit Nummer", nr("l1"), "1true");
         await ev(`tipp(mitte(el("l3")), "touch")`);
         await gleich("offen ohne", nr("l3"), "weg");
-        await ist("der Knopf nennt, welche aufgeht", `!!knopf("Lücke 1 auf")`, true);
-        await ev(`knopf("Lücke 1 auf").click()`);
-        await gleich("und die geht auf", `auf("l1", "S") + "" + !!knopf("Lücke 2 auf")`, "truetrue");
-        await ist("wie viele offen sind", `D().querySelector("#ts-speaker").textContent.indexOf("2 von 6 offen") >= 0`, true);
+        await ist("der Knopf nennt, welche aufgeht", `!!knopf("Lücke 1")`, true);
+        await ev(`knopf("Lücke 1").click()`);
+        await gleich("und die geht auf", `auf("l1", "S") + "" + !!knopf("Lücke 2")`, "truetrue");
+        await ist("wie viele offen sind", `D().querySelector("[data-k=luecke] b").textContent === "2/6"`, true);
         await ev(`stift(); var m = mitte(el("l2")); zug(plus(m, -5, 0), plus(m, 5, 4), "pen")`);
         await gleich("beschrieben ohne", nr("l2"), "weg");
       });

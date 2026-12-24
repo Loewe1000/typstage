@@ -528,6 +528,12 @@ jobs:
         if: ${{ !cancelled() && steps.werkzeug.outcome == 'success' }}
         run: node .github/scripts/pruefe-stift.js
 
+      # Runde Linien, der Textmarker hinter der Schrift (an Bildpunkten gemessen),
+      # der Radierer für den ganzen Strich oder nur die Stelle, und `z` dazu.
+      - name: Zeichnen am Pult
+        if: ${{ !cancelled() && steps.werkzeug.outcome == 'success' }}
+        run: node .github/scripts/pruefe-malen.js
+
       # Dasselbe Deck in zwei Klassen: Was in der einen steht, darf in der anderen
       # nie auftauchen, und verlorengehen darf nichts, auch nicht beim Wechsel,
       # beim Neuladen, mit gerissener Leitung oder einer Ablage, die ablehnt.
@@ -582,3 +588,12 @@ jobs:
       - name: Das Pult mit der Hand bedient
         if: ${{ !cancelled() && steps.werkzeug.outcome == 'success' }}
         run: node .github/scripts/pruefe-pult-bedienung.js
+
+      # Kein Knopf wechselt seinen Platz: jeder Zustand in zehn Größen, drei
+      # Sprachen und zwei Schriften, dazu echte Berührungen. Die Stücke laufen
+      # nebeneinander; die Ausgabe eines jeden steht am Stück.
+      - name: Am Pult bewegt sich nichts
+        if: ${{ !cancelled() && steps.werkzeug.outcome == 'success' }}
+        run: |
+          printf '%s\n' griffe de en fr ohne lang | xargs -P 4 -I{} sh -c \
+            'node .github/scripts/pruefe-pult-ruhe.js --stueck {} > "$RUNNER_TEMP/ruhe-{}.txt" 2>&1; r=$?; cat "$RUNNER_TEMP/ruhe-{}.txt"; exit $r'

@@ -177,14 +177,14 @@
       }
     }
     let zg = maß(calc.min(g, (geo.w - geo.x0) / def.f.len() / (lang * 0.57 + 0.35)))
-    // Eine Zeile mit Werten: Zahlen, Striche oder verdeckt je Zelle ein Haken.
+    // Eine Zeile mit Werten: Zahlen (blass, solange welche fehlen und sie nicht zählt), Striche oder verdeckt je Zelle ein Haken.
     let zeile(e, y, gr) = {
       let gr = calc.min(gr, zg)
       if zeig and e.sicht {
         for (j, r) in e.roh.enumerate() {
           if e.z.at(j) == none { continue }
           let x = geo.sx.at(j)
-          if e.aus { (("t", x, y, "end", "–", "leise", gr),) } else { (("t", x, y, "end", text(r), "wert", gr),) }
+          if e.aus { (("t", x, y, "end", "–", "leise", gr),) } else { (("t", x, y, "end", text(r), if e.voll { "wert" } else { "leise" }, gr),) }
         }
       } else if not papier and e.voll and not e.aus and e.heute {
         for x in geo.sx { (("h", maß(x - 0.35 * gr), y, maß(0.7 * gr)),) }

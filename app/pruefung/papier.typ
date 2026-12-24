@@ -8,6 +8,7 @@
 }
 Klasse #d.klasse.name, Felder #d.keys().sorted().join("+") \
 #d.texte.pairs().map(((n, e)) => n + "=" + e.t.slice(0, calc.min(20, e.t.len())) + "/" + e.keys().sorted().join("+")).join("; ")
+#if d.texte.values().any(e => e.t == "Gr\u{f6}\u{df}e") [Umlaut heil]
 #pagebreak()
 #let e = d.sammlungen.w.eintraege.at("g:1")
 Striche #d.striche.map(s => s.i).join("+") \

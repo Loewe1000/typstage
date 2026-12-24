@@ -109,7 +109,7 @@ const P={
   const p=await geraet(b,R);await p.waitForSelector(".kacheln");await p.waehle(1);muss(!await p.knopf("weitergeben").count(),"Weitergeben schon vor der Abgabe");await p.fuell(GUT);await p.ab();await p.wort("Angekommen");
   await p.druck(p.knopf("iPad weitergeben"));await p.waehle(2);muss(await p.werte()==="|||||","neue Gruppe nicht leer");await p.fuell(GUT);await p.ab();await p.wort("Gruppe 2");
   const id=R.post.filter(x=>x.roh).map(x=>x.id);muss(new Set(id).size===2,"gleiche Kennung für zwei Gruppen");
-  await p.druck(p.knopf("iPad weitergeben"));muss((await p.kachel(1).innerText()).includes("abgegeben"),"abgegeben fehlt");await p.druck(p.kachel(3));await p.wort("schon genug Gruppen");
+  await p.druck(p.knopf("iPad weitergeben"));muss((await p.kachel(1).innerText()).includes("abgegeben"),"abgegeben fehlt");await p.druck(p.kachel(3));await p.wort("schon zwei Gruppen");
   await p.waehle(1);muss((await p.werte()).startsWith("12|"),"Werte von Gruppe 1 weg");await p.wort("Angekommen (Gruppe 1)");sauber(p)},
 
 "A10 multiple":async(b,R,n)=>{

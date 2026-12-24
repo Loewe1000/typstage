@@ -15,12 +15,12 @@
 //    6 Zwei Pulte, dieselbe Gruppe, verschiedene Felder, 2 und 25 ms
 //    7 Ausblenden und wieder einblenden: Bezug und Zeile genau wie vorher
 //    8 7a, 7b, 7a, dazwischen neu geladen: keine sieht etwas der anderen
-//    9 Offene Klassenfrage: gefragt wird im Blatt, gesammelt erst danach
+//    9 Offene Klassenfrage: der erste Griff fragt, danach geht es dort weiter
 //   10 Eingefroren ändert sich nichts, auch nach dem Neuladen; danach alles
 //   11 Tippen öffnet die Zelle, der Stift schreibt, der Saal blättert
 //   12 Leeren zweimal, Zurückholen auch später, nicht nach einem Klassenwechsel
 //   13 CSV: Bytes, auch mit `=1+1` und Ausgeblendetem; über die Brücke und im Browser
-//   14 Maße: jede Taste 44, nichts über der Folie, alles auf einmal zu sehen
+//   14 Maße: jede Taste 44, nichts über der Folie, alle Gruppen auf einmal zu sehen
 //   15 Gruppen heute und „zeige Gruppen 1–n“: was wegfällt, steht nicht im Saal
 //   16 Die Lösung gibt es nur am Pult
 //   17 Entwurf und Klasse: Werte ziehen um, wo Platz ist, sonst bleiben sie lesbar
@@ -35,6 +35,10 @@
 //   27 Was nicht gilt, geht nicht still verloren: beim Schließen und beim Blättern
 //   28 Eine verlorene Bitte kommt noch einmal, sonst sagt es das Pult
 //   29 Haelt die App sie fest (iPad ohne Leitung), gilt sie nicht als verloren
+//   30 Zwei Sammlungen, zehn Felder, zwölf Gruppen: wechseln, rollen, Nummer und
+//      Zustand bleiben stehen
+//   31 Was das Blatt sagt: leer, was fehlt, alle da, gezeigt (ohne die App: pruefe-schueler 1)
+//   32 Eine Gruppe mit sechs zweistelligen Werten: zwanzig Griffe, danach die nächste
 //   20 Ein Deck ohne Sammlung bekommt keinen Knoten
 //   21 Ohne das Modul `values` fehlen Knopf und Tippen, das Bild bleibt
 const { weiche, urteil, schlaf } = require("./decklauf/weiche.js");
@@ -68,6 +72,8 @@ const DECK = KOPF + `
 == Luecke
 Eins #gap("l")[Antwort]
 #data-table(collection("nah", fields: ("a",)))
+== Zwei
+#side-by-side(data-table(collection("viel", fields: range(1, 11), groups: 12)), data-table(collection("rot", fields: ("a", "b"), groups: 2)))
 `;
 const OHNE = KOPF + `
 == Eins
@@ -83,13 +89,25 @@ const AUS = KOPF.replace("#show: presentation", '#show: presentation.with(speake
 const HELFER = `
 function D(w) { return frames[w || "A"].document; }
 function T(w) { return frames[w || "A"].typstage.sammlung; }
-function knopf(t, w) { return [].filter.call(D(w).querySelectorAll("#ts-speaker button"), function (b) {
-  return b.getClientRects().length && b.textContent.trim().indexOf(t) === 0; })[0]; }
-function drueck(t, w) { var b = knopf(t, w) || D(w).querySelector('.ts-sp-werte [data-t="' + t + '"]'); if (!b) return "kein " + t; b.click(); return !b.disabled; }
-function blatt(w) { var b = D(w).querySelector(".ts-sp-werte"); return b && !b.hidden ? b : null; }
-function satz(w) { var p = blatt(w) && blatt(w).querySelector(".ts-sp-wsatz"); return p ? p.textContent : ""; }
-function feld(w) { var f = blatt(w) && blatt(w).querySelector(".ts-sp-wfeld[data-an]"); return f ? f.dataset.t + "=" + f.querySelector("span").textContent : ""; }
-function gruppe(w) { var f = blatt(w) && blatt(w).querySelector(".ts-sp-wreihe [data-an]"); return f ? f.dataset.t : ""; }
+// „Werte“ und „Ergebnis“ haben ihren festen Platz in der Leiste, alles andere steht im Blatt.
+function knopf(t, w) {
+  var d = D(w), da = function (b) { return !!b && b.getClientRects().length > 0; }, k = d.querySelector(t === "Werte" ? "[data-k=werte]" : "[data-k=ergebnis]");
+  if (t === "Werte") return da(k) ? k : undefined;
+  if (/^Ergebnis/.test(t)) return da(k) && !k.disabled && (k.getAttribute("aria-pressed") === "true") === /verbergen/.test(t) ? k : undefined;
+  return [].filter.call(d.querySelectorAll("#ts-sp-blatt button"), function (b) { return da(b) && b.textContent.trim().indexOf(t) === 0; })[0]; }
+function wert(w) { return D(w).querySelector("[data-k=werte] b").textContent; }
+// Die Nachfrage im Blatt, und ihr Ja.
+function gefragt(w) { var f = D(w).querySelector(".ts-sp-nachfrage"); return f && f.getClientRects().length ? f.querySelector("p").textContent : ""; }
+function ja(w) { var b = D(w).querySelector(".ts-sp-nachfrage [data-t=ja]"); if (!gefragt(w)) return "nicht gefragt"; b.click(); return true; }
+function drueck(t, w) { var b = t === "zu" ? D(w).querySelector(".ts-sp-blattzu") : /^w-/.test(t) ? blatt(w) && blatt(w).querySelector("[data-k=" + t + "]") : knopf(t, w) || D(w).querySelector('#ts-sp-blatt [data-t="' + t + '"]'); if (!b) return "kein " + t; b.click(); return !b.disabled; }
+function blatt(w) { var b = D(w).querySelector("#ts-sp-blatt:not([hidden]) .ts-sp-werte"); return b && !b.hidden ? b : null; }
+function satz(w) { var p = blatt(w) && D(w).querySelector("#ts-sp-blatt .ts-sp-wsatz"); return p ? p.textContent : ""; }
+function feld(w) { var f = blatt(w) && blatt(w).querySelector(".ts-sp-wfeld[data-an]"); return f ? f.dataset.t.replace(/^f:.*:/, "f:") + "=" + f.textContent : ""; }
+// Was ueber dem Zahlenfeld steht: wer dran ist, darunter die Summe.
+function summe(w) { var f = blatt(w) && blatt(w).querySelector(".ts-sp-woben > span"); return f && f.getClientRects().length ? f.lastChild.textContent : ""; }
+// Rechts in der Zeile: Zeichen oder Wort, und was ein Vorleser dazu sagt.
+function zustand(id, w) { var z = blatt(w) && blatt(w).querySelector('.ts-sp-wzeile[data-id="' + id + '"]'); z = z && z.lastChild; return z ? (z.dataset.zeichen || z.textContent) + "|" + (z.getAttribute("aria-label") || "") : "keine Zeile"; }
+function gruppe(w) { var f = blatt(w) && blatt(w).querySelector(".ts-sp-wzeile[data-jetzt]"); return f ? "e:" + f.dataset.id : ""; }
 function tipptasten(l, w) { l.split(" ").forEach(function (k) {
   var a = D(w).activeElement;
   a.dispatchEvent(new (frames[w || "A"].KeyboardEvent)("keydown", { key: k.replace("⇧", ""), shiftKey: k[0] === "⇧", bubbles: true, cancelable: true })); }); }
@@ -117,6 +135,7 @@ function zeig(typ, p, art, w) {
 function tipp(p, art, w) { zeig("down", p, art, w); zeig("up", p, art, w);
   D(w).elementFromPoint(p[0], p[1]).dispatchEvent(new (frames[w || "A"].MouseEvent)("click", { bubbles: true, cancelable: true, clientX: p[0], clientY: p[1] })); }
 function zellen(name, j, i, w) { return ort2(name, "tab", function (g) { return g.x0 + (j + .5) * (g.x1 - g.x0) / g.sx.length; }, function (g) { return g.kopf + (i + .5) * g.zeile; }, w); }
+var GRIFFE = 0;
 function striche(w) { return frames[w || "S"].typstage.pruef.klasse().dok.striche.length; }
 function kasten(b, h) { D().defaultView.frameElement.style.cssText = "border:0;position:fixed;left:0;top:0;width:" + b + "px;height:" + h + "px"; }
 `;
@@ -142,7 +161,7 @@ if (!NUR && !TEIL) {
   try {
     await faelle("1 leer und verdeckt", 1, async () => {
       await gleich("leer: Text im Diagramm", `gemalt()`, "");
-      await gleich("leer: Knopf", `knopf("Werte").textContent`, "Werte 0/7");
+      await gleich("leer: Knopf", `knopf("Werte").disabled + wert()`, "false0/7");
       await ev(`taste("S", "o")`);
       await ev(`voll(${N})`);
       await gleich("angekommen", `roh("wurf", "g:1")`, `{"1":"971","2":"972","3":"973","4":"974","5":"975","6":"976"}`);
@@ -160,7 +179,9 @@ if (!NUR && !TEIL) {
       await gleich("gezeigt", `steht("971") && D("S").querySelectorAll(".ts-nurlaut").length > 0`, true);
       await gleich("auch im Standbild", `D("S").querySelector("#ts-overview .ts-da text") !== null && D("S").querySelector("#ts-overview").textContent.indexOf("971") >= 0`, true);
       await gleich("der Knopf sagt es", `!!knopf("Ergebnis verbergen").hasAttribute("data-saal")`, true);
+      await gleich("und der Kopf des Pults auch", `D("A").querySelector(".ts-sp-saal").textContent`, "Beamer: Ergebnis");
       await ev(`drueck("Ergebnis verbergen")`);
+      await gleich("verborgen steht oben wieder die Folie", `D("A").querySelector(".ts-sp-saal").textContent`, "Beamer: diese Folie");
       await gleich("wieder weg, ueberall", `steht("971") || steht("5841")`, false);
       await gleich("auch am Pult", `lesbar(D().querySelector("#ts-stage")).indexOf("971")`, -1);
     });
@@ -173,13 +194,13 @@ if (!NUR && !TEIL) {
       await ev(`tipptasten("1 2 Enter 1 3")`);
       await gleich("Feld", `feld()`, "f:1=13");
       await gleich("keine Uhr", `!!frames.S.typstage.pruef.clock()`, false);
-      await gleich("Summe zwischendurch", `satz()`, "25 von 80, es fehlen 55");
+      await gleich("Summe zwischendurch", `summe()`, "25 von 80");
       await ev(`tipptasten("Enter 1 4 Enter 1 5 Enter 1 3 Enter 7")`);
-      await gleich("Summe", `satz()`, "74 von 80, es fehlen 6");
+      await gleich("Summe", `summe()`, "74 von 80");
       await ev(`tipptasten("Backspace 1 4")`);
-      await gleich("zu viel", `satz()`, "81 von 80, 1 zu viel");
+      await gleich("zu viel", `summe()`, "81 von 80");
       await ev(`tipptasten("Backspace 3")`);
-      await gleich("genau", `satz()`, "80 von 80 ✓");
+      await gleich("genau", `summe()`, "80 von 80");
       await ev(`tipptasten("Enter")`);
       await gleich("die naechste leere Gruppe", `gruppe() + " " + feld()`, "e:g:2 f:0=");
       await gleich("gesichert", `roh("ziel", "g:1")`, `{"1":"12","2":"13","3":"14","4":"15","5":"13","6":"13"}`);
@@ -190,7 +211,7 @@ if (!NUR && !TEIL) {
       await gleich("Blaettern sichert das Feld", `roh("ziel", "g:1").slice(0, 9)`, `{"1":"1",`);
       await gleich("und schliesst das Blatt", `!!blatt()`, false);
       await ev(`geh("S", 5, 1)`); await schlaf(300);
-      await ev(`drueck("Werte"); drueck("z:7"); drueck("zu")`);
+      await ev(`drueck("Werte"); drueck("w-tippen"); drueck("z:7"); drueck("zu")`);
       await gleich("Schliessen sichert auch", `roh("ziel", "g:2")`, `{"1":"7"}`);
     });
 
@@ -213,7 +234,7 @@ if (!NUR && !TEIL) {
 
     await faelle("5 zaehlen", 2, async () => {
       await ev(`geh("S", 3, 1); ZEIT.A = 2; ZEIT.B = 25`); await schlaf(400);
-      await ev(`drueck("Werte"); drueck("Werte", "B")`);
+      await ev(`drueck("Werte"); drueck("w-tippen"); drueck("Werte", "B"); drueck("w-tippen", "B")`);
       await ev(`for (var i = 0; i < 10; i++) drueck("z:p1")`);
       await gleich("zehn", `roh("hand", "e")`, `{"ja":"10","nein":"0"}`);
       await ev(`for (var i = 0; i < 5; i++) { drueck("z:p1"); drueck("z:p1", "B"); }`);
@@ -236,11 +257,11 @@ if (!NUR && !TEIL) {
     await faelle("7 ausblenden", 1, async () => {
       await ev(`voll(["12", "14", "9", "15", "13", "17"]); voll(["80", "0", "0", "0", "0", "0"], 2); T().zeige("wurf")`);
       await gleich("mit", `steht("57,5")`, true);
-      await ev(`window.VOR = JSON.stringify(frames.S.typstage.pruef.sammlung("wurf")); drueck("Werte"); drueck("b:uebersicht")`);
-      await gleich("gedrueckt", `drueck("a:g:2")`, true);
+      await ev(`window.VOR = JSON.stringify(frames.S.typstage.pruef.sammlung("wurf")); drueck("Werte"); drueck("f:g:2:0")`);
+      await gleich("gedrueckt", `drueck("zaehlt")`, true);
       await gleich("ohne", `steht("57,5") || !/n = 80 \\(1 ausgeblendet\\)/.test(gemalt())`, false);
-      await gleich("bleibt in der Liste", `/ausgeblendet/.test(D().querySelector('[data-t="x:g:2"]').textContent)`, true);
-      await ev(`drueck("a:g:2")`);
+      await gleich("bleibt in der Liste", `zustand("g:2")`, "–|zählt nicht mit");
+      await ev(`drueck("zaehlt")`);
       await gleich("genau wie vorher", `JSON.stringify(frames.S.typstage.pruef.sammlung("wurf")) === VOR`, true);
     });
 
@@ -261,10 +282,13 @@ if (!NUR && !TEIL) {
     await faelle("9 Klassenfrage im Blatt", 1, async () => {
       await gleich("fragt", `frames.A.typstage.klasse.stand().z`, "fragt");
       await ev(`drueck("Werte")`);
-      await gleich("statt der Tasten die Klassen", `!!blatt().querySelector('[data-t="k:7a"]') && !!blatt().querySelector('[data-t="k:"]') && !blatt().querySelector('[data-t="z:1"]')`, true);
+      await gleich("ansehen geht", `!!blatt()`, true);
       await gleich("gesammelt wird nicht", `T().setze("wurf", { g: "1", roh: { 1: "3" } })`, false);
-      await ev(`drueck("k:7a")`);
-      await gleich("danach geht es im Blatt weiter", `frames.A.typstage.klasse.stand().k + !!(blatt() && blatt().querySelector('[data-t="z:1"]'))`, "7atrue");
+      await ev(`drueck("f:g:2:3")`);
+      await gleich("der erste Griff fragt nach der Klasse", `!blatt() && !!knopf("7a") && !!knopf("Ohne Klasse")`, true);
+      await ev(`knopf("7a").click()`);
+      await gleich("danach geht es genau dort weiter", `frames.A.typstage.klasse.stand().k + gruppe() + feld()`, "7ae:g:2f:3=");
+      await ev(`drueck("f:g:1:0")`);
       await ev(`tipptasten("5 Enter")`);
       await gleich("in der 7a", `roh("wurf", "g:1")`, `{"1":"5"}`);
       await waehle("7b");
@@ -311,18 +335,18 @@ if (!NUR && !TEIL) {
 
     await faelle("12 leeren", 1, async () => {
       await waehle("7a");
-      await ev(`voll(${N}); T().zeige("wurf"); drueck("Werte"); drueck("b:uebersicht")`); await gleich("da", `zahl("wurf")`, 1);
-      await ev(`drueck("Alle Werte leeren")`);
-      await gleich("einmal reicht nicht", `zahl("wurf") + "" + !!knopf("Wirklich leeren?")`, "1true");
-      await ev(`drueck("Wirklich leeren?")`);
+      await ev(`voll(${N}); T().zeige("wurf"); drueck("Werte"); drueck("w-details")`); await gleich("da", `zahl("wurf")`, 1);
+      await ev(`drueck("leeren")`);
+      await gleich("einmal reicht nicht", `zahl("wurf") + gefragt()`, "1Alle Werte dieser Sammlung leeren?");
+      await ev(`ja()`);
       await gleich("leer und verdeckt", `zahl("wurf") + gemalt() + T().stand("wurf").gezeigt`, "0false");
       await ev(`T().setze("wurf", { g: "2", roh: { 1: "4" } })`);
       await w.neu("A");
-      await ev(`drueck("Werte"); drueck("b:uebersicht")`);
+      await ev(`drueck("Werte"); drueck("w-details")`);
       await gleich("auch ein neu geladenes Pult holt zurueck", `drueck("Zurückholen")`, true);
       await gleich("beides da", `roh("wurf", "g:1").slice(0, 10) + roh("wurf", "g:2")`, `{"1":"971"{"1":"4"}`);
       await gleich("nicht von selbst gezeigt", `steht("971")`, false);
-      await gleich("nur einmal", `!!knopf("Zurückholen")`, false);
+      await gleich("nur einmal", `drueck("zurueck")`, false);
       await ev(`T().leeren("wurf")`); await gleich("leer", `zahl("wurf")`, 0);
       await waehle("7b"); await waehle("7a");
       await ev(`T().zurueck("wurf")`);
@@ -334,14 +358,14 @@ if (!NUR && !TEIL) {
       await ev(`T().setze("ohm", { roh: { I: "0,40", U: "7" } }); T().setze("ohm", { roh: { I: "0,5" } }); T().setze("team", { g: "=1+1", roh: { a: "3" } }); T().setze("team", { g: "Rot", roh: { a: "4" } }); T().ausblenden("team", "g:Rot")`);
       await gleich("da", `zahl("ohm") + zahl("team")`, 4);
       await gleich("ohm", `T().csv("ohm")`, "\ufeffNr;Status;I (A);U (V)\r\n1;gültig;0,40;7\r\n2;unvollständig;0,5;\r\n");
-      await gleich("team", `T().csv("team")`, "\ufeffNr;Gruppe;Status;a\r\n1;Rot;ausgeblendet;4\r\n2;'=1+1;gültig;3\r\n");
+      await gleich("team", `T().csv("team")`, "\ufeffNr;Gruppe;Status;a\r\n1;Rot;zählt nicht mit;4\r\n2;'=1+1;gültig;3\r\n");
       await ev(`geh("S", 2, 1)`); await schlaf(300);
-      await ev(`drueck("Werte"); drueck("b:uebersicht"); drueck("CSV sichern")`);
-      await gleich("ueber die Bruecke", `blatt() && /Gesichert: ohm.csv/.test(blatt().textContent)`, true);
+      await ev(`drueck("Werte"); drueck("w-details"); drueck("csv")`);
+      await gleich("ueber die Bruecke", `blatt() && satz() === "Gesichert: ohm.csv"`, true);
       await gleich("mit Klasse, Namen und Text", `JSON.stringify([ABLAGE.csv.klasse, ABLAGE.csv.id, ABLAGE.csv.text === T().csv("ohm")])`, `["7a","ohm",true]`);
       // Eine aeltere App kennt das nicht: dann sichert der Browser.
       await ev(`ABLAGE.fehler["csv:7a"] = "alt"; var F = frames.A; F.URL.createObjectURL = function (b) { b.arrayBuffer().then(function (x) { window.BYTES = [].slice.call(new Uint8Array(x), 0, 6).join(); }); return "blob:x"; };
-        F.HTMLAnchorElement.prototype.click = function () { window.NAME = this.download; }; drueck("CSV sichern")`);
+        F.HTMLAnchorElement.prototype.click = function () { window.NAME = this.download; }; drueck("csv")`);
       await gleich("Name", `/^7a – ohm – \\d{4}-\\d\\d-\\d\\d\\.csv$/.test(window.NAME)`, true);
       await gleich("UTF-8 mit BOM", `window.BYTES`, "239,187,191,78,114,59");
     }, KLASSEN);
@@ -357,35 +381,36 @@ if (!NUR && !TEIL) {
           var k = blatt(); if (!k) return '{"kein":1}';
           var r = k.getBoundingClientRect(), s = D().getElementById("ts-stage").getBoundingClientRect(), kl = [], raus = [];
           k.querySelectorAll("button").forEach(function (b) { var q = b.getBoundingClientRect();
-            if (b.closest(".ts-sp-wreihe") ? q.width < 43.5 || q.height < 43.5 : q.width < 43.5 || q.height < 43.5) kl.push(b.dataset.t + " " + Math.round(q.width) + "x" + Math.round(q.height));
+            if (q.width && (q.width < 43.5 || q.height < 43.5)) kl.push(b.dataset.t + " " + Math.round(q.width) + "x" + Math.round(q.height));
             if (q.bottom > r.bottom + 1 || q.right > r.right + 1 && !b.closest(".ts-sp-wreihe")) raus.push(b.dataset.t); });
-          var o = D().querySelector(".ts-sp-objekt"), n = D().querySelector(".ts-sp-weiter").getBoundingClientRect(), q = o.getBoundingClientRect();
-          var l = o.querySelector(".ts-sp-objektteil:not([hidden])").lastChild.getBoundingClientRect();
-          var fe = k.querySelector(".ts-sp-wfelder");
+          var n = D().querySelector(".ts-sp-weiter").getBoundingClientRect(), u = D().querySelector("[data-k=uhr]").getBoundingClientRect(), L = D().querySelector(".ts-sp-leiste").getBoundingClientRect();
+          var fe = k.querySelector(".ts-sp-wliste");
           return JSON.stringify({ klein: kl, raus: raus, rollt: fe.scrollHeight - fe.clientHeight > 1 && [k.clientWidth, k.clientHeight, fe.scrollHeight, fe.clientHeight].join("/"),
             ueber: Math.min(r.right, s.right) - Math.max(r.left, s.left) > 1 && Math.min(r.bottom, s.bottom) - Math.max(r.top, s.top) > 1,
-            eng: Math.abs(q.top - n.top) < 20 && n.left - l.right < 15 }); })()`));
+            eng: Math.abs(u.top - n.top) < 20 && n.left - u.right < 7 || r.bottom > L.top + 1 }); })()`));
         const wo = `${b}x${h} Folie ${f}: `;
         if (m.kein) { klage(wo + "kein Blatt"); continue; }
         if (m.klein.length) klage(wo + "zu klein " + m.klein.join(", "));
         if (m.raus.length || m.rollt) klage(wo + "nicht alles zu sehen: " + (m.raus.join(", ") || "die Felder rollen " + m.rollt));
         if (m.ueber) klage(wo + "das Blatt liegt auf der Folie");
-        if (m.eng) klage(wo + "Knopf zu dicht an Weiter");
+        if (m.eng) klage(wo + "Knopf zu dicht an Weiter, oder das Blatt liegt auf der Leiste");
       }
     });
 
     await faelle("15 Gruppen heute", 1, async () => {
       await ev(`voll(["1", "2", "3", "4", "5", "65"]); voll(["941", "2", "3", "4", "5", "6"], 4); voll(["951", "2", "3", "4", "5", "6"], 7); T().zeige("wurf")`);
       await gleich("alle", `steht("941") && steht("951")`, true);
-      await ev(`drueck("Werte"); drueck("b:uebersicht"); drueck("-:Gruppen heute: 7")`);
-      await gleich("fragt, weil Gruppe 7 Werte hat", `T().stand("wurf").heute + "" + /Gruppe 7: Wirklich/.test(blatt().textContent)`, "7true");
-      await ev(`drueck("-:Gruppen heute: 7")`);
-      await gleich("sechs", `steht("951") + knopf("Werte").textContent`, "falseWerte 2/6");
+      await ev(`drueck("Werte"); drueck("w-details"); drueck("heute-")`);
+      await gleich("fragt, weil Gruppe 7 Werte hat", `T().stand("wurf").heute + "" + /^Gruppe 7 hat schon Werte/.test(gefragt())`, "7true");
+      await ev(`ja()`);
+      await gleich("sechs", `steht("951") + wert()`, "false2/6");
       await ev(`T().ansicht("wurf", { bis: 1 })`);
       await gleich("nur Gruppe 1", `steht("941") || steht("951")`, false);
       await ev(`T().ansicht("wurf", { bis: 3 })`);
       await bleibt("bis 3 auch nicht", `steht("941")`, false, 300);
-      await ev(`drueck("alle")`);
+      for (const n of [4, 5]) { await ev(`drueck("bis+")`); await gleich("bis " + n, `T().stand("wurf").ansicht.bis`, n); }
+      await ev(`drueck("bis+")`);
+      await gleich("wieder alle, ohne Grenze", `T().stand("wurf").ansicht.bis == null`, true);
       await gleich("alle", `steht("941")`, true);
       await ev(`T().heute("wurf", 7)`);
       await gleich("nichts verloren", `steht("951")`, true);
@@ -436,8 +461,8 @@ if (!NUR && !TEIL) {
     await faelle("18 nicht zugeordnet", 1, async () => {
       await waehle("7a");
       await gleich("genannt", `JSON.stringify(frames.S.typstage.klasse.offen().map(function (o) { return [o.art, o.name, o.t]; }))`, `[["werte","alt","Rot: a = 0,40; b = 7"]]`);
-      await ev(`drueck("Werte"); drueck("b:uebersicht")`);
-      await gleich("eine Gruppe, die es nicht mehr gibt", `/nicht im Deck/.test(D().querySelector('[data-t="x:g:12"]').textContent)`, true);
+      await ev(`drueck("Werte")`);
+      await gleich("eine Gruppe, die es nicht mehr gibt", `/nicht im Deck/.test(zustand("g:12"))`, true);
       await ev(`frames.A.typstage.klasse.verwerfen("werte:alt")`);
       await gleich("verworfen", `frames.S.typstage.klasse.offen().length`, 0);
       await waehle(""); await ev(`T().setze("hand", { roh: { ja: "7" } })`); await gleich("ohne Klasse", `zahl("hand")`, 1);
@@ -450,19 +475,19 @@ if (!NUR && !TEIL) {
     await faelle("22 frueher hiess es anders", 1, async () => {
       await waehle("7a");
       await ev(`geh("S", 3, 1)`); await schlaf(300);
-      await ev(`drueck("Werte"); drueck("z:p1")`);
+      await ev(`drueck("Werte"); drueck("f:e:0"); drueck("z:p1")`);
       await gleich("+1 neben einem alten Feld", `roh("hand", "e")`, `{"ja":"4","vielleicht":"2","nein":"0"}`);
-      await gleich("das alte Feld steht da", `/unvollständig: vielleicht = 2|vielleicht = 2/.test(T().csv("hand") + drueck("b:uebersicht") + blatt().textContent) || T().csv("hand")`, "\ufeffNr;Status;ja;nein;vielleicht\r\n1;gültig;4;0;2\r\n");
+      await gleich("das alte Feld steht da", `T().csv("hand")`, "\ufeffNr;Status;ja;nein;vielleicht\r\n1;gültig;4;0;2\r\n");
       await ev(`geh("S", 2, 1)`); await schlaf(300);
-      await ev(`drueck("Werte"); drueck("b:uebersicht")`);
-      await gleich("nur alte Felder: eine Zeile mit Werten", `(blatt().querySelector(".ts-sp-wzeile") || {}).textContent`, "1– · –! unvollständig: W = 5ausblenden");
+      await ev(`drueck("Werte")`);
+      await gleich("nur alte Felder: eine Zeile mit Werten", `blatt().querySelector(".ts-sp-wzeile").textContent + zustand(blatt().querySelector(".ts-sp-wzeile").dataset.id)`, "1··!!|unvollständig: W = 5");
       await gleich("auch in der CSV", `T().csv("ohm")`, "\ufeffNr;Status;I (A);U (V);W\r\n1;unvollständig;;;5\r\n");
       await ev(`geh("S", 1, 1)`); await schlaf(300);
       await ev(`T().zeige("wurf")`);
       await gleich("frueher multiple: nicht in der Zeile der Gruppe", `T().stand("wurf").gezeigt + "" + steht("733")`, "truefalse");
       await gleich("am Pult mit Hinweis", `/nicht im Deck/.test(JSON.stringify(T().stand("wurf")))`, true);
       await ev(`geh("S", 6, 1)`); await schlaf(300);
-      await ev(`drueck("Werte"); drueck("f:1"); drueck("z:p1")`);
+      await ev(`drueck("Werte"); drueck("f:e:1"); drueck("z:p1")`);
       await gleich("+1 neben einem Feld, das bei 2 anfaengt", `roh("ab", "e")`, `{"m":"1"}`);
     }, KLASSEN + `; ABLAGE.dok["7a"] = JSON.stringify({ v: 1, art: "typstage-klasse", ep: "abcabc", rev: 4, von: "abcabc", klasse: { id: "7a", name: "7a" }, sammlungen: {
       hand: { r: 1, von: "abcabc", eintraege: { e: { r: 1, von: "abcabc", nr: 1, roh: { ja: "3", vielleicht: "2" } } } },
@@ -475,14 +500,16 @@ if (!NUR && !TEIL) {
         await ev(`kasten(${b}, ${h}); geh("S", 5, 1); T().leeren("ziel")`);
         await w.b.ruf("Emulation.setDeviceMetricsOverride", { width: b, height: h, deviceScaleFactor: 1, mobile: false });
         await schlaf(350);
-        await ev(`if (!blatt()) drueck("Werte"); drueck("e:g:1"); drueck("f:0")`); await schlaf(150);
+        await ev(`if (!blatt()) drueck("Werte"); drueck("f:g:1:0")`); await schlaf(150);
         const lage = `(function () { var r = blatt().querySelector('[data-t="z:5"]').getBoundingClientRect(), s = D().getElementById("ts-stage").getBoundingClientRect(); return [r.left, r.top, s.top, s.width].map(Math.round).join(); })()`;
         const vor = await ev(lage), wo = `${b}x${h}: `;
         await ev(`drueck("z:5"); drueck("z:ok")`);
-        await gleich(wo + "„!“ in der Leiste", `/!$/.test(knopf("Werte").textContent)`, true);
+        await gleich(wo + "halb getippt ist noch kein „!“", `wert() + ${lage}`, "0/7" + vor);
+        await ev(`T().setze("ziel", { g: "2", roh: { 1: "1", 2: "1", 3: "1", 4: "1", 5: "1", 6: "1" } })`);
+        await gleich(wo + "„!“ in der Leiste", `/!$/.test(wert())`, true);
         await gleich(wo + "Taste nach dem ersten Feld", lage, vor);
         await ev(`T().setze("ziel", { g: "1", roh: { 1: "5", 2: "15", 3: "15", 4: "15", 5: "15", 6: "15" } })`);
-        await gleich(wo + "nach einer vollen Gruppe", `knopf("Werte").textContent + ${lage}`, "Werte 1/7" + vor);
+        await gleich(wo + "nach einer vollen Gruppe", `wert() + ${lage}`, "2/7 !" + vor);
         await ev(`drueck("Ergebnis zeigen")`);
         await gleich(wo + "nach dem Zeigen", `!!knopf("Ergebnis verbergen") + ${lage}`, "true" + vor);
         await ev(`drueck("Ergebnis verbergen")`);
@@ -495,7 +522,7 @@ if (!NUR && !TEIL) {
       await ev(`drueck("Werte")`);
       await gleich("Fokus im Blatt", `blatt().contains(D().activeElement)`, true);
       // Was die Leiste bei jedem Druck tut.
-      await ev(`D().activeElement.blur(); knopf("Ergebnis zeigen").click(); tipptasten("4 2")`);
+      await ev(`D().activeElement.blur(); D().querySelector("[data-k=ergebnis]").click(); tipptasten("4 2")`);
       await gleich("ins Feld", `feld() + !!frames.S.typstage.pruef.clock()`, "f:0=42false");
       await ev(`D().activeElement.blur(); tipptasten("Backspace"); D().activeElement.blur(); tipptasten("Enter")`);
       await gleich("auch Loeschen und Eingabe", `feld() + ort("S") + roh("ziel", "g:1")`, `f:1=5.1{"1":"4"}`);
@@ -507,20 +534,21 @@ if (!NUR && !TEIL) {
     await faelle("25 heute nicht dabei", 1, async () => {
       await ev(`kasten(1180, 820); T().heute("wurf", 5)`); await gleich("fuenf", `T().stand("wurf").heute`, 5); await schlaf(400);
       await ev(`tipp(zellen("wurf", 2, 6), "touch")`);
-      await gleich("Gruppe 7: die Uebersicht sagt es", `blatt().dataset.blatt + /heute nicht dabei: Gruppe 7/.test(blatt().textContent)`, "uebersichttrue");
+      await gleich("Gruppe 7: das Blatt sagt es, und Gruppen heute steht da", `blatt().hasAttribute("data-det") + satz() + gruppe()`, "trueheute nicht dabei: Gruppe 7");
       await ev(`drueck("zu"); tipp(zellen("wurf", 2, 7), "touch")`);
-      await gleich("die Summe: die Uebersicht", `blatt().dataset.blatt + /nicht dabei/.test(blatt().textContent)`, "uebersichtfalse");
+      await gleich("die Summe: das Blatt ohne Wahl", `"" + blatt().hasAttribute("data-det") + /nicht dabei/.test(satz()) + gruppe()`, "falsefalse");
       await ev(`drueck("zu"); tipp(zellen("wurf", 2, 4), "touch")`);
       await gleich("Gruppe 5 wie bisher", `gruppe() + feld()`, "e:g:5f:2=");
     });
 
     await faelle("26 Folie mit Luecke", 1, async () => {
       await ev(`kasten(1180, 820); geh("S", 7, 1)`); await schlaf(500);
-      await gleich("die Luecke steht in der Leiste", `!!knopf("Werte") || !!knopf("Ergebnis zeigen")`, false);
+      const plaetze = `["luecke", "werte", "ergebnis"].map(function (k) { k = D().querySelector("[data-k=" + k + "]"); var r = k.getBoundingClientRect(); return [r.left, r.top, r.width].map(Math.round).join(); }).join(" ")`, vor = await ev(plaetze);
+      await gleich("Luecke und Werte nebeneinander", `D().querySelector("[data-k=luecke]").disabled + "" + !!knopf("Werte")`, "falsetrue");
       await ev(`tipp(zellen("nah", 0, 0), "touch")`);
-      await gleich("mit offenem Blatt die Werte", `!!blatt() + "" + !!knopf("Ergebnis zeigen")`, "truetrue");
+      await gleich("mit offenem Blatt die Werte", `!!blatt() + ${plaetze}`, "true" + vor);
       await ev(`drueck("zu")`);
-      await gleich("danach wieder die Luecke", `!!knopf("Ergebnis zeigen") + "" + D().querySelector('[data-objekt="luecken"]').hidden`, "falsefalse");
+      await gleich("danach wieder die Luecke", `!!blatt() + ${plaetze}`, "false" + vor);
     });
 
     await faelle("27 Ungueltiges", 1, async () => {
@@ -536,7 +564,7 @@ if (!NUR && !TEIL) {
 
     await faelle("28 verlorene Bitte", 1, async () => {
       await ev(`geh("S", 3, 1)`); await schlaf(400);
-      await ev(`drueck("Werte"); VERLOREN.S = "eintrag"; drueck("z:p1")`); await schlaf(300);
+      await ev(`drueck("Werte"); drueck("w-tippen"); VERLOREN.S = "eintrag"; drueck("z:p1")`); await schlaf(300);
       await ev(`VERLOREN.S = ""`);
       await gleich("kommt noch einmal", `roh("hand", "e")`, `{"ja":"1","nein":"0"}`, 4000);
       await ev(`VERLOREN.S = "eintrag"; drueck("z:p1")`);
@@ -546,12 +574,51 @@ if (!NUR && !TEIL) {
     await faelle("29 die App reicht nach", 1, async () => {
       await ev(`geh("S", 3, 1)`); await schlaf(400);
       // Am iPad haelt die App fest, was ohne Leitung getippt wurde: nicht verloren, nur unterwegs.
-      await ev(`HAELT = true; frames.A.__tsHub = { haelt: function () { return HAELT; } }; drueck("Werte"); D().getElementById("ts-hint").textContent = "";
+      await ev(`HAELT = true; frames.A.__tsHub = { haelt: function () { return HAELT; } }; drueck("Werte"); drueck("w-tippen"); D().getElementById("ts-hint").textContent = "";
         VERLOREN.S = "eintrag"; drueck("z:p1")`);
       await bleibt("nicht als verloren gemeldet", `D().getElementById("ts-hint").textContent`, "", 6500);
       await ev(`HAELT = false; VERLOREN.S = ""`);
       await gleich("und einmal gezaehlt", `roh("hand", "e")`, `{"ja":"1","nein":"0"}`, 4000);
       await ev(`delete frames.A.__tsHub`);
+    });
+
+    await faelle("30 zwei Sammlungen, viele Felder", 1, async () => {
+      await ev(`kasten(390, 844); geh("S", 8, 1)`); await schlaf(500);
+      await ev(`drueck("Werte")`);
+      const lage = `(function () { var l = blatt().querySelector(".ts-sp-wliste"), z = blatt().querySelector("[data-jetzt]"), L = l.getBoundingClientRect(), n = z.firstChild.getBoundingClientRect(), s = z.lastChild.getBoundingClientRect(),
+        f = z.querySelector("[data-an]").getBoundingClientRect(), k = blatt().querySelector(".ts-sp-wreihe").getBoundingClientRect();
+        return [Math.round(n.left - L.left), Math.round(L.right - s.right), Math.round(k.top - L.top)].join() + (f.left >= n.right - 1 && f.right <= s.left + 1 && f.top >= k.bottom - 1 && f.bottom <= L.bottom + 1) + (f.width >= 43.5); })()`;
+      await gleich("die erste, und beide zur Wahl", `D().querySelectorAll(".ts-sp-wkopf [data-t^='s:']").length + D().querySelector(".ts-sp-wkopf [aria-pressed=true]").textContent`, "2viel");
+      await ev(`drueck("f:g:12:9")`);
+      await gleich("Gruppe 12, Feld 10: ganz zu sehen, Nummer, Zustand und Kopf stehen", lage, "0,0,0truetrue");
+      await ev(`drueck("f:g:1:0")`);
+      await gleich("und zurueck", lage, "0,0,0truetrue");
+      await ev(`tipptasten("7"); drueck("s:rot")`);
+      await gleich("der Wechsel sichert", `roh("viel", "g:1") + blatt().querySelectorAll(".ts-sp-wzeile").length + gruppe()`, `{"1":"7"}2`);
+      await gleich("„Ergebnis“ und „Werte“ meinen die gewaehlte", `wert()`, "0/2");
+    });
+
+    await faelle("31 der eine Satz", 1, async () => {
+      await ev(`drueck("Werte")`);
+      const bild = `frames.A.getComputedStyle(blatt().querySelector(".ts-sp-wbild")).visibility`;
+      await gleich("ohne Werte auch kein leeres Blatt Papier", bild, "hidden");
+      await gleich("leer", `satz()`, "Noch keine Werte. Ein Feld antippen, oder „iPads sammeln“ zeigt vorn den QR-Code.");
+      for (const g of [1, 2]) await ev(`voll(${N}, ${g})`);
+      await gleich("fuenf fehlen", `satz()`, "5 Gruppen fehlen noch. Die Klasse sieht noch nichts.");
+      for (const g of [3, 4, 5]) await ev(`voll(${N}, ${g})`);
+      await gleich("zwei fehlen", `satz()`, "Es fehlen die Gruppen 6, 7. Die Klasse sieht noch nichts.");
+      await ev(`voll(${N}, 6)`);
+      await gleich("eine fehlt", `satz() + knopf("Ergebnis zeigen").hasAttribute("data-rahmen")`, "Es fehlt Gruppe 7. Die Klasse sieht noch nichts.false");
+      await ev(`voll(${N}, 7)`);
+      await gleich("alle da, und „Ergebnis“ ist der naechste Griff", `satz() + knopf("Ergebnis zeigen").hasAttribute("data-rahmen")`, "Alle Gruppen sind da. „Ergebnis“ zeigt es der Klasse.true");
+      await gleich("ein Griff zeigt es", `drueck("Ergebnis zeigen")`, true);
+      await gleich("gezeigt", `satz() + gefragt()`, "Die Klasse sieht das Ergebnis. „iPads sammeln“ verdeckt es wieder.");
+    });
+
+    await faelle("32 eine Gruppe", 1, async () => {
+      await ev(`GRIFFE = 0; ["Werte", "w-tippen"].concat("12 13 14 15 16 17".split(" ").reduce(function (l, z) { return l.concat("z:" + z[0], "z:" + z[1], "z:ok"); }, [])).forEach(function (t) { if (drueck(t) === true) GRIFFE++; })`);
+      await gleich("zwanzig Griffe", `GRIFFE + roh("wurf", "g:1")`, `20{"1":"12","2":"13","3":"14","4":"15","5":"16","6":"17"}`);
+      await gleich("und die naechste ist dran", `gruppe() + feld() + zustand("g:1")`, "e:g:2f:0=haken|gültig");
     });
 
     await faelle("19 gedruckt", 1, async () => {
@@ -579,8 +646,8 @@ if (!NUR && !TEIL) {
   await w.ende();
 
   for (const [name, deck, tun] of [["20 ohne Sammlung", OHNE, async (o) => {
-    await o.gleich("kein Knoten", `D().querySelectorAll('.ts-sp-werte,[data-objekt="werte"],.ts-da').length + D("S").querySelectorAll(".ts-da,.ts-nurlaut").length`, 0);
-    await o.gleich("kein Eintrag unter Mehr", `(taste("A", ","), [].some.call(D().querySelectorAll(".ts-sp-mehr button"), function (b) { return /Werte/.test(b.textContent); }))`, false);
+    await o.gleich("kein Knoten", `D().querySelectorAll('.ts-sp-werte,.ts-da,[data-k=werte]:not(:disabled),[data-k=ergebnis]:not(:disabled)').length + D("S").querySelectorAll(".ts-da,.ts-nurlaut").length`, 0);
+    await o.gleich("kein Eintrag unter Mehr", `(taste("A", ","), [].some.call(D().querySelectorAll("#ts-sp-blatt button"), function (b) { return /Werte|iPad/.test(b.textContent); }))`, false);
   }], ["21 am Pult ausgeblendet", AUS, async (o) => {
     await o.gleich("kein Knopf", `!!knopf("Werte") || !!knopf("Ergebnis")`, false);
     await o.ev(`tipp(zellen("w", 0, 0), "mouse")`);
@@ -591,6 +658,7 @@ if (!NUR && !TEIL) {
     await o.gleich("eingeblendet", `!!knopf("Werte")`, true);
     await o.ev(`tipp(zellen("w", 0, 0), "mouse")`);
     await o.gleich("dann schon", `!!blatt()`, true);
+    await o.gleich("ohne die App sind iPads und QR-Code blass", `["w-tippen", "w-ipads", "w-qr", "w-details"].map(function (k) { return blatt().querySelector("[data-k=" + k + "]").disabled ? 0 : 1; }).join("")`, "1001");
   }]]) {
     if (!meins(name)) continue;
     const o = await weiche({ name: "sammlung-" + parseInt(name, 10), deck, helfer: HELFER, browser: arg("--browser") });

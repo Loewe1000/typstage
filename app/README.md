@@ -55,7 +55,7 @@ Die Eingabeseite der Schülergeräte steht in `pruefung/seite.html`; nach einer 
 5. **Ansicht-Knopf** (Toolbar, neben AirPlay) und Menü **Darstellung**: was das Pult zeigt.
    - **Voll** (⌘1), **Unterricht** (⌘2), **Schlank** (⌘3): die drei Voreinstellungen der Sprecheransicht;
      das Häkchen steht an der aktiven (bei einer eigenen Auswahl an keiner).
-   - **Anpassen …** öffnet im Pult das Einstellungsblatt (wie „Mehr → Ansicht anpassen“): einzelne Module
+   - **Anpassen …** öffnet im Pult das Einstellungsblatt (wie „Mehr → Ansicht …“): einzelne Module
      wie nächste Folie, Notizen, Uhren, Werkzeuge an- und ausschalten.
    - **Zurücksetzen** setzt Ansicht, Licht, Aufteilung und Notizgröße auf die Vorgabe des Decks zurück
      (die Zieldauern der Decks bleiben).
@@ -97,14 +97,14 @@ vortrag.klassen/7a.json
 
 Gewählt und angelegt wird die Klasse am Pult, auf dem Mac wie auf dem iPad: oben links auf „Klasse“ tippen
 (oder ⇧K). Gibt es noch keine, fragt nichts; danach fragt jedes Deck beim Öffnen und am nächsten Tag
-„Welche Klasse?“. Blättern und schreiben geht schon vor der Antwort. *Datei laden* gibt es dort unter „Mehr“
-nur am Mac, *Datei im Finder zeigen* ebenso.
+„Welche Klasse?“. Blättern und schreiben geht schon vor der Antwort. *Datei laden* und *Datei im Finder zeigen*
+gibt es dort nur am Mac.
 
-Auch gesammelte Werte (`collection`) gehören zur Klasse und liegen in derselben Datei. *CSV sichern* in der
-Übersicht des Werteblatts legt sie als `7a – Würfe – 2026-12-23.csv` neben das Deck (sonst in „Downloads“); eine
+Auch gesammelte Werte (`collection`) gehören zur Klasse und liegen in derselben Datei. *Als CSV sichern* unter
+„Details“ im Werteblatt legt sie als `7a – Würfe – 2026-12-23.csv` neben das Deck (sonst in „Downloads“); eine
 vorhandene Datei bleibt, die neue bekommt eine Nummer. Den Knopf gibt es nur am Mac.
 
-*Stunde als PDF* (im selben Blatt oder *Ablage → Stunde als PDF*) setzt die gezeigten Folien mit allem, was die Klasse dazugeschrieben hat, und legt
+*Stunde als PDF* („Mehr → Stunde als PDF …“ am Pult oder *Ablage → Stunde als PDF*) setzt die gezeigten Folien mit allem, was die Klasse dazugeschrieben hat, und legt
 `7a – Titel – 2026-12-22.pdf` neben das Deck (sonst in „Downloads“). Dafür braucht die App Typst (Homebrew,
 `/usr/local/bin`, cargo) und die Quelle: `vortrag.typ` neben der HTML-Datei oder einen Ordner darüber; am Mac
 fragt sie sonst einmal danach. Fehlt etwas oder scheitert das Setzen, druckt sie stattdessen das Browserbild und
@@ -116,10 +116,10 @@ und „Teilen …“ das fertige PDF. Schriften findet sie auch in `fonts` oder 
 Schülergeräte im selben WLAN können Werte für eine `collection` selbst abgeben, ohne App und ohne Konto. Das geht nur
 mit der Mac-App, nicht aus Safari, und mit Decks ab typstage 0.6.0, deren Sammlung Gruppen hat oder mehrere Werte annimmt.
 
-1. Am Pult (Mac oder iPad) das Werteblatt öffnen, in der Übersicht auf **iPads sammeln** tippen. Auf dem Beamer steht ein QR-Code.
+1. Am Pult (Mac oder iPad) **Werte**, dann **iPads sammeln** tippen. Auf dem Beamer steht ein QR-Code.
 2. Die Gruppen scannen ihn mit der Kamera, wählen ihre Nummer, tippen die Werte und drücken „Abgeben“. „Angekommen“
-   heißt: Der Wert steht in der Sammlung. Auf dem Beamer bleibt er verdeckt bis „Ergebnis zeigen“.
-3. „Ergebnis zeigen“ oder „Sammeln beenden“ schließt die Abgabe, ebenso das Schließen des Vortrags und das Beenden der App.
+   heißt: Der Wert steht in der Sammlung. Auf dem Beamer bleibt er verdeckt, bis du „Ergebnis“ drückst.
+3. „Ergebnis“ schließt die Abgabe, ein zweiter Druck auf „iPads sammeln“ auch (dann „Beenden“), ebenso das Schließen des Vortrags und das Beenden der App.
    Nach zwei Stunden schließt sie von selbst.
 
 Von Hand eintragen geht die ganze Zeit weiter. Ein solcher Wert wird von keinem Schülergerät überschrieben.

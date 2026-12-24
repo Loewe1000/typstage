@@ -605,7 +605,7 @@
 /// `j`/`l` seek ten seconds; `Shift+L` switches the presenter's light theme.
 ///
 /// Those three say what the view *has*. What of it is *visible* is a second
-/// layer, chosen in the view itself ("More", then "Customize view") and stored by the browser for every local deck. `preset` and
+/// layer, chosen in the view itself ("More", then "View") and stored by the browser for every local deck. `preset` and
 /// `modules` give that choice its starting value:
 ///
 /// ```typ
@@ -1519,7 +1519,7 @@
       bis: bis,
       klasse: erg != none,
       stand: ergaenzung-stand.update(if erg != none { ergaenzung-stand-von(erg) }),
-      darauf: i => striche-auf(erg, schluessel.at(i), geo),
+      darauf: i => striche-auf(erg, schluessel.at(i), geo, grund: thema(all.at(i)).paper),
       tafeln: i => tafeln-zu(erg, schluessel.at(i),
         if all.at(i).kind == "slide" { facts.at(i).data.slide.number }, geo, thema-hell, style),
       // Nur wenn etwas fehlt oder übrig ist, kommt etwas hinter die Folien.
@@ -2179,6 +2179,9 @@
       // and does not travel along on a slide change: what gets drawn on the
       // slide does not belong to the slide. It is filled at runtime, from
       // the speaker view.
+      // Darunter der Textmarker. Er mischt sich mit der Folie, und das geht nur
+      // aus einer eigenen Ebene.
+      html.elem("div", attrs: (id: "ts-marker"), [])
       html.elem("div", attrs: (id: "ts-ink"), [])
     })
     // Die Vollbilduhr. Leer und ausserhalb der Buehne, weil sie die Buehne
@@ -2372,7 +2375,6 @@
             textbox: worte.textbox,
             help: worte.help,
             helpSpeaker: worte.help-speaker,
-            helpSpeakerShort: worte.help-speaker-short,
             sp: worte.sp,
           )) + "}")
     if assets == "inline" { html.elem("script", runtime-js) } else { links.js }

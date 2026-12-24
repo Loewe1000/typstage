@@ -147,6 +147,12 @@ final class PdfBauer {
         return nil
     }
 
+    /// `Process` zerlegt Umlaute in seinen Argumenten: Aus „Würfe“ würde „Wu¨rfe“, und Typst
+    /// fände weder die Sammlung noch die Folie dieses Namens. JSON kennt dafür `\u00fc`.
+    static func nurAscii(_ json: String) -> String {
+        json.utf16.reduce(into: "") { $0 += $1 < 128 ? String(UnicodeScalar(UInt8($1))) : String(format: "\\u%04x", $1) }
+    }
+
     /// Was fürs Papier nicht gebraucht wird, bleibt weg. Nur an seinem Platz: ein Textfeld
     /// darf „von“ heißen. Wie eine Zahl geschrieben wurde (`roh`), bleibt.
     static func gekuerzt(_ dokument: String) -> String {
@@ -269,7 +275,7 @@ final class PdfBauer {
     private func setze(_ a: PdfAuftrag, _ typst: URL, _ quelle: URL, _ ziel: URL,
                        _ dann: @escaping (Result<[String], Satzfehler>) -> Void) {
         let ordner = quelle.deletingLastPathComponent()
-        var eingabe = Self.gekuerzt(a.dokument), beilage: URL?
+        var eingabe = Self.nurAscii(Self.gekuerzt(a.dokument)), beilage: URL?
         Self.raeume(ordner)
         if eingabe.utf8.count > Self.argumentGrenze {
             // Als Datei muss das Dokument unter der Projektwurzel liegen; das Deck liest es

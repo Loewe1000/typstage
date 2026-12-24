@@ -243,7 +243,7 @@ window.modus = function () { return document.documentElement.dataset.tsModus; };
           return JSON.stringify([r.left + r.width / 2, r.top + r.height / 2]); })()`));
         for (const type of ["mousePressed", "mouseReleased"])
           await p.ruf("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1 });
-        await schlaf(150);
+        await schlaf(450);  // Ein Doppeltipp zählt einmal, siehe pruefe-pult-ruhe.js
       };
       // Der Stift ist ein Schalter: ein Klick legt ihn weg, der nächste nimmt ihn.
       await klick('[data-wz="stift"]');

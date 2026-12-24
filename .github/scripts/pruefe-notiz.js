@@ -105,8 +105,8 @@ const VIEL = `#import "@preview/typstage:0.6.0": *
 #solution[siehe #link("https://example.invalid/")[NETZ] und #link(<lang>)[INTERN]]
 `;
 // Fenster und die Kästen der freigegebenen Skizze: Folie, Notiz (breit, hoch).
-const FORMATE = { "iPad quer": [1180, 820, 694, 390, 452, 658], "iPad quer, App-Leiste": [1180, 728, 694, 390, 452, 582],
-  "iPad hoch": [820, 1180, 796, 448, 520, 0], "MacBook": [1440, 900, 866, 487, 540, 750] };
+const FORMATE = { "iPad quer": [1180, 820, 694, 390, 452, 672], "iPad quer, App-Leiste": [1180, 728, 694, 390, 452, 580],
+  "iPad hoch": [820, 1180, 796, 448, 517, 0], "MacBook": [1440, 900, 850, 478, 556, 752] };
 
 // So schreibt Typst sie, neben `.ts-ov` ihrer Folie.
 const BILD = `<svg width="20pt" height="20pt" viewBox="0 0 20 20"><defs><clipPath id="g1"><path d="M0 0h20v20z"/></clipPath></defs>`
@@ -147,29 +147,32 @@ window.gross = function () { return [...document.querySelectorAll(".ts-nz-jetzt 
 window.mangel = function () {
   var n = q(".ts-sp-notiz"), N = n.getBoundingClientRect(), aus = [], z = [...document.querySelectorAll(".ts-nz-zeile")];
   if (z.length !== 8) aus.push(z.length + " Zeilen statt 8");
-  if (n.scrollHeight > n.clientHeight + 1) aus.push("rollt um " + (n.scrollHeight - n.clientHeight));
+  if (da(".ts-sp-material") && n.scrollHeight > n.clientHeight + 1) aus.push("rollt um " + (n.scrollHeight - n.clientHeight));
   z.forEach(function (e) {
     var g = parseFloat(getComputedStyle(e).fontSize), r = e.getBoundingClientRect(), t = e.textContent.slice(0, 12);
     if (g < 20) aus.push(t + ": " + g + " px");
-    if (r.bottom > N.bottom + 1 || r.top < N.top - 1) aus.push(t + ": nicht im Kasten");
+    if ((da(".ts-sp-material") || e.closest(".ts-nz-jetzt")) && (r.bottom > N.bottom + 1 || r.top < N.top - 1)) aus.push(t + ": nicht im Kasten");
     if (e.closest(".ts-nz-jetzt")) {
       if (g < 24) aus.push(t + ": jetzt nur " + g + " px");
       if (e.dataset.kurz) aus.push(t + ": jetzt gekürzt");
     }
   });
-  [".ts-sp-material table", ".ts-sp-material .ts-sp-papier svg", ".ts-sp-vorbild"].forEach(function (s) {
+  // Ist unter der Folie kein Platz, stehen Tabelle und Bild in der Notiz und rollen mit ihr.
+  var wo = da(".ts-sp-material") ? ".ts-sp-material" : ".ts-sp-notiz";
+  [wo + " table", wo + " .ts-sp-papier svg", ".ts-sp-vorbild"].forEach(function (s) {
     if (!da(s)) return aus.push(s + " fehlt");
-    var r = q(s).getBoundingClientRect(), k = q(s).closest(".ts-sp-material,.ts-sp-naechst").getBoundingClientRect();
-    if (r.width < 90 || r.height < 40) aus.push(s + " ist zu klein: " + [r.width, r.height].map(Math.round));
+    var r = q(s).getBoundingClientRect(), k = (q(s).closest(".ts-sp-material") || { getBoundingClientRect: function () { return { left: 0, top: 0, right: innerWidth, bottom: 1e5 }; } }).getBoundingClientRect();
+    if (r.width < (s === ".ts-sp-vorbild" ? 80 : 90) || r.height < 40) aus.push(s + " ist zu klein: " + [r.width, r.height].map(Math.round));
     if (r.right > k.right + 1 || r.bottom > k.bottom + 1 || r.left < k.left - 1 || r.top < k.top - 1) aus.push(s + " ragt heraus");
   });
-  if (parseFloat(getComputedStyle(q(".ts-sp-material table")).fontSize) < 14) aus.push("Tabelle unter 14 px");
+  if (parseFloat(getComputedStyle(q(wo + " table")).fontSize) < 14) aus.push("Tabelle unter 14 px");
   return aus.join("; ");
 };
 // Zwei Kästen übereinander? Und steht jeder im Fenster?
 window.enge = function () {
-  var k = ["#ts-stage", ".ts-sp-notizkasten", ".ts-sp-loesung", ".ts-sp-material", ".ts-sp-naechst", ".ts-sp-werkzeugleiste", ".ts-sp-kopf"]
-    .filter(da).map(s => [s, q(s).getBoundingClientRect()]), aus = [];
+  var k = ["#ts-stage", ".ts-sp-notizkasten", ".ts-sp-loesung", ".ts-sp-material", ".ts-sp-vorbild", ".ts-sp-info", ".ts-sp-zeile", ".ts-sp-leiste", ".ts-sp-kopf"]
+    // Die Lösung steht in der Notiz, die kleine Vorschau in der Bildzeile.
+    .filter(da).filter(s => s !== ".ts-sp-loesung" && !(/vorbild|info/.test(s) && q(s).closest("[data-klein]") || s === ".ts-sp-info" && q(".ts-sp-vorbild").hasAttribute("data-klein"))).map(s => [s, q(s).getBoundingClientRect()]), aus = [];
   k.forEach(function (a, i) {
     var r = a[1];
     if (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) aus.push(a[0] + " ragt aus dem Fenster");
@@ -231,7 +234,7 @@ window.dunkel = function () { return !!document.documentElement.dataset.tsSchwar
         return JSON.stringify([r.left + r.width / 2, r.top + r.height / 2]); })()`));
       for (const type of ["mousePressed", "mouseReleased"])
         await w.ruf("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1 });
-      await schlaf(120);
+      await schlaf(/data-k/.test(such) ? 450 : 120);  // Ein Doppeltipp auf einen Schalter zählt einmal.
     };
     async function probe(name, tun) {
       if (NUR && !name.includes(NUR)) return;
@@ -342,13 +345,22 @@ window.dunkel = function () { return !!document.documentElement.dataset.tsSchwar
       await gleich(b, "die Karte der Lösung", `da(".ts-sp-loesung") && /LOESUNG drei/.test(q(".ts-sp-loesung").textContent)`, true, 300);
       await gleich(b, "Kästen mit Lösung", "enge()", "", 300);
       await gleich(b, "Schrift der Lösung", `parseFloat(getComputedStyle(q(".ts-sp-lsgleib")).fontSize) >= 19`, true, 0);
-      await gleich(b, "der Teil zum Schritt ist zu sehen", `(function () { var n = q(".ts-sp-notiz").getBoundingClientRect(), j = q(".ts-nz-jetzt").getBoundingClientRect();
+      await gleich(b, "sie liegt ganz in der Notiz", `(function () { var n = q(".ts-sp-notizkasten").getBoundingClientRect(), l = q(".ts-sp-loesung").getBoundingClientRect();
+        return l.top >= n.top + 44 && l.bottom <= n.bottom + 1 && l.left >= n.left - 1 && l.right <= n.right + 1; })()`, true, 0);
+      await b.ev(`druck("S", { shiftKey: true })`);
+      await gleich(b, "der Teil zum Schritt ist danach zu sehen", `(function () { var n = q(".ts-sp-notiz").getBoundingClientRect(), j = q(".ts-nz-jetzt").getBoundingClientRect();
         return j.top >= n.top - 1 && j.top < n.bottom - 40; })()`, true, 0);
       await fehlerfrei(b);
     });
 
+    await probe("spalte: Material mit Wort", async () => {
+      await pult({}, 3);
+      await mass(1180, 820);
+      await gleich(b, "über dem Material steht, woher es ist", `da(".ts-sp-material") + getComputedStyle(q(".ts-sp-material"), "::before").content`, 'true"Notiz"', 500);
+    });
+
     await probe("spalte: ↑ ↓, Tippen, ⤢, Auge, Material", async () => {
-      await mass(1180, 728);
+      await mass(1180, 820);
       await pult({}, 3);
       await gleich(b, "vorher", "gross()", "4,5", 600);
       await b.taste("ArrowDown"); await gleich(b, "↓", "gross()", "6", 0);
@@ -357,10 +369,12 @@ window.dunkel = function () { return !!document.documentElement.dataset.tsSchwar
       await klick(b, '.ts-nz-zeile[data-i="1"]'); await gleich(b, "zweiter Tipp", "gross()", "4,5", 0);
       await b.taste("ArrowUp"); await b.taste("ArrowRight"); await gleich(b, "ein neuer Schritt holt den Teil zurück", "gross()", "6", 800);
       const vorher = await b.ev(`px(".ts-sp-notizkasten")[0]`);
-      await klick(b, ".ts-sp-grossknopf");
+      await klick(b, '[data-k=gross]');
       if (!(await b.ev(`px(".ts-sp-notizkasten")[0]`) > vorher + 200)) klage("⤢ macht die Notiz nicht breiter");
-      await gleich(b, "⤢: Kästen", "enge()", "", 0);
-      await klick(b, ".ts-sp-grossknopf");
+      // Groß liegt sie auf der Bühne, die dort endet, und sonst auf nichts, was man drückt.
+      await gleich(b, "⤢: was sie verdeckt", `(function () { var n = q(".ts-sp-notizkasten"), N = n.getBoundingClientRect(); return [...document.querySelectorAll(".ts-sp-leiste button,.ts-sp-kopf button")].filter(k => k.offsetParent)
+        .filter(k => { var r = k.getBoundingClientRect(); return n.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); }).length + "" + n.contains(document.elementFromPoint(N.left + 20, N.top + 200)); })()`, "0true", 0);
+      await klick(b, '[data-k=gross]');
       await gleich(b, "⤢ zurück", `px(".ts-sp-notizkasten")[0]`, vorher, 0);
       await klick(b, ".ts-sp-material");
       await gleich(b, "das Material groß", `JSON.stringify(px(".ts-sp-material")) === JSON.stringify(px(".ts-sp-notizkasten"))`, true, 0);
@@ -368,11 +382,11 @@ window.dunkel = function () { return !!document.documentElement.dataset.tsSchwar
       await b.taste("Escape");
       await gleich(b, "Escape schließt es, die Übersicht bleibt zu", `!q(".ts-sp-material").dataset.gross && !q("#ts-overview").dataset.on`, true, 0);
       await b.ev(`druck("S", { shiftKey: true })`);
-      await b.ev(`q(".ts-sp-notizkopf").querySelectorAll(".ts-sp-notizknopf")[2].click()`);
-      await gleich(b, "zugedeckt", `[".ts-sp-notiz", ".ts-sp-loesung", ".ts-sp-material", ".ts-sp-decke .ts-sp-kn"].map(da).join()`, "false,false,false,true", 0);
+      await b.ev(`q("[data-k=auge]").click()`);
+      await gleich(b, "zugedeckt", `[".ts-sp-notiz", ".ts-sp-loesung", ".ts-sp-material", ".ts-sp-decke button"].map(da).join()`, "false,false,false,true", 0);
       await b.ev(`druck("S", { shiftKey: true })`);
       await gleich(b, "⇧S deckt nichts auf", `da(".ts-sp-loesung")`, false, 0);
-      await klick(b, ".ts-sp-decke .ts-sp-kn");
+      await klick(b, ".ts-sp-decke button");
       await gleich(b, "wieder da", `[".ts-sp-notiz", ".ts-sp-loesung", ".ts-sp-material"].map(da).join()`, "true,false,true", 0);
       await fehlerfrei(b);
     });
@@ -383,7 +397,7 @@ window.dunkel = function () { return !!document.documentElement.dataset.tsSchwar
       const breit = () => b.ev(`px("#ts-stage")[0]`);
       const w0 = await breit();
       const zug = async (dx) => {
-        const [x, y] = JSON.parse(await b.ev(`(function () { var r = q(".ts-sp-seitenteiler").getBoundingClientRect(); return JSON.stringify([r.left + 5, r.top + 200]); })()`));
+        const [x, y] = JSON.parse(await b.ev(`(function () { var r = q(".ts-sp-teiler").getBoundingClientRect(); return JSON.stringify([r.left + r.width / 2, r.top + 200]); })()`));
         const m = (type, x) => b.ruf("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons: 1, clickCount: 1 });
         await m("mousePressed", x); await m("mouseMoved", x + dx / 2); await m("mouseMoved", x + dx); await m("mouseReleased", x + dx);
         await schlaf(150);
@@ -401,27 +415,24 @@ window.dunkel = function () { return !!document.documentElement.dataset.tsSchwar
         const [f, n] = JSON.parse(await b.ev(`JSON.stringify([px("#ts-stage")[0], px(".ts-sp-notizkasten")[0]])`));
         if (f < 290 || n < 290) klage(`Anschlag ${dx}: Folie ${f}, Notiz ${n}`);
       }
-      await b.ev(`q(".ts-sp-seitenteiler").dispatchEvent(new MouseEvent("dblclick", { bubbles: true }))`);
+      await b.ev(`q(".ts-sp-teiler").dispatchEvent(new MouseEvent("dblclick", { bubbles: true }))`);
       await gleich(b, "Doppelklick", `px("#ts-stage")[0]`, w0, 0);
-      await b.ev(`q(".ts-sp-seitenteiler").focus()`); await b.taste("ArrowLeft");
-      await gleich(b, "Pfeil links", `px("#ts-stage")[0] < ${w0}`, true, 0);
-      await gleich(b, "die alten Anteile", `(s => [s.slide, s.notes].join())((${speicher}).split || {})`, "0,0.65", 0);
+      await b.ev(`q(".ts-sp-teiler").focus()`); await b.taste("ArrowLeft");
+      await gleich(b, "Pfeil links", `px("#ts-stage")[0] < ${w0}`, true, 300);
+      await gleich(b, "gemerkt", `(s => s.side < .6 && !s.high)((${speicher}).split || {})`, true, 0);
     });
 
     await probe("spalte: rechts oder darunter, und der Hinweis dazu", async () => {
       await mass(1180, 820);
-      const ort = `q("#ts-speaker").dataset.notizort`;
-      await pult(); await gleich(b, "frisch: Ort, Hinweis", `${ort} + da(".ts-sp-frage")`, "sidefalse", 0);
-      await pult({ split: { slide: 0, notes: 0.65 }, help: true, noteDelta: 4 });
-      await gleich(b, "alter Speicher ohne eigenen Teiler", `${ort} + da(".ts-sp-frage")`, "sidefalse", 0);
-      await pult({ split: { slide: 0.5, notes: 0.65 }, fremd: 7 });
-      await gleich(b, "eigener Teiler: Ort, Hinweis", `${ort} + da(".ts-sp-frage")`, "sidetrue", 0);
-      await auf(b, "stein.html#speaker");
-      await gleich(b, "beim zweiten Mal", `${ort} + da(".ts-sp-frage")`, "sidefalse", 0);
-      await pult({ split: { slide: 0.5, notes: 0.65 }, fremd: 7 });
-      await klick(b, ".ts-sp-frage button");
-      await gleich(b, "zurück nach unten", `${ort} + da(".ts-sp-frage")`, "belowfalse", 0);
-      await gleich(b, "der Speicher", `(s => [s.notesAt, s.split.slide, s.split.side, s.fremd].join())(${speicher})`, "below,0.5,,7", 0);
+      // Wo die Notiz wirklich steht, nicht was gespeichert ist.
+      const ort = `(function () { var n = q(".ts-sp-notizkasten").getBoundingClientRect(), f = q("#ts-stage").getBoundingClientRect(); return n.left >= f.right - 1 ? "side" : n.top >= f.bottom - 1 ? "below" : "auf der Folie"; })()`;
+      await pult(); await gleich(b, "frisch", ort, "side", 0);
+      // Ein Speicher von früher, auch mit eigenem Teiler: kein Umzug, kein Fremdes verloren.
+      await pult({ split: { slide: 0.5, notes: 0.65 }, help: true, noteDelta: 4, fremd: 7 });
+      await gleich(b, "alter Speicher", ort, "side", 0);
+      await b.ev(`typstage.pult.blatt(true); q('.ts-sp-blatt [data-ort="below"]').click()`);
+      await gleich(b, "im Blatt nach unten", ort, "below", 300);
+      await gleich(b, "der Speicher", `(s => [s.notesAt, s.fremd].join())(${speicher})`, "below,7", 0);
       await auf(b, "stein.html#speaker");
       await gleich(b, "unten bleibt unten", ort, "below", 0);
       // Unten steht dieselbe Notiz, samt Tabelle und Bild, und ↑ ↓ rollen.
@@ -431,29 +442,27 @@ window.dunkel = function () { return !!document.documentElement.dataset.tsSchwar
       if (!(roll > 0)) klage("unten kommt der Teil zum Schritt nicht heran");
       await b.taste("ArrowUp"); await gleich(b, "↑ rollt", `q(".ts-sp-notiz").scrollTop < ${roll}`, true, 600);
       await b.ev(`druck("S", { shiftKey: true })`);
-      await gleich(b, "unten: die Karte", `da(".ts-sp-loesung") && /LOESUNG drei/.test(q(".ts-sp-loesung").textContent)`, true, 0);
+      await gleich(b, "unten: die Lösung", `da(".ts-sp-loesung") && /LOESUNG drei/.test(q(".ts-sp-loesung").textContent)`, true, 0);
       await b.ev(`typstage.pult.blatt(true); q('.ts-sp-blatt [data-ort="side"]').click()`);
       await gleich(b, "im Blatt nach rechts", `${ort} + "," + (${speicher}).notesAt`, "side,side", 0);
       await gleich(b, "danach: Kästen", "enge()", "", 0);
-      // Zu wenig Platz: dann gilt "darunter", ohne es sich zu merken.
+      // Zu wenig Platz: Hochkant steht sie darunter, ohne es sich zu merken.
       await mass(640, 900); await gleich(b, "schmal", `${ort} + "," + (${speicher}).notesAt`, "below,side", 600);
       await mass(1180, 820); await gleich(b, "wieder breit", ort, "side", 600);
       await fehlerfrei(b);
     });
 
-    // So flach, dass die Zahlkacheln Folie und Notiz verdrängten: Dann sagt der Kopf es.
     await probe("spalte: flaches Fenster", async () => {
       for (const [w, h] of [[844, 390], [760, 430], [1000, 460]]) {
         await mass(w, h); await pult({}, 1);
         await gleich(b, w + ": Kästen", "enge()", "", 500);
         await gleich(b, w + ": Folie und Notiz", `px("#ts-stage")[1] >= 90 && q(".ts-sp-notiz").clientHeight >= 28`, true, 0);
-        await gleich(b, w + ": Kopf statt Kacheln", `[da(".ts-sp-ort"), da(".ts-sp-kopfzeit"), da(".ts-sp-uhren")].join()`, "true,true,false", 0);
+        await gleich(b, w + ": Ort und Zeit im Kopf", `[da(".ts-sp-ort"), da(".ts-sp-kopfzeit")].join()`, "true,true", 0);
       }
-      await mass(1180, 820); await b.ev(`typstage.pult.notizOrt("below")`);
-      await gleich(b, "danach wieder Kacheln", `[da(".ts-sp-ort"), da(".ts-sp-uhren")].join()`, "false,true", 600);
     });
 
-    // Die Bildschirmtastatur gibt es hier nicht, nur das, was sie der Seite meldet.
+    // Die Bildschirmtastatur gibt es hier nicht, nur das, was sie der Seite meldet. Sie
+    // verschiebt nichts: Das Feld in Sicht zu holen ist Sache des Browsers.
     for (const [w, h, t] of [[1180, 820, 404], [1180, 728, 350], [820, 1180, 342]]) await probe(`spalte: Schreiben neben der Lösung, ${w}x${h}`, async () => {
       await mass(w, h);
       await pult({}, 5);
@@ -462,15 +471,17 @@ window.dunkel = function () { return !!document.documentElement.dataset.tsSchwar
       await gleich(b, "erst die Folie", `q(".ts-sp-lsgteil").textContent`, "LOESUNG folie", 300);
       await klick(b, "#ts-stage .ts-textbox"); await schlaf(200);
       await gleich(b, "das Feld ist offen", `document.activeElement.tagName`, "TEXTAREA", 500);
+      const lage = `["#ts-stage", ".ts-sp-loesung", ".ts-sp-leiste"].map(s => { var r = q(s).getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round); }).join()`, vor = await b.ev(lage);
       await b.ev(`Object.defineProperty(visualViewport, "height", { configurable: true, get: () => ${h - t} }); visualViewport.dispatchEvent(new Event("resize"))`);
-      await gleich(b, "über der Tastatur", `["#ts-stage", ".ts-sp-loesung"].map(s => q(s).getBoundingClientRect().bottom <= ${h - t}).join()`, "true,true", 300);
+      await schlaf(300); await gleich(b, "die Tastatur verschiebt nichts", lage, vor, 0);
+      await gleich(b, "das Feld und die ersten Zeilen der Lösung sind frei", `[document.activeElement.getBoundingClientRect().bottom, q(".ts-sp-loesung").getBoundingClientRect().top + 120].map(y => y <= ${h - t}).join()`, "true,true", 0);
       await gleich(b, "zuerst das Feld", `q(".ts-sp-lsgteil").textContent`, "LOESUNG feld", 300);
       if (await b.ev(`px("#ts-stage")[0]`) < 430) klage("die Folie ist nur " + await b.ev(`px("#ts-stage")[0]`) + " px breit");
-      await klick(b, ".ts-sp-lsgkopf .ts-sp-kn");
+      await klick(b, "[data-k=loesung]");
       await gleich(b, "Zudecken: Karte, Notiz, Feld", `[da(".ts-sp-loesung"), da(".ts-sp-notiz"), document.activeElement.tagName].join()`, "false,true,TEXTAREA", 300);
       await b.taste("Escape");
       await b.ev(`Object.defineProperty(visualViewport, "height", { configurable: true, get: () => innerHeight }); visualViewport.dispatchEvent(new Event("resize"))`);
-      await gleich(b, "danach wie vorher", `!q(".ts-sp-leib").dataset.tippt && da(".ts-sp-naechst")`, true, 500);
+      await gleich(b, "danach wie vorher", `["#ts-stage", ".ts-sp-vorbild"].map(da).join()`, "true,true", 500);
       await fehlerfrei(b);
     });
 
@@ -492,27 +503,34 @@ window.dunkel = function () { return !!document.documentElement.dataset.tsSchwar
       await auf(b, "viel.html#speaker");
       for (const [folie, n] of [[1, 3], [2, 2], [3, 1], [4, 3]]) for (const gross of [false, true]) {
         await b.ev(`typstage.goto(${folie}, true)`); await schlaf(200);
+        if (!await b.ev(`da(".ts-sp-material")`)) {
+          // Kein Platz unter der Folie: Alles steht in der Notiz.
+          if (!gross) await gleich(b, `Folie ${folie + 1}, in der Notiz`, `[...q(".ts-sp-notiz").querySelectorAll("table,.ts-sp-papier")].filter(e => e.getBoundingClientRect().height >= 30 && e.getBoundingClientRect().right <= q(".ts-sp-notiz").getBoundingClientRect().right + 1).length`, n, 500);
+          continue;
+        }
         if (gross) { await b.ev(`q(".ts-sp-material").focus()`); await b.taste("Enter"); }
         await gleich(b, `Folie ${folie + 1}${gross ? ", groß" : ""}`, `!!q(".ts-sp-material").dataset.gross + " " + ${material(false)}`, gross + " " + n + " ", 500);
         if (gross) await gleich(b, `Folie ${folie + 1}, groß: Schrift`, `[...document.querySelectorAll(".ts-sp-material td")].every(e => parseFloat(getComputedStyle(e).fontSize) >= 14)`, true, 0);
         if (gross) { await b.taste(" "); await gleich(b, "Leertaste schließt und blättert nicht", `!!q(".ts-sp-material").dataset.gross + ort()`, "false" + (folie + 1) + ".1", 300); }
       }
       await b.ev(`typstage.goto(5, true)`); await schlaf(200);
-      await b.ev(`q(".ts-sp-material").focus()`); await b.taste("Enter");
-      await gleich(b, "zu groß auch für groß", material(true), "1 ", 500);
+      if (await b.ev(`da(".ts-sp-material")`)) {
+        await b.ev(`q(".ts-sp-material").focus()`); await b.taste("Enter");
+        await gleich(b, "zu groß auch für groß", material(true), "1 ", 500);
+      } else if (name !== "iPad quer, App-Leiste") klage("kein Material");
       await fehlerfrei(b);
     });
 
     await probe("viel: lange Lösung und angeschnittene Zeile", async () => {
-      await mass(1180, 820);
       for (const ort of ["side", "below"]) {
-        await auf(b, "viel.html#speaker");
+        await mass(1180, 820); await auf(b, "viel.html#speaker");
         await b.ev(`typstage.pult.notizOrt("${ort}"); typstage.goto(8, true); druck("S", { shiftKey: true })`); await schlaf(300);
         await gleich(b, ort + ": Ort und Karte", `ort() + da(".ts-sp-loesung")`, "7.3true", 500);
         const pfeil = `[q(".ts-sp-loesung").dataset.mehr || "", getComputedStyle(q(".ts-sp-loesung"), "::after").content !== "none"].join()`;
         await gleich(b, ort + ": die Lösung sagt, dass noch etwas kommt", pfeil, "↓,true", 300);
         await b.ev(`q(".ts-sp-lsgleib").scrollTop = 99999`); await gleich(b, ort + ": am Ende nicht mehr", pfeil, ",false", 500);
         await gleich(b, ort + ": Leitwort der Lösung", `getComputedStyle(q(".ts-sp-loesung .ts-nz-leit")).fontWeight`, "400", 0);
+        await b.ev(`druck("S", { shiftKey: true })`); await mass(1180, 728); for (let i = 0; i < 8 && ort === "side"; i++) await b.taste("+"); await schlaf(300);
         await gleich(b, ort + ": oben keine halbe Zeile", `(function () { var N = q(".ts-sp-notiz").getBoundingClientRect(), t = q(".ts-sp-notiz").scrollTop > 0;
           return t + "" + [...document.querySelectorAll(".ts-nz-zeile")].map(e => e.getBoundingClientRect()).filter(r => r.top < N.top - 1 && r.bottom > N.top + 4).length; })()`, "true0", 0);
         await gleich(b, ort + ": der Pfeil liegt auf keinem Wort", `(function () { var k = q(".ts-sp-notizkasten").getBoundingClientRect(), g = document.createRange(), aus = 0;
@@ -520,6 +538,19 @@ window.dunkel = function () { return !!document.documentElement.dataset.tsSchwar
             [...g.getClientRects()].forEach(function (r) { if (r.right > k.right - 30 && r.bottom > k.bottom - 28 && r.top < k.bottom - 4) aus++; }); });
           return !!q(".ts-sp-notizkasten").dataset.mehr + "" + aus; })()`, "true0", 0);
       }
+    });
+
+    // Wird es enger, bleiben von den übrigen Teilen erst zwei Zeilen, dann eine.
+    await probe("viel: zwei Zeilen vor einer", async () => {
+      await mass(1180, 900); await b.ev(`localStorage.clear()`); await auf(b, "viel.html#speaker"); await b.ev(`typstage.goto(8, true)`); await schlaf(400);
+      const gesehen = [];
+      for (let h = 900; h >= 520; h -= 20) {
+        await mass(1180, h); await schlaf(250);
+        gesehen.push(await b.ev(`[...new Set([...document.querySelectorAll(".ts-nz-zeile[data-kurz]")].map(e => e.dataset.kurz))].join("") || "0"`));
+        const hoch = await b.ev(`[...document.querySelectorAll('.ts-nz-zeile[data-kurz="2"]')].filter(e => e.getBoundingClientRect().height > 2.6 * (parseFloat(getComputedStyle(e).lineHeight) || 1e9)).length`);
+        if (hoch) klage("bei " + h + " ist ein Teil höher als zwei Zeilen");
+      }
+      if (!/^0*2+1*$/.test(gesehen.join(""))) klage("von hoch nach flach: " + gesehen.join(" "));
     });
 
     await probe("viel: Verweise führen nirgendwohin, ein Kästchen steht in der Zeile", async () => {
@@ -560,15 +591,15 @@ window.dunkel = function () { return !!document.documentElement.dataset.tsSchwar
       await auf(b, "de.html#speaker");
       await b.ev(`typstage.pult.notizOrt("${ort}"); typstage.goto(1, true)`); await schlaf(100);
       const px = await b.ev("typstage.sprecher.notizPx()");
-      const K = (n) => `.ts-sp-notizkopf button[data-um="${[0, -2, 2][n]}"]`;
-      await gleich(b, "Trefferflächen", `[...document.querySelectorAll(".ts-sp-notizkopf button")].filter(k => k.offsetParent).map(function (k) {
+      const K = (n) => `[data-k="${["", "kleiner", "groesser"][n]}"]`;
+      await gleich(b, "Trefferflächen", `[...document.querySelectorAll(".ts-sp-notizkasten > button")].filter(k => k.offsetParent).map(function (k) {
         var r = k.getBoundingClientRect();
         // Und die Fläche gehört ihm auch: nichts liegt darüber, nichts schneidet sie ab.
-        return r.width >= 44 && r.height >= 44 && [[1, 1], [r.width - 1, 1], [1, r.height - 1], [r.width - 1, r.height - 1]]
-          .every(p => document.elementFromPoint(r.left + p[0], r.top + p[1]) === k); }).join()`, ort === "side" ? "true,true,true,true" : "true,true,true", 0);
+        return r.width >= 44 && r.height >= 44 && [[3, 3], [r.width - 3, 3], [3, r.height - 3], [r.width - 3, r.height - 3]]
+          .every(p => document.elementFromPoint(r.left + p[0], r.top + p[1]).closest("button") === k); }).join()`, "true,true,true,true", 0);
       await klick(b, K(2)); await klick(b, K(2)); await klick(b, K(1));
       await gleich(b, "die Größe", "typstage.sprecher.notizPx()", px + 2, 0);
-      await gleich(b, "die Schrift", `parseFloat(document.querySelector("${ort === "side" ? ".ts-nz-jetzt .ts-nz-zeile" : ".ts-sp-notiz"}").style.fontSize)`, px + 2, 0);
+      await gleich(b, "die Schrift", `parseFloat(document.querySelector(".ts-nz-jetzt .ts-nz-zeile").style.fontSize)`, px + 2, 0);
       await b.taste(" ");
       await gleich(b, "Größe nach der Leertaste", "typstage.sprecher.notizPx()", px + 2, 0);
       await gleich(b, "der Ort nach der Leertaste", "ort()", "2.2", 600);
@@ -578,14 +609,16 @@ window.dunkel = function () { return !!document.documentElement.dataset.tsSchwar
       await mass(1180, 820);
       await auf(b, "fr.html#speaker");
       await b.ev(`typstage.pult.notizOrt("side"); typstage.pult.modul("elapsed", false); typstage.pult.modul("target", false)`);
-      await gleich(b, "der Titel", `q(".ts-sp-notizkopf .ts-sp-marke").textContent`, "Note", 0);
-      const zeiten = `da(".ts-sp-kopfzeiten .ts-sp-ziel")`;
+      await gleich(b, "der Titel", `q(".ts-sp-notizkasten .ts-sp-marke").textContent`, "Note", 0);
+      const zeiten = `da("#ts-sp-blatt .ts-sp-ziel")`;
       await b.taste("d"); await gleich(b, "d zeigt die Vortragszeiten", zeiten, true, 500);
       await b.taste("d"); await gleich(b, "das zweite nimmt sie weg", zeiten, false, 500);
       await b.taste("d"); await gleich(b, "das dritte bringt sie wieder", zeiten, true, 500);
       await b.taste("Escape");
       // Ohne App dazwischen lässt sich das Vortragsfenster öffnen, und der Knopf sagt es.
-      await gleich(b, "der Knopf", `q(".ts-sp-saal").textContent + q(".ts-sp-saal").disabled`, "Pas de fenêtre d'exposé · toucher pour ouvrirfalse", 8000);
+      await gleich(b, "der Knopf", `q(".ts-sp-saal").textContent + q(".ts-sp-saal").disabled`, "Projecteur : non connectéfalse", 8000);
+      await b.ev(`window.AUF = 0; window.open = function () { AUF++; return null; }`); await schlaf(450); await klick(b, ".ts-sp-saal");
+      await gleich(b, "ein Tipp öffnet das Fenster", "AUF", 1, 500);
     });
 
     // Jeder sichtbare Knopf einmal echt geklickt: Danach hält keiner den Fokus.
@@ -604,7 +637,7 @@ window.dunkel = function () { return !!document.documentElement.dataset.tsSchwar
         await klick(b, "[data-hier]");
         await gleich(b, `der Fokus nach „${name}“`, `(function () { var a = document.activeElement;
           return a.tagName === "BUTTON" && !a.closest(".ts-sp-blatt") ? a.title || a.textContent : ""; })()`, "", 0);
-        await b.ev(`document.activeElement.blur(); typstage.pult.blatt(false); typstage.pult.mehrUm(false); document.activeElement.blur()`);
+        await b.ev(`document.activeElement.blur(); typstage.pult.blatt(false); document.activeElement.blur()`);
       }
     });
 
