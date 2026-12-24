@@ -1,0 +1,6 @@
+;; Sperrt für app/pruefe.sh jeden Weg zum Drucksystem.
+(version 1)
+(allow default)
+(deny network-outbound (literal "/private/var/run/cupsd") (remote tcp "*:631"))
+(deny mach-lookup (global-name-regex #"^.*[Pp]rint.*$") (global-name-regex #"^.*[Cc][Uu][Pp][Ss].*$"))
+(deny process-exec (regex #"^.*/cups/.*$") (literal "/usr/bin/lp") (literal "/usr/bin/lpr"))

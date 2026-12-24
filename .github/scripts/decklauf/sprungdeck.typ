@@ -8,7 +8,7 @@
 // `slide` und nicht `fade`: der Fehler zeigte sich am `transform`, und eine
 // Blende hat keins.
 
-#import "@preview/typstage:0.5.1": *
+#import "@preview/typstage:0.6.0": *
 
 #show: presentation.with(
   title: [Sprungdeck],

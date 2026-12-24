@@ -20,10 +20,16 @@ on:
 permissions:
   contents: read
 
+# Ein neuer Stand macht den Lauf über den alten überflüssig.
+concurrency:
+  group: decks-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   decks:
     name: Zweiundzwanzig Beispiele und das Prüfdeck
     runs-on: ubuntu-latest
+    timeout-minutes: 60
 
     steps:
       - name: Checkout
@@ -47,11 +53,9 @@ jobs:
       - name: Typst installieren
         uses: typst-community/setup-typst@v4
         with:
-          # 0.15.1, nicht 0.15.0 wie in pages.yml. Der Sollstand enthält mit
-          # `satz` einen SHA der gesetzten Ausgabe, und der hängt am
-          # Übersetzer -- ein anderer Punktstand ergäbe eine Abweichung, die
-          # niemand verursacht hat. pages.yml darf auf 0.15.0 bleiben, es
-          # vergleicht nichts, sondern baut nur.
+          # Überall dieselbe Fassung, auch in pages.yml und typstage-mac.yml. Der
+          # Sollstand enthält mit `satz` einen SHA der gesetzten Ausgabe, und der
+          # hängt am Übersetzer: Wer hier hochgeht, nimmt ihn neu auf.
           typst-version: "0.15.1"
 
       # Der Lauf misst, was ausgeliefert wird, und nicht, was gerade in der
@@ -64,12 +68,15 @@ jobs:
           AGGREGAT: ${{ github.workspace }}/.aggregat
         run: bash .github/scripts/build-site.sh
 
+      # Drei Decks zugleich, so viele, wie der Läufer verträgt. Das Tempo der
+      # Animationen bleibt, wie es ausgeliefert wird.
+      #
       # Kein npm, kein Playwright. Chrome liegt auf dem Läufer, und node
       # bringt `fetch` und `WebSocket` selbst mit; mehr braucht
       # `.github/scripts/decklauf/cdp.js` nicht.
       - name: Decks durchfahren
         if: ${{ !cancelled() && steps.seite.outcome == 'success' }}
-        run: node .github/scripts/pruefe-decks.js --bericht bericht.json
+        run: node .github/scripts/pruefe-decks.js --zugleich 3 --bericht bericht.json
 
       # Zwei echte Fenster. Der Lauf darüber prüft alles, was ein Fenster für
       # sich tut; drei Fehler der Fernsteuerung sind genau durch diese Lücke
@@ -300,16 +307,6 @@ jobs:
         if: ${{ !cancelled() && steps.seite.outcome == 'success' }}
         run: python3 .github/scripts/pruefe-woerter.py
 
-      # Und bleibt sie auf ihrer Folie? Zwei gleichnamige Gruppen auf zwei
-      # Folien sind zwei Gruppen, jede mit ihrer eigenen 1. Diese Probe fehlte,
-      # als die Trennung einmal am Folienpräfix im Schlüssel hing und dieser
-      # Präfix entfernt wurde -- sie prüft die Zusicherung, nicht das Mittel.
-      # Ob eine Taste beim Tippen blättert und ob der Text zwischen Saal und
-      # Pult wandert, sagt nur ein Browser mit zwei Fenstern.
-      - name: In ein Textfeld wird geschrieben
-        if: ${{ !cancelled() && steps.seite.outcome == 'success' }}
-        run: node .github/scripts/pruefe-textfeld.js
-
       # Ein `model()` zeichnet auf einer Leinwand, und ob es das richtig tut,
       # steht in keinem Attribut: die Probe liest Bildpunkte und den Stand der
       # Mechanik, auch ueber einen Folienwechsel hinweg.
@@ -319,6 +316,10 @@ jobs:
           pdftotext -v >/dev/null 2>&1 || sudo apt-get install -y poppler-utils
           node .github/scripts/pruefe-modell.js
 
+      # Und bleibt sie auf ihrer Folie? Zwei gleichnamige Gruppen auf zwei
+      # Folien sind zwei Gruppen, jede mit ihrer eigenen 1. Diese Probe fehlte,
+      # als die Trennung einmal am Folienpräfix im Schlüssel hing und dieser
+      # Präfix entfernt wurde -- sie prüft die Zusicherung, nicht das Mittel.
       - name: Eine cue-Gruppe bleibt auf ihrer Folie
         if: ${{ !cancelled() && steps.seite.outcome == 'success' }}
         run: node .github/scripts/pruefe-cue-folien.js
@@ -395,6 +396,25 @@ jobs:
         if: ${{ !cancelled() && steps.seite.outcome == 'success' }}
         run: node .github/scripts/pruefe-medien-ausschnitt.js
 
+      # Ein Wert, den ein Schritt setzt, gilt auch dann, wenn der Tween des
+      # Schritts davor noch läuft. Der echte Rechner käme aus dem Netz; hier
+      # steht ein Zahlenspeicher an seiner Stelle, die Bootskripte sind echt.
+      - name: Ein gesetzter Wert gilt trotz laufendem Tween
+        if: ${{ !cancelled() && steps.seite.outcome == 'success' }}
+        run: node .github/scripts/pruefe-bruecke-tween.js
+
+      # Dass die Beispiele übersetzen, prüft der Seitenbau. Ob die Zahl hinter
+      # `// Schritt` stimmt und kein Theme vergessen ist, prüft nur das hier.
+      - name: Die Handbücher sagen, was stimmt
+        if: ${{ !cancelled() && steps.seite.outcome == 'success' }}
+        run: node .github/scripts/pruefe-handbuch.js
+
+      # Die HTML trägt die Laufzeit ohne Kommentare. Ein regulärer Ausdruck nimmt
+      # sie heraus, und der darf nichts anderes erwischen.
+      - name: Die ausgelieferte Laufzeit ist der Quelltext
+        if: ${{ !cancelled() && steps.seite.outcome == 'success' }}
+        run: node .github/scripts/pruefe-kommentare.js
+
       - name: Bericht aufheben
         if: always()
         uses: actions/upload-artifact@v4
@@ -402,3 +422,163 @@ jobs:
           name: deckbericht
           path: bericht.json
           if-no-files-found: ignore
+
+  # Was die Sprecheransicht mit einer Klasse tut, und der Satz auf Papier. Jede
+  # Probe baut ihr eigenes Deck, die Seite braucht hier niemand; darum neben dem
+  # Lauf oben und nicht dahinter.
+  klasse:
+    name: Pult, Klasse und Papier
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: node einrichten
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Typst installieren
+        uses: typst-community/setup-typst@v4
+        with:
+          # Wie oben.
+          typst-version: "0.15.1"
+
+      # Ohne poppler prüfte ein Teil der Schritte nichts. Einmal hier, statt in
+      # jedem Schritt nachzusehen.
+      - name: poppler installieren
+        id: werkzeug
+        run: pdftotext -v 2>/dev/null || (sudo apt-get update && sudo apt-get install -y poppler-utils)
+
+      # Ob eine Taste beim Tippen blättert und ob der Text zwischen Saal und
+      # Pult wandert, sagt nur ein Browser mit zwei Fenstern.
+      - name: In ein Textfeld wird geschrieben
+        if: ${{ !cancelled() && steps.werkzeug.outcome == 'success' }}
+        run: node .github/scripts/pruefe-textfeld.js
+
+      # Schreibfläche, Lücke, Tafel: Wohin ein Strich gehört, wann ein Tipp etwas
+      # aufdeckt, was zwei Pulte daraus machen -- im Browser mit zwei Klassen.
+      - name: Fläche, Lücke und Tafel auf Papier
+        if: ${{ !cancelled() && steps.werkzeug.outcome == 'success' }}
+        run: python3 .github/scripts/pruefe-flaeche.py
+
+      - name: Fläche, Lücke und Tafel im Browser
+        if: ${{ !cancelled() && steps.werkzeug.outcome == 'success' }}
+        run: node .github/scripts/pruefe-flaeche.js
+
+      # Werte der Klasse: Papier und Browser malen dieselbe Liste, und was
+      # verdeckt ist, steht nirgends im Saal.
+      - name: Typst und Browser rechnen dasselbe
+        if: ${{ !cancelled() && steps.werkzeug.outcome == 'success' }}
+        run: node .github/scripts/pruefe-rechnung.js
+
+      - name: Tabellen und Diagramme auf Papier
+        if: ${{ !cancelled() && steps.werkzeug.outcome == 'success' }}
+        run: python3 .github/scripts/pruefe-daten-papier.py
+
+      - name: Werte sammeln und zeigen
+        if: ${{ !cancelled() && steps.werkzeug.outcome == 'success' }}
+        run: node .github/scripts/pruefe-sammlung.js
+
+      # Die Mac-App ist hier eine Attrappe; Server und Seite prueft app/pruefe.sh;
+      # app/pruefung/pruefe-seite.mjs und pruefe-zusammen.mjs brauchen Playwright und laufen nur von Hand.
+      - name: Werte von Schülergeräten annehmen
+        if: ${{ !cancelled() && steps.werkzeug.outcome == 'success' }}
+        run: node .github/scripts/pruefe-schueler.js
+
+      # Ein Titel über zwei Zeilen lag in allen vierzehn Themes unter dem Rumpf
+      # oder außerhalb des Bandes, und der Überlaufmelder sah es nicht: er misst
+      # den Rumpf. Hier wird die Lage der Wörter im PDF gelesen.
+      - name: Ein langer Titel hat Platz
+        if: ${{ !cancelled() && steps.werkzeug.outcome == 'success' }}
+        run: python3 .github/scripts/pruefe-lange-titel.py
+
+      # Vierzehn Angaben, die einmal still verlorengingen oder den Bau mit einer
+      # falschen Meldung abbrachen: die Formel in der Notiz, der Text neben der
+      # Liste, das dritte Stück von `slide()`, die Breite in Prozent.
+      - name: Der Satz verliert nichts
+        if: ${{ !cancelled() && steps.werkzeug.outcome == 'success' }}
+        run: node .github/scripts/pruefe-satz.js
+
+      # Neuladen, Einfrieren und Schwarz: was ein Fenster danach noch weiß.
+      # Gefahren durch die Weiche der Mac-App, mit einem und mit zwei Pulten;
+      # das ist die einzige Probe, in der drei Fenster zugleich stehen.
+      - name: Bühne und Pulte nach Neuladen, Frost und Schwarz
+        if: ${{ !cancelled() && steps.werkzeug.outcome == 'success' }}
+        run: node .github/scripts/pruefe-abgleich.js
+
+      # Flug, Kamera, Leinwand, Folienwechsel und Rahmen rechnen an denselben
+      # Rechtecken. Einzeln stimmten sie; zusammen maß einer den Stand, den der
+      # andere gerade verließ. Dazu Links unter Maus und Finger.
+      - name: Was sich zugleich bewegt, kommt zusammen an
+        if: ${{ !cancelled() && steps.werkzeug.outcome == 'success' }}
+        run: node .github/scripts/pruefe-bewegung.js
+
+      # Handballen neben dem Stift, Klick auf ein Werkzeug, Cmd+R am Pult, `z`
+      # nach einem Neuladen: was eine Hand anrichtet, ohne es zu wollen.
+      - name: Hand und Tasten am Pult
+        if: ${{ !cancelled() && steps.werkzeug.outcome == 'success' }}
+        run: node .github/scripts/pruefe-tinte.js
+
+      # Striche sind ihre Farbe und sonst nichts, auch auf Papier. Und die eigene
+      # Stiftfarbe hinter „+“: vier Größen, zwei Pulte, heller und dunkler Grund.
+      - name: Striche ohne Saum und die eigene Farbe
+        if: ${{ !cancelled() && steps.werkzeug.outcome == 'success' }}
+        run: node .github/scripts/pruefe-stift.js
+
+      # Dasselbe Deck in zwei Klassen: Was in der einen steht, darf in der anderen
+      # nie auftauchen, und verlorengehen darf nichts, auch nicht beim Wechsel,
+      # beim Neuladen, mit gerissener Leitung oder einer Ablage, die ablehnt.
+      - name: Jede Klasse behält das Ihre
+        if: ${{ !cancelled() && steps.werkzeug.outcome == 'success' }}
+        run: node .github/scripts/pruefe-klasse.js
+
+      # Und was die Lehrkraft davon sieht: Schild, Karte, Blatt, die Stunde als
+      # PDF, die Fehlersätze. Gedrückt wird echt, in vier Größen.
+      - name: Die Klasse am Pult bedienen
+        if: ${{ !cancelled() && steps.werkzeug.outcome == 'success' }}
+        run: node .github/scripts/pruefe-klasse-bedienung.js
+
+      # Was eine Klasse schrieb, im PDF aus Typst: Lage der Striche, Ende bei der
+      # letzten gezeigten Folie, und was nirgends mehr hingehört.
+      - name: Striche und Texte einer Klasse auf Papier
+        if: ${{ !cancelled() && steps.werkzeug.outcome == 'success' }}
+        run: python3 .github/scripts/pruefe-ergaenzungen.py
+
+      - name: Ein geschriebener Text bricht auf Papier um wie im Browser
+        if: ${{ !cancelled() && steps.werkzeug.outcome == 'success' }}
+        run: node .github/scripts/pruefe-papiertext.js
+
+      # Der andere Weg zum PDF: der Druck aus dem Browser.
+      - name: Das Deck, wie es der Browser druckt
+        if: ${{ !cancelled() && steps.werkzeug.outcome == 'success' }}
+        run: node .github/scripts/pruefe-druck.js
+
+      # Die Notiz kommt als Inhalt an, und was auf die Folie gehört, bricht ab.
+      # Danach dieselbe Notiz am Pult: lesbar in vier Fenstergrößen, ohne Rollen.
+      - name: Eine Notiz trägt Schritte, Tabellen und Bilder
+        if: ${{ !cancelled() && steps.werkzeug.outcome == 'success' }}
+        run: python3 .github/scripts/pruefe-notiz.py
+
+      - name: Die Notiz am Pult ist zu lesen
+        if: ${{ !cancelled() && steps.werkzeug.outcome == 'success' }}
+        run: node .github/scripts/pruefe-notiz.js
+
+      # Eine Musterlösung auf dem Beamer ist nicht zurückzuholen. Geprüft wird
+      # darum doppelt: jede Ausgabe gegen dasselbe Deck ohne Lösung, und im
+      # Browser jede Stelle, an der sie auftauchen könnte.
+      - name: Die Musterlösung steht in keiner Ausgabe
+        if: ${{ !cancelled() && steps.werkzeug.outcome == 'success' }}
+        run: python3 .github/scripts/pruefe-loesung.py
+
+      - name: Die Musterlösung bleibt am Pult
+        if: ${{ !cancelled() && steps.werkzeug.outcome == 'success' }}
+        run: node .github/scripts/pruefe-loesung.js
+
+      # Getippt wird, wo die Knöpfe wirklich liegen: Einer, den etwas überdeckt,
+      # fällt nur so auf.
+      - name: Das Pult mit der Hand bedient
+        if: ${{ !cancelled() && steps.werkzeug.outcome == 'success' }}
+        run: node .github/scripts/pruefe-pult-bedienung.js

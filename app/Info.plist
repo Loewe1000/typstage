@@ -14,7 +14,12 @@
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>LSApplicationCategoryType</key><string>public.app-category.education</string>
-  <key>NSLocalNetworkUsageDescription</key><string>Typstage stellt die Sprecheransicht im lokalen Netz bereit, damit ein iPad die Präsentation fernsteuern kann.</string>
+  <key>NSLocalNetworkUsageDescription</key><string>Typstage stellt die Sprecheransicht im lokalen Netz bereit, damit ein iPad die Präsentation fernsteuern kann, und nimmt dort Werte von Schülergeräten entgegen.</string>
+  <key>NSDocumentsFolderUsageDescription</key><string>Typstage legt Klassenstände und PDFs neben deiner Präsentation ab.</string>
+  <key>NSDesktopFolderUsageDescription</key><string>Typstage legt Klassenstände und PDFs neben deiner Präsentation ab.</string>
+  <key>NSDownloadsFolderUsageDescription</key><string>Typstage legt Klassenstände und PDFs neben deiner Präsentation ab.</string>
+  <key>NSRemovableVolumesUsageDescription</key><string>Typstage legt Klassenstände und PDFs neben deiner Präsentation ab.</string>
+  <key>NSNetworkVolumesUsageDescription</key><string>Typstage legt Klassenstände und PDFs neben deiner Präsentation ab.</string>
   <key>CFBundleDocumentTypes</key>
   <array>
     <dict>

@@ -1,0 +1,1567 @@
+
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#0f1116;overflow:hidden;
+  font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+/* `manipulation` nimmt dem Tippen die Wartezeit: ohne das hält ein Browser
+   auf dem Telefon jeden Tipp etwa eine drittel Sekunde zurück, weil daraus
+   noch ein Doppeltipp zum Zoomen werden könnte. Zwei Finger zum Zoomen
+   bleiben erlaubt. */
+#ts-stage{position:absolute;inset:0;margin:auto;overflow:hidden;background:#fafafa;
+  touch-action:manipulation}
+.ts-slide{position:absolute;inset:0;visibility:hidden;opacity:0}
+.ts-slide[data-on]{visibility:visible;opacity:1}
+/* The outgoing slide stays visible only for as long as it fades out.
+   `data-on` already carries the new one in the meantime, and it alone. */
+/* Opacity too: a transition like `push` only moves without fading, so
+   without this line the outgoing slide would simply be invisible. Where an
+   animation does set the opacity, it wins anyway. */
+.ts-slide[data-off]{visibility:visible;opacity:1}
+.ts-bg{position:absolute;inset:0}
+/* Die Kamera faehrt auf diesen beiden Ebenen, und sie faehrt in Prozent
+   der eigenen Kastenbreite. Der Ursprung muss dafuer in der linken oberen
+   Ecke liegen und nicht in der Mitte, sonst rechnet die Verschiebung gegen
+   einen anderen Nullpunkt als die Marken, die sie gelesen hat. Ohne
+   Kamera steht hier keine Verschiebung, und die Zeile kostet nichts. */
+.ts-bg,.ts-ov,.ts-mini svg{transform-origin:0 0}
+.ts-bg svg{width:100%!important;height:100%!important;display:block}
+/* Das Standbild unter einem `model()`. Auf der Folie ist es vom Rahmen
+   verdeckt, Safari malte es bei jedem Wechsel trotzdem neu: gemessen 70 bis
+   180 ms Stillstand allein dafuer. Uebersicht und Vorschau stehen nicht in
+   `.ts-slide` und zeigen es weiter, der Druck ebenso. */
+@media screen{.ts-slide [data-typst-label="ts-model-still"]{display:none}}
+.ts-ov{position:absolute;inset:0;pointer-events:none}
+/* Der Kopf einer gewachsenen Folie. Er liegt ueber allem, was schwenkt, und
+   schwenkt selbst nicht mit: Eine Rechnung, die nach unten weiterlaeuft,
+   naehme den Titel sonst mit aus dem Bild. Nur eine Folie, deren Leinwand
+   groesser ist als der Ausschnitt, traegt diese Schicht ueberhaupt. */
+.ts-kopf{position:absolute;top:0;left:0;width:100%;pointer-events:none;z-index:2}
+.ts-kopf svg{width:100%!important;height:auto!important;display:block;
+  overflow:visible!important}
+.ts-el{position:absolute;opacity:0;transform-origin:50% 50%;pointer-events:none}
+.ts-el[data-hold]{visibility:hidden}
+.ts-el svg{width:100%!important;height:100%!important;display:block;
+  overflow:visible!important}
+.ts-el audio{width:100%;height:100%;display:block}
+.ts-el video{width:100%;height:100%;display:block;object-fit:cover}
+.ts-el iframe{width:100%;height:100%;display:block;border:0}
+.ts-embed{pointer-events:auto}
+.ts-bridged{pointer-events:auto}
+.ts-bridged iframe{opacity:0;transition:opacity .3s}
+.ts-bridged[data-bereit="1"] iframe{opacity:1}
+.ts-video[data-controls="1"],.ts-audio[data-controls="1"]{pointer-events:auto}
+.ts-frame{position:absolute;inset:0;visibility:hidden}
+.ts-frame[data-on]{visibility:visible}
+/* Above both slides: the transition gives one of them a z-index, and
+   without its own the flight layer would sit underneath, and the ghosts
+   would vanish behind the outgoing slide mid-motion. */
+/* Footer and progress sit above the stage, not in the slide: on a slide
+   change they are supposed to switch, not travel along. */
+#ts-chrome{position:absolute;inset:0;pointer-events:none;z-index:4}
+.ts-chrome{position:absolute;inset:0;opacity:0;transition:opacity .22s ease-out}
+/* As with the slide image: the SVG arrives at its point size and has to be
+   fitted onto the stage, otherwise the foot sticks out below it. */
+.ts-chrome svg{width:100%!important;height:100%!important;display:block}
+/* The progress bar, drawn by the runtime and not by the theme.
+   It is one element for the whole deck, and its width changes: a bar that
+   grows says "you have got further", one that cross-fades says "here is a
+   new number". Scaled rather than resized, so the browser animates it on the
+   compositor and not in layout. Colour, height and edge come from the theme
+   as an inline style. */
+#ts-fortschritt{position:absolute;left:0;width:100%;z-index:4;
+  transform:scaleX(0);transform-origin:0 50%;pointer-events:none;opacity:0;
+  transition:transform .42s cubic-bezier(.22,1,.36,1),opacity .22s ease-out}
+/* Wer weniger Bewegung will, bekommt den Stand ohne die Fahrt dorthin. */
+@media (prefers-reduced-motion: reduce){#ts-fortschritt{transition:none}}
+
+/* The second chrome per slide exists only for the print view. */
+.ts-chromep{display:none}
+.ts-chromep svg{width:100%!important;height:100%!important;display:block}
+.ts-chrome[data-on]{opacity:1}
+#ts-fly{position:absolute;inset:0;pointer-events:none;overflow:visible;z-index:5}
+.ts-ghost{position:absolute;transform-origin:0 0;pointer-events:none;
+  overflow:visible}
+.ts-ghost svg{width:100%!important;height:100%!important;display:block;
+  overflow:visible!important}
+/* The drawing layer. Like #ts-chrome, a layer of its own above the stage,
+   so it stays put on a slide change instead of travelling along, only it
+   sits above everything that belongs to the slide, because whatever is
+   drawn onto it does not belong to the slide. Empty and click-through as
+   long as no one is drawing into it. */
+#ts-ink{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:6}
+#ts-ink svg,#ts-ink canvas{position:absolute;inset:0;width:100%;height:100%;
+  display:block}
+
+/* ── Der Zeigepunkt ────────────────────────────────────────────────────
+   Eine eigene Ebene, keine Tinte: was der Stift zeichnet, bleibt stehen,
+   der Punkt vergeht. Dieselbe z-Stufe wie #ts-ink (6) und im Baum
+   dahinter -- damit liegt er ueber jedem Strich (ein Punkt, den ein
+   Strich verdeckt, zeigt auf nichts) und weiter unter der Vollbilduhr (7),
+   die die Folie nicht bedeckt, sondern ersetzt.
+
+   Groesse und Ort stehen in Prozent der Buehne, nicht in Pixeln: gemessen
+   ist die Buehne in einem Sprecherfenster von 1120x760 nur 622x350 gross
+   und im Saal 1600x900, und derselbe Punkt soll auf der Folie dieselbe
+   Stelle und dieselbe Groesse haben -- 13,7 gegen 35,2 Bildpunkte, beide
+   Male 2,2 %. `aspect-ratio:1` macht aus der Breite die Hoehe, sonst
+   waere der Kreis so breit wie die Folie und so hoch wie nichts. */
+#ts-punkt{position:absolute;inset:0;pointer-events:none;overflow:hidden;
+  z-index:6;opacity:0;transition:opacity .12s linear}
+#ts-punkt[data-an="1"]{opacity:1}
+/* Kern und zwei Ringe in einem einzigen Verlauf: aussen dunkel, innen
+   hell. Welchen Grund der Punkt auch trifft -- einer der beiden Ringe
+   trennt ihn davon ab. Striche haben keinen solchen Rand, sie sind aus ihrer
+   Farbe zu lesen. Ein Verlauf, weil er mit der Kastenbreite mitwaechst -- ein `box-shadow` koennte das nicht, seine
+   Breite ist immer absolut.
+   `closest-side` haelt den Verlauf an der Kante des Kastens an; ohne ihn
+   rechnete er bis zur Ecke und alle drei Zonen waeren um Wurzel 2 zu
+   klein. */
+.ts-punkt-kern{position:absolute;width:var(--ts-zeiger-gr,2.2%);
+  aspect-ratio:1;border-radius:50%;transform:translate(-50%,-50%);
+  background:radial-gradient(circle closest-side,
+    var(--ts-zeiger,#eb5e28) 0 50%,
+    #ffffffe8 50% 64%,
+    #000000c4 64% 78%,
+    #00000000 78% 100%)}
+@media (prefers-reduced-motion: reduce){#ts-punkt{transition:none}}
+
+/* Die Einladung an die Schuelergeraete: Code und Adresse, schwarz auf weiss in
+   jedem Theme, sonst liest es die Kamera nicht. Ein Kind der Buehne auf der
+   Stufe der Uhr und im Baum vor ihr: Laeuft die Uhr, deckt sie die Karte. */
+#ts-einladung{position:absolute;inset:5% 7%;z-index:7;background:#fff;color:#000;container-type:size;
+  font-family:system-ui,-apple-system,"Segoe UI",sans-serif;box-shadow:0 0 0 1px #0003}
+#ts-einladung > div{height:100%;display:flex;align-items:center;justify-content:center}
+/* Mit seinem weissen Rand; das Muster selbst ist gut 60 % der Buehne hoch. */
+#ts-einladung svg{flex:none;width:90cqh;height:90cqh;display:block}
+#ts-einladung .ts-sl-text{display:flex;flex-direction:column;align-items:flex-start;font-size:4.6cqh;line-height:1.3}
+#ts-einladung b{font-size:8cqh;font-weight:600;line-height:1.2;margin-bottom:4cqh}
+#ts-einladung :is(.ts-sl-adresse,.ts-sl-code){font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:nowrap}
+#ts-einladung .ts-sl-adresse{font-size:min(6.2cqh,3.3cqw);margin-bottom:3cqh}
+#ts-einladung .ts-sl-code{font-size:10cqh;font-weight:600;line-height:1.1}
+@container (max-aspect-ratio:3/2){
+  #ts-einladung > div{flex-direction:column}
+  #ts-einladung b{font-size:6.5cqh;margin:-2cqh 0 0}
+  #ts-einladung .ts-sl-adresse{margin-bottom:1cqh}
+  #ts-einladung svg{width:58cqh;height:58cqh;margin-top:-3cqh}
+  #ts-einladung .ts-sl-text{align-items:center}
+}
+
+/* Die Vollbilduhr. Kein Aufsatz ueber der Folie, sondern an ihrer Stelle:
+   schwarz von Rand zu Rand, wie `b schwarz`, nur dass hier Ziffern stehen.
+
+   z-index 7, also genau eine Stufe ueber #ts-ink (6). Damit liegt sie ueber
+   allem, was zur Folie gehoert, und unter allem, was zur Bedienung gehoert --
+   die Uebersicht (50) und der Hinweis (60) decken sie von selbst zu. Auf 60
+   gesetzt lag sie ueber der Uebersicht: gemessen, und `o` war damit blind. */
+#ts-clock{position:fixed;inset:0;z-index:7;display:none;background:#000;
+  color:#fff;align-items:center;justify-content:center;flex-direction:column;
+  pointer-events:none;--ts-clock-over:#eb5e28}
+html[data-ts-clock] #ts-clock{display:flex}
+/* Die angeheftete Uhr. Sie deckt den Saal nicht zu, sondern steht *auf* der
+   Folie: die Klasse arbeitet an der Aufgabe, die darunter stehen bleibt, und
+   am Pult sieht man schon einmal nach, was danach kommt. Ort und Breite
+   rechnet `uhrOrt` in Bruchteilen der Buehne aus -- in beiden Fenstern ist
+   die Buehne verschieden gross, die Stelle auf der Folie aber dieselbe. */
+#ts-clock[data-art="fest"]{position:absolute;inset:auto;background:#000c;
+  border-radius:1.2cqw;padding:1cqw 1.2cqw;align-items:center;justify-content:center;
+  box-shadow:0 .6cqw 2.4cqw #0000006b}
+#ts-clock[data-art="fest"] .ts-clock-num{letter-spacing:-.01em}
+/* An empty overtime label must not push the digits below the center. */
+#ts-clock[data-art="fest"] .ts-clock-word:empty{display:none}
+#ts-clock[data-art="fest"] .ts-clock-word{letter-spacing:.14em;
+  margin-bottom:.25em;min-height:0}
+/* Am Pult ist sie das, was man anfasst: sie liegt ueber der Folie und
+   nimmt den Zeiger an, waehrend daneben weiter gezeichnet wird. */
+html[data-ts-rolle="speaker"] #ts-clock[data-art="fest"]{z-index:75;
+  pointer-events:auto;cursor:grab;touch-action:none}
+html[data-ts-rolle="speaker"] #ts-clock[data-art="fest"]:active{cursor:grabbing}
+html[data-ts-rolle="speaker"] #ts-clock[data-art="fest"]::after{
+  content:"";position:absolute;inset:-3px;border-radius:15px;
+  box-shadow:0 0 0 2px var(--sp-marke);opacity:0;transition:opacity .15s}
+html[data-ts-rolle="speaker"] #ts-clock[data-art="fest"]:hover::after{opacity:1}
+/* Monospace mit gleichbreiten Ziffern. Ohne `tabular-nums` wandert die Zeile
+   bei jedem Sekundenschlag um Bruchteile, und aus der letzten Reihe sieht das
+   aus, als zappele die Uhr. Die Ziffern sind Absicht so gross: der Kasten
+   nimmt gut 46 % der Buehnenhoehe ein, die Versalhoehe rund 32 % -- siebenmal
+   die groesste Glyphe, die eine Folienueberschrift traegt.
+
+   `min(46vh,26vw)`, nicht 46vh allein: auf 16:9 sind die beiden dasselbe, auf
+   einem schmaleren Fenster gewinnt die Breite, und `m:ss` samt freigehaltener
+   Vorzeichenspalte laeuft nicht ueber den Rand hinaus. */
+.ts-clock-num{font:700 min(46vh,26vw)/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  font-variant-numeric:tabular-nums;letter-spacing:-.02em;white-space:pre}
+/* Das Wort steht erst in der Ueberzeit da. Sein Erscheinen ist das Ereignis,
+   deshalb haelt die Zeile ihre Hoehe auch vorher frei: die Ziffern duerfen
+   beim Umschlag nicht nach unten rutschen. */
+.ts-clock-word{font:600 min(6vh,3.4vw)/1 system-ui,-apple-system,sans-serif;
+  letter-spacing:.18em;text-transform:uppercase;margin-bottom:.7em;
+  min-height:1em;color:var(--ts-clock-over)}
+html[data-ts-clock-over] .ts-clock-num{color:var(--ts-clock-over)}
+/* 300 statt 200: bei 200 passten auf einen Bildschirm sechs Kacheln je Reihe,
+   und eine Folie, die 840 Punkte breit gesetzt ist, war darin so klein, dass
+   man sie ahnte statt sie zu lesen. Drei bis vier je Reihe sind der Punkt, an
+   dem eine Ueberschrift wieder Ueberschrift ist. */
+#ts-overview{position:absolute;inset:0;background:#0f1116;display:none;
+  grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px 14px;
+  padding:20px;overflow:auto;z-index:50;align-content:start}
+#ts-overview[data-on]{display:grid}
+.ts-ov-zu{position:fixed;top:12px;right:12px;width:52px;height:52px;padding:0;border:0;border-radius:6px;display:grid;
+  place-items:center;background:var(--sp-tafel);color:var(--sp-satz);box-shadow:0 0 0 1px var(--sp-marke);cursor:pointer}
+.ts-ov-zu span{display:none}
+.ts-mini [data-platz]{background:#80808038 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 9'%3E%3Cpath d='M3 2v5l4-2.5z' fill='%23808080'/%3E%3C/svg%3E") center/auto min(60%,50%) no-repeat}
+.ts-mini-fach{margin:0;cursor:pointer;display:flex;flex-direction:column;gap:6px}
+.ts-mini-schild{display:flex;align-items:baseline;gap:8px;min-width:0;
+  font-size:12px;line-height:1.3;color:#9aa3ae}
+.ts-mini-schild b{flex:0 0 auto;font-weight:600;font-variant-numeric:tabular-nums;
+  color:#e6e9ee}
+.ts-mini-schild span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ts-mini-fach:hover .ts-mini-schild{color:#e6e9ee}
+html[data-ts-licht] .ts-mini-schild{color:var(--sp-leise)}
+html[data-ts-licht] .ts-mini-schild b{color:var(--sp-satz)}
+html[data-ts-licht] .ts-mini-fach:hover .ts-mini-schild{color:var(--sp-satz)}
+.ts-mini{position:relative;background:#fafafa;border-radius:4px;overflow:hidden;
+  cursor:pointer;outline:2px solid transparent;height:0;padding-bottom:var(--ts-ratio,56.25%)}
+.ts-mini[data-hier]{outline-color:#eb5e28}
+/* Die Schrittzone im unteren Drittel der Kachel. Ein Feld je Schritt, dessen
+   Trefferflaeche die ganze Drittelhoehe ist -- die Marke unten sagt nur, wo
+   man steht. Die oberen zwei Drittel gehoeren der Folie: ein Klick dort geht
+   an ihren Anfang.
+
+   Die Marke ist immer zu sehen und nicht erst beim Ueberfahren. Wer die Zone
+   auf dem Weg zur Kachel streift, hat sie sonst schon ausgeloest, bevor er
+   wusste, dass es sie gibt. */
+.ts-mini-huelle{position:relative}
+.ts-mini-schritte{position:absolute;left:0;right:0;bottom:0;height:33%;
+  display:flex;gap:2px;align-items:flex-end;padding:0 3px 3px}
+.ts-mini-schritte[data-leer]{display:none}
+.ts-mini-schritt{flex:1 1 0;min-width:0;height:100%;padding:0;border:0;
+  background:none;cursor:pointer;appearance:none;position:relative}
+/* Die sichtbare Marke: ein Balken am unteren Rand des Feldes. */
+.ts-mini-schritt::after{content:"";position:absolute;left:0;right:0;bottom:0;
+  height:5px;border-radius:2.5px;background:#2a3038;opacity:.55;
+  transition:opacity .12s ease-out,height .12s ease-out}
+.ts-mini-schritt:hover::after{height:9px;opacity:1;background:#eb5e28}
+.ts-mini-schritt[data-jetzt]::after{background:#eb5e28;opacity:1}
+.ts-mini-schritt:focus-visible::after{outline:2px solid #eb5e28;outline-offset:1px}
+/* Solange der Zeiger in der Zone steht, faerbt sie sich schwach ein: dann ist
+   zu sehen, dass hier nicht die Folie gemeint ist, sondern ein Schritt. */
+.ts-mini-schritte:hover{background:linear-gradient(to top,
+  rgba(0,0,0,.28),rgba(0,0,0,0))}
+html[data-ts-licht] .ts-mini-schritt::after{background:var(--sp-marke)}
+html[data-ts-licht] .ts-mini-schritt:hover::after{background:var(--sp-satz)}
+html[data-ts-licht] .ts-mini-schritt[data-jetzt]::after{background:var(--sp-satz)}
+.ts-mini svg{position:absolute;inset:0;width:100%!important;height:100%!important;
+  display:block}
+/* The preview takes the overlay layer along, so it can show a *step* and
+   not just the bare slide. Its sprites sit in their own box and must not
+   be stretched beyond it by the rule above. */
+.ts-mini :is(.ts-ov,.ts-minizier){position:absolute;inset:0;pointer-events:none}
+.ts-mini .ts-tinte{pointer-events:none}
+.ts-mini .ts-el svg{position:static;inset:auto}
+#ts-hint{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);
+  color:#fff;font-size:13px;background:#000b;padding:8px 16px;border-radius:20px;
+  opacity:0;transition:opacity .25s;pointer-events:none;z-index:60;max-width:70vw}
+#ts-hint[data-on]{opacity:1}
+/* Der Balken und die Uebersicht gehoeren *beiden* Fenstern. Im Saal gibt es
+   kein `data-ts-licht` -- dort bleibt es beim Schwarz oben, denn eine
+   Projektion richtet sich nicht danach, wie hell es die Lehrkraft am Pult
+   haben will. Am Pult dagegen sprang bisher ein schwarzer Balken auf, auch
+   im hellen Bild: das einzige Stueck der Ansicht, das die zwei Paletten
+   nicht mitmachte. Jetzt sieht es aus wie eine Kachel, in beiden Bildern.
+   Der Rand ist `--sp-marke` und nicht `--sp-rand`: ein Ding, das ueber
+   allem schwebt, braucht eine Kante, die man sieht (6,44 dunkel, 5,00 hell
+   gegen den Grund), und nicht die 1,70/1,15 einer ruhenden Kachel. */
+html[data-ts-licht] #ts-hint{
+  background:var(--sp-kachel);color:var(--sp-satz);
+  border:1px solid var(--sp-marke)}
+html[data-ts-licht] #ts-overview{background:var(--sp-grund)}
+html[data-ts-licht] .ts-mini{box-shadow:0 0 0 1px var(--sp-marke)}
+/* ── Speaker view ───────────────────────────────────────────────────────
+   It sits in the same file; which role applies is hung onto the root
+   element at runtime as `data-ts-rolle`. The container covers the stage
+   instead of hiding it: `display:none` would take away all its dimensions,
+   and the morphs measure themselves with getBoundingClientRect, so they
+   would then measure zero. Covered up, everything stays intact, and yet
+   only the view is visible. */
+#ts-speaker{display:none}
+/* ── Textfelder ──────────────────────────────────────────────────────────
+   Den Kasten setzt Typst; darueber liegt die Schreibflaeche. Alle Masse
+   haengen an der Breite des Kastens (`cqw` gegen `--tb-breite`, seine
+   Breite in Folienpunkt): so steht der Text auf der Buehne, in der
+   Uebersicht und in der Vorschau des Pults in demselben Verhaeltnis. */
+.ts-textbox{container-type:size;outline:none}
+.ts-textbox[data-bedienbar]{pointer-events:auto;cursor:text}
+.ts-tb{position:absolute;inset:0;line-height:1.35;text-align:left;
+  font-size:calc(100cqw * var(--tb-groesse,17) / var(--tb-breite,800) * var(--tb-zoom,1))}
+.ts-textbox[data-bedienbar]:hover .ts-tb,
+.ts-textbox[data-bedienbar]:focus-visible .ts-tb,.ts-textbox[data-offen] .ts-tb{
+  box-shadow:0 0 0 2px var(--ts-tb-akzent,#2563eb);
+  border-radius:calc(100cqw * var(--tb-ecke,6) / var(--tb-breite,800))}
+.ts-tb-ansicht,.ts-tb-feld{position:absolute;inset:0;overflow:auto;
+  padding:calc(100cqw * var(--tb-rand,10) / var(--tb-breite,800))}
+.ts-tb-ansicht div{white-space:pre-wrap;overflow-wrap:break-word}
+.ts-tb-ansicht strong{font-weight:700}
+.ts-tb-ansicht .ts-tb-h1,.ts-tb-ansicht .ts-tb-h2,.ts-tb-ansicht .ts-tb-h3{
+  font-weight:700;margin:.4em 0 .2em}
+.ts-tb-ansicht>div:first-child{margin-top:0}
+.ts-tb-h1{font-size:1.4em}
+.ts-tb-h2{font-size:1.2em}
+.ts-tb-h3{font-size:1.05em}
+/* Ab „10.“ waechst die Spalte mit, dieselbe Regel wie auf Papier. */
+.ts-tb-li{display:grid;grid-template-columns:minmax(1.3em,max-content) minmax(0,1fr)}
+.ts-tb-li>:first-child{white-space:nowrap;padding-right:.25em}
+.ts-tb-leer{height:.5em}
+.ts-textbox[data-offen] .ts-tb-ansicht{visibility:hidden}
+.ts-tb-feld{width:100%;height:100%;margin:0;border:0;outline:0;resize:none;
+  background:transparent;color:inherit;font:inherit;caret-color:currentColor;
+  tab-size:4}
+/* Die Leiste steht ueber dem Kasten und verdeckt so nichts Geschriebenes. */
+.ts-tb-leiste{position:absolute;right:0;bottom:100%;margin-bottom:6px;z-index:3;
+  display:flex;gap:4px;padding:4px;border-radius:8px;background:#1d2128;
+  box-shadow:0 4px 14px rgba(0,0,0,.25);white-space:nowrap;cursor:default}
+.ts-tb-leiste button{font:500 13px/1 system-ui,-apple-system,"Segoe UI",sans-serif;
+  color:#f2f4f8;background:transparent;border:0;border-radius:5px;
+  padding:7px 10px;min-width:34px;cursor:pointer}
+.ts-tb-leiste button:hover{background:#363c47}
+/* Am Pult im Kopf: dieselben Knoepfe wie dort. */
+.ts-sp-kopf .ts-tb-leiste{position:static;flex:none;margin:0;padding:0;gap:6px;border-radius:0;
+  background:none;box-shadow:none}
+.ts-sp-kopf .ts-tb-leiste button{height:48px;min-width:48px;padding:0 12px;border-radius:6px;
+  background:var(--sp-ruhig);color:var(--sp-satz);font-family:inherit;font-size:16px;font-weight:400}
+/* ── Schreibflaeche, Luecke, Tafel ───────────────────────────────────────────
+   Typst setzt Rahmen und Loesung, `.ts-fl` deckt beide und nimmt auf, was dazu
+   geschrieben wird. Ein Strich darf ueber den Rand. `inherit` und nicht
+   `visible`: Sonst stuende die Loesung auch da, waehrend die Luecke selbst
+   verborgen ist. */
+.ts-fl{position:absolute;inset:0;container-type:size}
+.ts-fl svg{position:absolute!important;inset:0!important;pointer-events:none}
+.ts-gap-loesung{position:absolute;inset:0;visibility:hidden;opacity:0}
+.ts-gap[data-auf] .ts-gap-loesung{visibility:inherit;opacity:1}
+/* Nur im laufenden Vortrag: Die unsichtbare Druckansicht der App beginnt keine
+   Einblendung, dort bliebe die Loesung bei 0 stehen. `@media print` kaeme zu spaet. */
+html:not([data-ts-druck]) .ts-gap[data-auf] .ts-gap-loesung{transition:opacity .18s ease-out}
+.ts-gap{outline:none}
+.ts-da{position:absolute;inset:0;pointer-events:none}
+.ts-da svg{overflow:visible}
+.ts-nurlaut{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.ts-gap[data-bedienbar]{pointer-events:auto;cursor:pointer}
+html[data-ts-rolle="speaker"] .ts-gap{pointer-events:none}
+.ts-gap:focus-visible,.ts-gap[data-offen]{box-shadow:0 0 0 2px var(--ts-tb-akzent,#2563eb);border-radius:3px}
+.ts-gap[data-offen] .ts-gap-text{visibility:hidden}
+.ts-gap-feld{padding:0;text-align:center;pointer-events:auto}
+/* Die Nummer steht nur in einer leeren Luecke und deckt darum nichts zu. Als
+   Schildchen: Eine blosse Ziffer auf der Linie laese sich wie eine Antwort. */
+.ts-gap-nr{position:absolute;left:0;bottom:3px;padding:0 4px;border-radius:3px;font:600 14px/16px system-ui,sans-serif}
+.ts-gap-nr::before{content:"";position:absolute;inset:0;border-radius:3px;background:currentColor;opacity:.16}
+.ts-gap[data-voll] .ts-gap-nr,.ts-gap[data-offen] .ts-gap-nr{display:none}
+#ts-tafel{position:absolute;inset:0;z-index:6;overflow:hidden;display:none}
+#ts-tafel[data-on]{display:block}
+#ts-tafel svg,.ts-drucktafel>svg{width:100%!important;height:100%!important;display:block}
+.ts-mini-tafeln{margin-left:8px;border:0;padding:0;background:none;color:inherit;font:inherit;text-decoration:underline}
+span.ts-mini-tafeln{text-decoration:none}
+button.ts-mini-tafeln{padding:12px 8px;margin:-12px 0 -12px 0;cursor:pointer}
+@media (prefers-reduced-motion:reduce){html .ts-gap[data-auf] .ts-gap-loesung{transition:none!important}}
+html[data-ts-rolle="speaker"] #ts-speaker{display:grid;position:fixed;inset:0;
+  z-index:70;background:var(--sp-grund);color:var(--sp-satz);overflow:hidden;
+  grid-template-rows:auto minmax(0,1fr) auto;gap:9px;padding:10px 12px 12px;
+  font-size:14px;
+  font-family:-apple-system,system-ui,"Helvetica Neue",Helvetica,Arial,sans-serif}
+/* The hint bar would otherwise sit below the container and would not be
+   visible, the overview likewise. */
+/* Ueber der Leiste, nicht auf ihr. */
+html[data-ts-rolle="speaker"] #ts-hint{z-index:80;border-radius:6px;font-size:16px;
+  bottom:100px}
+html[data-ts-rolle="speaker"] #ts-overview{z-index:90}
+/* The running slide is not rebuilt: it is this window's real stage, only
+   moved to its place in the frame instead of being covered up. That way it
+   shows the running step along with transitions, and the drawing layer
+   already sits above it without any extra work. `fit` sets its size and
+   position. Only visible once the place is set, otherwise it would sit at
+   the top left for the blink of an eye. */
+html[data-ts-rolle="speaker"] #ts-stage{position:fixed;inset:auto;margin:0;
+  z-index:71;opacity:0;cursor:crosshair;touch-action:none;
+  box-shadow:0 0 0 1px var(--sp-folienrand)}
+html[data-ts-rolle="speaker"][data-ts-fertig="1"] #ts-stage{opacity:1}
+/* The pointer says which of the two modes is on, and it says it where the
+   eye already is. A cross hair is a pen about to draw; a hand is a hand
+   about to operate something. */
+html[data-ts-rolle="speaker"][data-ts-modus="zeiger"] #ts-stage{cursor:pointer}
+html[data-ts-rolle="speaker"][data-ts-modus="zeiger"] #ts-stage:active{cursor:grabbing}
+/* In the speaker view the slide is a drawing surface, entirely so. An
+   embedded document would otherwise intercept the pointer: a stroke
+   beginning on it would not come into being at all, while one beginning
+   beside it would drag unhindered across it. Two rules for the same
+   surface are one too many. Such a document is operated in the talk
+   window, where it keeps listening to the pointer. */
+html[data-ts-rolle="speaker"] .ts-embed,
+html[data-ts-rolle="speaker"] .ts-bridged,
+html[data-ts-rolle="speaker"] .ts-video[data-controls="1"],
+html[data-ts-rolle="speaker"] .ts-audio[data-controls="1"]{pointer-events:none}
+/* Except in pointer mode, and there only for an embed that says of itself
+   that it mirrors its state to the talk window. Then it is operated here,
+   locally and directly, and it passes on what came of it. Everything else
+   stays switched off in pointer mode as well: for those the runtime takes
+   the position and dispatches the event over there, and a frame that also
+   caught it here would take the gesture away from that route. */
+html[data-ts-rolle="speaker"][data-ts-modus="zeiger"]
+  .ts-bridged[data-spiegel="1"]{pointer-events:auto}
+/* ── Die Sprecheransicht: Kacheln auf ruhigem Grund ─────────────────────
+   Jede Zahl steht in einem eigenen Kasten, und wie gross der Kasten ist,
+   sagt, wie wichtig sie ist. Vorher standen fuenf Zeitwerte gleich laut
+   in einer Kopfzeile nebeneinander, waehrend die Uhr, auf die eine ganze
+   Klasse wartet, ein Zehntelprozent der Flaeche bekam -- neben siebzehn
+   Prozent leerem Grund. Kacheln raeumen beides mit derselben Bewegung
+   auf: aus dem leeren Grund werden Kacheln, und eine davon ist die Uhr.
+
+   Zwei Zeilen. Oben, was man liest: die laufende Folie (auf der man
+   zeichnet) und die Notiz. Unten, was man abliest: vier Zahlkacheln und
+   der naechste Schritt. Darunter die Werkzeugzeile.
+
+   Hell und dunkel haengen an `data-ts-licht` am Wurzelelement. Die
+   Laufzeit schreibt es -- aus `prefers-color-scheme`, oder aus der Taste
+   `l`. Deshalb steht hier keine Mediaabfrage und keine Regel doppelt;
+   ohne Laufzeit gibt es diese Ansicht ohnehin nicht.
+
+   Alle Farben sind deckend. `contrast()` im Paket rechnet ohne Alpha:
+   ein `#ffffff70` misst es als volles Weiss und nennt damit eine Zahl,
+   die nie auf dem Schirm stand. Genau so kamen die alten 4,38 zustande. */
+/* `color-scheme` gehoert dazu und ist keine Zier: ohne sie zeichnet Chrome
+   das Drehrad eines Zahlenfeldes hellgrau mit schwarzen Pfeilen -- auf der
+   fast schwarzen Uhrkachel der hellste Gegenstand der ganzen Ansicht, und
+   er gehoert zu keiner Gestaltungssprache. Sie faerbt ausserdem
+   Auswahlrahmen, Rollbalken und die Sicht auf ein leeres Feld mit. */
+/* Eine Bedeutung je Farbe, und nur eine Farbe: Ocker heisst "steht durch mich am
+   Beamer" oder "der Beamer weicht ab". Alles andere sind Graustufen, und was
+   gewaehlt ist, sagen Flaeche und Schriftstaerke.
+
+     grund  Grund                       satz   Schrift: jetzt, Knoepfe
+     kachel Notiz, Karte, Leisten       leise  Schrift: kommt noch, Symbole
+     jetzt  der Notizteil zum Schritt   marke  Nebentext, Vergangenes, Fokus
+     ruhig  Knopf, gewaehltes Werkzeug  rand   Haarlinie
+     privat was nur die Lehrkraft sieht tafel  was ueber anderem liegt */
+html[data-ts-licht="dunkel"]{
+  color-scheme:dark;
+  --sp-grund:#0f0f10; --sp-kachel:#1d1d1f; --sp-jetzt:#313134;
+  --sp-ruhig:#38383b; --sp-privat:#29292b;
+  --sp-tafel:#29292b; --sp-tafel-zeile:#363639;
+  --sp-satz:#f5f5f7; --sp-leise:#d1d1d6; --sp-marke:#aeaeb2;
+  --sp-rand:#48484b; --sp-weiter:#4c4c50;
+  --sp-ocker:#deb067; --sp-ocker-satz:#1c1508;
+  /* Nicht `--sp-rand`: Eine dunkle Folie verlor darin auf dem dunklen Grund ihre
+     Kante. Sie steht jetzt, gleich was sie umgibt. */
+  --sp-folienrand:#6f6f74;
+  /* Helligkeit von Vorschau und Abbildung: Nur was die Klasse sieht, steht im
+     dunklen Pult in vollem Weiss. */
+  --sp-dimm:.93;
+}
+html[data-ts-licht="hell"]{
+  color-scheme:light;
+  --sp-grund:#ececee; --sp-kachel:#fbfbfc; --sp-jetzt:#e4e4e6;
+  --sp-ruhig:#e4e4e6; --sp-privat:#dfdfe2;
+  --sp-tafel:#fbfbfc; --sp-tafel-zeile:#ededef;
+  --sp-satz:#17171a; --sp-leise:#38383b; --sp-marke:#535357;
+  --sp-rand:#c4c4c8; --sp-weiter:#cacacd;
+  --sp-ocker:#7d4b00; --sp-ocker-satz:#ffffff;
+  --sp-folienrand:#8b8b90;
+  --sp-dimm:1;
+}
+/* Der Leib: oben Folie und Notiz, unten die Kachelzeile. Wie breit die
+   erste Spalte ist, rechnet `sprecherSpalten` aus -- das haengt an der
+   Fensterhoehe und nicht allein an der Breite. Beide Zeilen bekommen
+   dieselben Spalten, damit die Naht senkrecht durchlaeuft. */
+/* Breiter, als beide Spalten brauchen koennen, wird die Ansicht nicht: was
+   uebrig bleibt, wird Rand. Die Grenze rechnet `sprecherSpalten` aus, weil
+   nur dort steht, wie breit die Folie sein darf. Ein Rand sieht nach Absicht
+   aus; eine Notizkachel mit vierhundert leeren Pixeln sieht nach Fehler aus
+   -- gemessen bei 1920x600 waren 42,7 % der Ansicht Notizkachel, und fast
+   alles davon leer. */
+/* Drei Zeilen, eine Spalte fuer die Folie. Die Folie bekommt die ganze
+   Breite -- sie ist das Groesste und zugleich die Zeichenflaeche --, darunter
+   Notiz und naechster Schritt nebeneinander, darunter die Werkzeugzeile aus
+   Kacheln. */
+/* `position:relative`: der Griff zwischen Folie und Notiz liegt absolut
+   ueber der Naht und nicht in einer eigenen Rasterzeile (siehe
+   `.ts-sp-teiler`). Er braucht den Leib als Bezug, sonst zaehlte er vom
+   Fenster aus und stuende bei jedem Rand woanders. */
+.ts-sp-leib{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,22rem);
+  grid-template-rows:minmax(0,1fr) minmax(0,auto) auto;gap:10px 12px;
+  min-height:0;margin-left:auto;margin-right:auto;width:100%;position:relative}
+/* Die Kachel selbst. Eine Flaeche, ein Rand, eine Marke oben. Mehr ist
+   es nicht, und mehr braucht es nicht: der Abstand zwischen zwei Kacheln
+   trennt sie besser als jede Linie. */
+.ts-sp-kachel{background:var(--sp-kachel);border:1px solid transparent;
+  border-radius:8px;padding:10px 12px;
+  min-width:0;min-height:0;display:flex;flex-direction:column;gap:4px;
+  position:relative;overflow:hidden}
+/* `flex:0 0 auto`: die Marke ist das Erste, was ein Flexkasten schrumpfen
+   wuerde, wenn der Inhalt darunter eine feste Hoehe hat -- gemessen war sie
+   in der Vorschaukachel auf null Pixel zusammengedrueckt, und das Bild lag
+   ueber ihrer Schrift. Eine Beschriftung, die man nicht mehr lesen kann,
+   ist keine. */
+.ts-sp-marke{font-size:14px;
+  color:var(--sp-marke);white-space:nowrap;overflow:hidden;
+  text-overflow:ellipsis;font-weight:600;flex:0 0 auto}
+/* Die grosse Zahl einer Kachel. Sie traegt die Rangordnung, damit nicht
+   vier gleich laute Zahlen nebeneinander stehen und das Auge sich seinen
+   Anker selbst suchen muss. */
+.ts-sp-gross{font-size:clamp(21px,3.4vh,34px);line-height:1.05;
+  font-variant-numeric:tabular-nums;
+  color:var(--sp-satz);font-weight:400}
+/* Steht die Uhr, steht auch ihre Zahl still. Leiser, aber lesbar. */
+.ts-sp-gross[data-laeuft="0"]{color:var(--sp-marke)}
+.ts-sp-uhrkachel[data-uhr="aus"] .ts-sp-gross{color:var(--sp-marke)}
+/* Marke oben, Wert unten. Dazwischen Luft, und die Luft ist die Aussage:
+   eine Kachel liest man von oben nach unten, und unten steht, was zaehlt.
+   In der Kachelzeile besorgt das jetzt das gemeinsame Raster; ausserhalb --
+   in der Folienkachel -- bleibt es beim Rand. */
+.ts-sp-gross{margin-top:auto}
+.ts-sp-uhren .ts-sp-gross,
+.ts-sp-uhren .ts-sp-ziel,
+.ts-sp-uhren .ts-sp-uhrfeld{margin-top:0}
+/* Eine Zahl, die zugleich ein Knopf ist. Sie sieht aus wie ihre drei
+   Nachbarinnen, solange niemand sie anfasst -- die Rangordnung der Zeile
+   soll nicht davon abhaengen, welche Zahl bedienbar ist. Erst der Zeiger,
+   der Umriss beim Ueberfahren und der Fokusring sagen, dass hier etwas
+   geschieht. `align-self:flex-start`, damit der Umriss die Zahl umschliesst
+   und nicht die halbe Kachel. */
+button.ts-sp-knopf{background:none;border:0;padding:2px 6px;margin-left:-6px;
+  font:inherit;font-size:clamp(21px,3.4vh,34px);font-weight:400;
+  font-variant-numeric:tabular-nums;
+  color:inherit;text-align:left;cursor:pointer;border-radius:6px;
+  /* Nach links, damit der Umriss die Zahl umschliesst und nicht die halbe
+     Kachel -- und nach unten, auf die gemeinsame Grundlinie der Zeile. In
+     einem Raster ist `align-self` die *senkrechte* Achse; als der Knopf hier
+     noch `align-self:flex-start` trug, stand er 103 px ueber seinen
+     Nachbarinnen. Gemessen, nicht vermutet. */
+  justify-self:start;align-self:end;line-height:1.05}
+@media (hover:hover){button.ts-sp-knopf:hover{background:var(--sp-ruhig);color:var(--sp-satz)}}
+button.ts-sp-knopf:focus-visible{outline:2px solid var(--sp-marke);
+  outline-offset:1px}
+/* Die zweite Zeile einer Kachel: Zahl zuerst, Wort klein dahinter. */
+.ts-sp-neben{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap;
+  font-variant-numeric:tabular-nums}
+/* Schrumpfen duerfen sie, und wenn es eng wird, hoert das Wort mit einem
+   Auslassungszeichen auf. Vorher stand `nowrap` ohne `min-width:0`: das Paar
+   war breiter als seine Kachel, die Kachel schnitt ab, und in einem
+   stehenden Fenster las man "44:52 REMAININ" -- mitten im Wort, ohne ein
+   Zeichen dafuer, dass da noch etwas fehlt. Die Zahl bleibt ganz; gekuerzt
+   wird das Wort, denn das Wort kann man raten und die Zahl nicht. */
+.ts-sp-paar{display:inline-flex;gap:4px;align-items:baseline;white-space:nowrap;
+  min-width:0;max-width:100%}
+/* Ein Platzhalter steht da, statt zu fehlen: leiser als ein Wert, aber an
+   seinem Platz. So sieht man vom ersten Blick an, was diese Kachel zeigen
+   wird, wenn eine Dauer gesetzt ist. */
+.ts-sp-paar[data-leer="1"]{opacity:.55}
+.ts-sp-paar[data-leer="1"] .ts-sp-klein{color:var(--sp-marke)}
+.ts-sp-paar .ts-sp-klein{flex:0 0 auto}
+.ts-sp-paar .ts-sp-wort{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.ts-sp-klein{font-size:clamp(14px,1.6vh,15px);font-weight:400;color:var(--sp-leise)}
+/* Hinter dem Plan: staerker, nicht bunt. Am Beamer steht davon nichts. */
+.ts-sp-klein[data-lage="zurueck"]{color:var(--sp-satz);font-weight:600}
+.ts-sp-klein[data-lage="vor"]{color:var(--sp-satz)}
+.ts-sp-wort{font-style:normal;font-size:14px;color:var(--sp-marke);font-weight:600}
+/* Ein Balken statt eines weiteren Zahlenpaars: er sagt ohne Wort, wo man
+   steht, und ist damit das zweite Mittel der Rangordnung neben der
+   Schriftgroesse. Er liegt am Fuss seiner Kachel, von Rand zu Rand. */
+.ts-sp-balken{position:absolute;left:0;right:0;bottom:0;height:3px;
+  background:var(--sp-ruhig);overflow:hidden}
+.ts-sp-balken i{display:block;height:100%;background:var(--sp-leise);
+  transition:width .25s ease-out}
+/* Die Zahlkacheln. Vier gleich breite, damit keine sich vordraengt. */
+/* Vier Kacheln, ein Raster. Vorher hatte jede ihr eigenes: `margin-top:auto`
+   schob die Zahl an den Fuss ihrer Kachel, und der Fuss lag je nach Kachel
+   woanders -- die eine trug eine Unterzeile, die andere nicht. Gemessen
+   standen drei verschiedene Grundlinien in einer Zeile, 20 px auseinander,
+   und sobald eine Zieldauer gesetzt war 49 px; die Zielzahl sprang in dem
+   Augenblick um 46 px nach oben. Fuer eine Zeile, deren ganzes Argument
+   "vier gleiche Kacheln" lautet, ist das der teuerste Fehler.
+   `subgrid`: die vier teilen sich jetzt dieselben drei Zeilen -- Marke,
+   Zahl, Unterzeile --, und was die eine hochschiebt, schiebt alle. Die
+   dritte Zeile hat ein Mindestmass, damit auch das nicht mehr passiert:
+   sie steht da, ob eine Unterzeile darin steht oder nicht. */
+.ts-sp-uhren{display:grid;
+  grid-template-rows:auto minmax(0,1fr) minmax(clamp(17px,2.2vh,21px),auto);
+  gap:10px;min-width:0}
+.ts-sp-uhren > .ts-sp-kachel{
+  grid-row:span 3;display:grid;grid-template-rows:subgrid;row-gap:4px;
+  align-items:end}
+/* Marke oben in ihrer Zeile, Unterzeile oben in ihrer -- sonst klebte die
+   Unterzeile am Fuss der Kachel, wo der Balken liegt. */
+.ts-sp-uhren > .ts-sp-kachel > .ts-sp-marke{align-self:start}
+/* Breit: die Unterzeile steht *neben* der Zahl, nicht darunter. Die Kachel
+   wird damit niedriger, die Zahl groesser, und die dritte Rasterzeile
+   braucht ihr Mindestmass nicht mehr -- es steht ja nichts mehr darin.
+   Schmal bleibt alles, wie es war: dort ist die Breite das Knappe. */
+.ts-sp-uhren[data-breit="1"]{
+  grid-template-rows:auto minmax(0,1fr) 0}
+.ts-sp-uhren[data-breit="1"] > .ts-sp-kachel{
+  grid-template-columns:auto minmax(0,1fr);column-gap:10px}
+.ts-sp-uhren[data-breit="1"] > .ts-sp-kachel > .ts-sp-marke{grid-column:1/3}
+/* Mittig in ihrer Zeile statt am Fuss: unten klebte die Zahl an der Kante
+   der Kachel, waehrend oben Luft stand. */
+.ts-sp-uhren[data-breit="1"] > .ts-sp-kachel{padding-bottom:14px}
+.ts-sp-uhren[data-breit="1"] > .ts-sp-kachel > .ts-sp-gross,
+.ts-sp-uhren[data-breit="1"] > .ts-sp-kachel > .ts-sp-ziel,
+.ts-sp-uhren[data-breit="1"] > .ts-sp-kachel > .ts-sp-uhrfeld{
+  grid-column:1;grid-row:2;align-self:end;
+  font-size:clamp(26px,4.6vh,46px)}
+/* Die Unterzeile sitzt auf der Grundlinie der Zahl -- zwei Dinge in einer
+   Zeile, die einander nicht ausweichen. */
+/* Und die Nebeninfos rechts wachsen mit: sie haben in der breiten Kachel
+   Platz, und sie sind das, was man neben der grossen Zahl wirklich liest --
+   wie viel bleibt, und ob man vor oder hinter dem Plan liegt. */
+/* Und sie steht *unten*, wie die Zahl daneben. Mittig gestellt trieb sie
+   auseinander: die Zahl klebte in der linken unteren Ecke, die Unterzeile
+   schwebte rechts auf halber Hoehe, und dazwischen lag eine Diagonale aus
+   nichts. Das Kleine stand dabei hoeher als das Grosse, was die Rangfolge
+   umdreht -- das Auge greift zuerst nach dem, was oben steht. Jetzt haengen
+   beide an derselben unteren Kante und lesen sich als ein Ding. */
+.ts-sp-uhren[data-breit="1"] > .ts-sp-kachel > .ts-sp-neben{
+  grid-column:2;grid-row:2;align-self:end;justify-content:flex-end;
+  flex-direction:column;align-items:flex-start;gap:2px;padding-bottom:2px}
+.ts-sp-uhren[data-breit="1"] .ts-sp-klein{font-size:clamp(16px,2.4vh,24px)}
+.ts-sp-uhren[data-breit="1"] .ts-sp-wort{font-size:clamp(14px,1.5vh,15px)}
+/* Was keine grosse Zahl hat, nimmt beide Spalten: die Werkzeuge und die
+   Wahl der Uhrart. */
+.ts-sp-uhren[data-breit="1"] > .ts-sp-kachel > .ts-sp-uhrart{
+  grid-column:2;grid-row:2;align-self:center;margin-top:0;flex-direction:column}
+.ts-sp-uhren[data-breit="1"] .ts-sp-art{flex:0 1 auto;padding:4px 8px}
+.ts-sp-uhren > .ts-sp-kachel > .ts-sp-neben{align-self:start}
+/* Die Zieldauer ist das einzige Bedienfeld der Ansicht. Frueher sah es
+   aus wie eine Luecke: ein 51 Pixel breiter Kasten mit einer Marke, die
+   niemand las. Jetzt sieht es aus wie das, was es zeigt -- eine Zahl in
+   der Groesse der anderen Zahlen --, und der Kasten erscheint erst beim
+   Hineingehen. */
+.ts-sp-ziel,.ts-sp-uhrfeld{width:2.7em;max-width:100%;background:transparent;border:0;
+  margin-top:auto;
+  border-bottom:1px solid transparent;color:var(--sp-satz);
+  border-radius:0;padding:0;font:inherit;
+  font-size:clamp(21px,3.4vh,34px);font-weight:400;line-height:1.05;
+  font-variant-numeric:tabular-nums}
+.ts-sp-ziel:hover,.ts-sp-uhrfeld:hover{border-bottom-color:var(--sp-rand)}
+/* Ein Strich von einem Pixel war der ganze Fokus. WCAG 2.2 will fuer die
+   Sichtbarkeit des Fokus mindestens zwei -- und am Pult sucht man das Feld
+   nicht mit den Augen, sondern will wissen, ob die Tastatur schon drin ist.
+   Der Umriss dazu, weil er sichtbar bleibt, wenn das Feld auf dem Rand
+   seiner Kachel sitzt. */
+.ts-sp-ziel:focus,.ts-sp-uhrfeld:focus{
+  border-bottom-width:2px;border-bottom-color:var(--sp-satz)}
+/* Nach der Regel darueber und nicht davor: beide wiegen gleich schwer, und
+   bei gleichem Gewicht gewinnt die spaetere. Andersherum stand hier
+   `outline:none`, und der Umriss, den diese Regel gerade setzt, war wieder
+   fort -- gemessen `3px none`. */
+.ts-sp-ziel:focus-visible,.ts-sp-uhrfeld:focus-visible{
+  outline:2px solid var(--sp-marke);outline-offset:2px;border-radius:2px}
+.ts-sp-ziel::placeholder,.ts-sp-uhrfeld::placeholder{color:var(--sp-marke)}
+/* Die Uhr der Klasse. Sie ist die einzige Zahl der Ansicht, auf die
+   ausserhalb des Pults jemand wartet, und sie ist deshalb eine Kachel
+   und keine Pille in der Fusszeile.
+   Vier Zustaende, und sie sehen verschieden aus: aus, laufend, ueberzogen,
+   und blind -- letzteres, wenn kein Vortragsfenster antwortet, denn dann
+   laeuft nirgends eine Uhr und eine Zahl waere gelogen. */
+.ts-sp-uhrkachel[data-uhr="laeuft"] .ts-sp-gross{color:var(--sp-ocker)}
+.ts-sp-uhrkachel[data-uhr="laeuft"] .ts-sp-balken i{background:var(--sp-ocker)}
+/* Die Ueberzeit ist nicht gruen. Gruen heisst ueberall "laeuft gut", und
+   die Wand schlaegt in diesem Augenblick auf die Signalfarbe um: die
+   Klasse sah die Ueberzeit bisher, bevor die Lehrkraft sie sah. Die ganze
+   Kachel faerbt sich, nicht nur die Ziffer -- eine Flaeche sieht man aus
+   dem Augenwinkel, eine Ziffer nicht. */
+.ts-sp-uhrkachel[data-uhr="ueber"]{background:var(--sp-ruhig);
+  border-color:var(--sp-ocker)}
+.ts-sp-uhrkachel[data-uhr="ueber"] .ts-sp-gross,
+.ts-sp-uhrkachel[data-uhr="ueber"] .ts-sp-marke{color:var(--sp-ocker)}
+.ts-sp-uhrkachel[data-uhr="ueber"] .ts-sp-balken{background:transparent}
+.ts-sp-uhrkachel[data-uhr="ueber"] .ts-sp-balken i{background:var(--sp-ocker)}
+.ts-sp-uhrkachel[data-uhr="blind"] .ts-sp-gross{color:var(--sp-ocker)}
+/* Die Kachel der laufenden Folie. Sie ist zugleich die Zeichenflaeche:
+   die Buehne selbst faehrt hierher, statt nachgebaut zu werden. `fit`
+   misst `ts-sp-platz` aus und setzt sie darauf. Deshalb hat der Platz
+   keine eigene Hoehe -- er nimmt, was die Zeile ihm gibt. */
+.ts-sp-buehne{grid-column:1/3;grid-row:1;width:100%}
+.ts-sp-platz{flex:1;min-height:0;min-width:0}
+/* Die Wahl der Uhrart, in der Kachel der Klassenuhr. Zwei Felder, eines
+   gewaehlt -- dieselbe Sprache wie der Werkzeugschalter darunter. */
+.ts-sp-uhrart{display:flex;gap:4px;margin-top:3px}
+.ts-sp-art{flex:1 1 auto;min-width:44px;height:44px;padding:0 6px;border-radius:6px;
+  border:0;background:none;
+  color:var(--sp-marke);cursor:pointer;font-family:inherit;font-size:14px;
+  font-weight:400;touch-action:manipulation;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ts-sp-art[data-an="1"]{background:var(--sp-ruhig);color:var(--sp-satz);font-weight:600}
+.ts-sp-art:focus-visible{outline:2px solid var(--sp-marke);outline-offset:1px}
+/* Die Notiz: das Einzige, was man wirklich liest. Sie bekommt die ganze
+   zweite Spalte statt eines Streifens unter der Folie. */
+.ts-sp-notizkasten{grid-column:1;grid-row:2;overflow:hidden;min-height:5.5em}
+/* Die Marke links, die Schriftgroesse rechts. Die Knoepfe sind so gross, wie
+   ein Finger sie trifft, und machen die Kopfzeile trotzdem nicht hoeher: nach
+   oben reichen sie bis an den Griff in der Fuge, nach unten ueber die erste
+   Zeile der Notiz. Darum die Ebene. */
+.ts-sp-notizkopf{display:flex;align-items:center;gap:4px;flex:0 0 auto;
+  position:relative;z-index:1}
+.ts-sp-notizkopf > .ts-sp-marke{margin-right:auto}
+.ts-sp-notizknopf{flex:0 0 auto;min-width:44px;height:44px;margin:-5px 0 -23px;
+  padding:0 0 18px;border:0;background:none;color:var(--sp-satz);
+  font-family:inherit;font-size:14px;font-weight:600;line-height:1;cursor:pointer;touch-action:manipulation}
+/* Im offenen Textfeld stellen A− und A+ dessen Schrift. */
+.ts-sp-kopf[data-tippt] ~ .ts-sp-leib .ts-sp-notizknopf[data-um]{display:none}
+.ts-sp-notizknopf:hover{color:var(--sp-satz)}
+.ts-sp-notizknopf:focus-visible{outline:2px solid var(--sp-marke);outline-offset:-2px}
+/* Die Zeile bekommt ein Mass. In einem breiten oder flachen Fenster waere
+   die Spalte sonst achthundert Pixel breit, und eine Zeile, die so lang
+   ist, findet man nach dem Umbruch nicht wieder. */
+/* `plaintext`: die Notiz liest in die Richtung ihres ersten Zeichens. Eine
+   persische steht dann rechtsbuendig und von rechts, ohne dass das Pult
+   die Sprache des Decks kennen muesste. */
+.ts-sp-notiz{overflow:auto;line-height:1.4;
+  padding-right:6px;overflow-wrap:break-word;color:var(--sp-satz);flex:1;
+  min-height:0;unicode-bidi:plaintext}
+/* Hochkant liegt die Notiz ueber beide Spalten, und dort braucht die Zeile
+   ihr Mass weiterhin selbst. */
+.ts-sp-leib[data-form="hochkant"] .ts-sp-notiz{max-width:34em}
+/* Kursiv und in der Farbe der Marken: leiser als eine Notiz, aber
+   lesbar. Der alte Wert mass 3,19. */
+.ts-sp-notiz[data-leer]{color:var(--sp-marke);font-style:normal}
+/* Eine Zeile, die am unteren Rand einfach abbricht, liest sich, als waere
+   die Notiz zu Ende. Der Pfeil erscheint nur, wenn wirklich mehr
+   kommt; gerollt wird mit den Pfeiltasten, denn beim Vortrag liegt die
+   Hand nicht auf der Maus. */
+:is(.ts-sp-notizkasten,.ts-sp-loesung,.ts-sp-material)[data-mehr]::after{content:attr(data-mehr);position:absolute;
+  right:6px;bottom:4px;width:24px;height:24px;pointer-events:none;
+  text-align:center;color:var(--sp-satz);font-size:16px;line-height:24px;
+  border-radius:6px;background:var(--sp-ruhig)}
+/* ── Der Griff zwischen Folie und Notiz ────────────────────────────────
+   Wer viel notiert, will die Folie kleiner und die Notiz groesser -- im
+   Vortrag und nicht hier im Stilblatt. Der Griff liegt in der Fuge zwischen
+   den beiden Kacheln.
+
+   Absolut und nicht als eigene Rasterzeile: eine fuenfte Zeile haette jede
+   feste Zeilennummer um eins verschoben -- Notiz, Vorschau, Zahlen,
+   Werkzeugband und dazu die sieben Ueberschreibungen fuer `hochkant` und
+   `notiz="keine"`. Absolut gelegt braucht der Griff dagegen keine einzige
+   formabhaengige Regel: `left:0;right:0` stimmt in beiden Formen, weil die
+   Naht in beiden ueber die volle Breite laeuft. `top` und `height` setzt
+   `sprecherSpalten` aus derselben Zahl, aus der es die Zeile gerechnet hat.
+
+   `touch-action:none`: auf dem Tablet ist der Zug ein Zug und kein Rollen
+   der Seite -- Pointer Events fassen Maus, Stift und Finger in einem.
+   `user-select:none`: ein Zug ueber zwei Kacheln markierte sonst Text.
+
+   Im Druck steht er nicht: `@media print` blendet `#ts-speaker` ganz aus,
+   und der Griff liegt darin. Unter der Uebersicht liegt er ebenfalls --
+   die traegt z-index 90, er 2. */
+.ts-sp-teiler{position:absolute;left:0;right:0;z-index:2;
+  cursor:row-resize;touch-action:none;user-select:none;-webkit-user-select:none}
+/* Zu sehen ist ein Strich in der Mitte der Fuge und nicht die ganze Flaeche:
+   eine Linie quer durch die Ansicht waere lauter als das, was sie trennt.
+   40 px sind breit genug, um als Griff gelesen zu werden, und zu schmal, um
+   als Rahmen zu wirken. */
+/* Mittig ueber `translate` und nicht ueber einen negativen Rand: der Rand
+   muesste beim Breiterwerden mitwandern, und er fuhr in der Ueberblendung
+   nicht mit -- gemessen sprang die Pille beim Anfassen 12 px nach links
+   (Mitte 688 -> 676) und kroch waehrend der 120 ms zurueck. `translate`
+   haelt die Mitte, was immer die Breite tut. */
+.ts-sp-teiler::before{content:"";position:absolute;left:50%;top:50%;
+  width:40px;height:3px;transform:translate(-50%,-50%);border-radius:2px;
+  background:var(--sp-rand);transition:background .12s,width .12s}
+.ts-sp-teiler:hover::before,.ts-sp-teiler[data-zieht]::before{
+  background:var(--sp-marke);width:64px}
+/* Der Fokusring gehoert an den Griff und nicht an den Strich: der Strich ist
+   drei Pixel hoch, ein Ring darum waere nicht zu finden. */
+.ts-sp-teiler:focus-visible{outline:2px solid var(--sp-marke);
+  outline-offset:0;border-radius:3px}
+/* Der naechste Schritt. Eine Kachel neben den vier Zahlen, so hoch wie
+   sie: die Vorschau ist ein Blick und keine zweite Buehne. Das Bild
+   richtet sich nach der Hoehe der Kachel, nicht nach ihrer Breite --
+   sonst waere es in einer flachen Kachel groesser als der Platz. */
+/* Linksbuendig in ihrer Spalte: die Kachel ist nur so breit wie ihr Bild
+   (siehe `vorschauBreite`), und was rechts uebrig bleibt, ist Grund und
+   nicht leere Kachel. */
+/* Kein `justify-self:start` mehr: die Spalte ist jetzt genau so breit, wie
+   das Bild bei dieser Zeilenhoehe sein darf, und die Kachel soll sie fuellen.
+   Mit `start` schrumpfte sie auf ihren Inhalt und blieb bei 131 Pixeln
+   stehen, waehrend daneben die Spalte in voller Breite leer stand. */
+.ts-sp-naechst{grid-column:2;grid-row:2}
+.ts-sp-uhren{grid-column:1/3;grid-row:3}
+/* Ein Rand um die Miniatur. Ohne ihn steht eine helle Folie auf einer
+   hellen Kachel und niemand sieht, wo das Bild anfaengt. */
+/* Maße kommen aus `vorschauBreite`, beide: sonst fuellt `flex:1` die Hoehe
+   der Kachel und die Breite folgt daraus, und wo die Breite gedeckelt wird,
+   stimmt das Verhaeltnis nicht mehr. */
+.ts-sp-vorbild{flex:0 0 auto;min-height:0;align-self:flex-start;
+  border-radius:6px;overflow:hidden;margin-top:4px;
+  box-shadow:0 0 0 1px var(--sp-rand)}
+/* Die Miniatur richtet sich sonst nach ihrer Breite; hier gibt die Kachel
+   die Hoehe vor, und `sprecherSpalten` rechnet die Breite dazu. */
+.ts-sp-vorbild .ts-mini{cursor:default;height:100%;padding-bottom:0}
+/* Kein naechster Schritt mehr: statt eines Bildes die Ansage, in
+   derselben Form, damit die Kachel nicht springt. */
+.ts-sp-ende{position:relative;height:100%;
+  border:1px dashed var(--sp-rand);border-radius:6px}
+.ts-sp-ende span{position:absolute;inset:0;display:flex;align-items:center;
+  justify-content:center;color:var(--sp-marke);font-size:14px;
+  text-align:center;padding:4px}
+/* Die Fusszeile ist Werkzeug, kein Zustand: Stift, Farben, Tasten. Sie
+   steht auf dem Grund und nicht auf einer Kachel -- was man bedient,
+   muss nicht auch noch erhoben sein. */
+.ts-sp-fuss{display:flex;gap:16px;align-items:center;flex-wrap:wrap;
+  color:var(--sp-leise);font-size:14px;padding:0 2px}
+/* ── Der Kopf ──────────────────────────────────────────────────────────────
+   Wo man ist, was der Beamer zeigt, wie spaet es ist. Weicht der Beamer von
+   dieser Folie ab, wird die Mitte zum groessten Knopf der Ansicht: Das ist die
+   eine Lage, die man im Stehen auf einen Blick sehen muss. */
+.ts-sp-kopf{display:flex;align-items:center;gap:10px;height:48px;min-width:0;
+  font-size:16px;font-variant-numeric:tabular-nums}
+#ts-speaker[data-notizort="side"] .ts-sp-kopf{position:absolute;z-index:1;left:12px;right:12px;top:10px}
+.ts-sp-kopfplatz[hidden]{display:none}
+.ts-sp-ort,.ts-sp-kopfzeit{color:var(--sp-marke);white-space:nowrap;flex:none}
+.ts-sp-ort b{color:var(--sp-satz);font-weight:400}
+.ts-sp-saal{flex:1;min-width:0;height:48px;border:0;border-radius:6px;padding:0 8px;
+  display:flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;
+  background:none;color:var(--sp-marke);font-family:inherit;font-size:16px;font-weight:400;
+  touch-action:manipulation}
+.ts-sp-saal span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.ts-sp-saal[data-an]{background:var(--sp-ocker);color:var(--sp-ocker-satz);font-weight:600;cursor:pointer}
+.ts-sp-kopfzeiten{display:flex;align-items:center;gap:14px;flex:none}
+.ts-sp-kopfzeiten:empty,.ts-sp-kopf .ts-sp-fertig,.ts-sp-kopf[data-tippt] .ts-sp-kopfzeiten{display:none}
+.ts-sp-kopf[data-tippt] .ts-sp-fertig{display:inline-flex;font-weight:600}
+/* Darunter sagen die Kacheln, wo man ist und wie spaet es ist. */
+#ts-speaker[data-notizort="below"]:not([data-flach]) :is(.ts-sp-ort,.ts-sp-kopfzeit){display:none}
+@media (max-width:1000px){
+  .ts-sp-saal[data-an] span{white-space:normal;font-size:15px;line-height:19px;max-height:38px}
+}
+/* Die Klassenuhr und die Vortragszeiten, flach in einer Zeile. */
+.ts-sp-kopfzeiten > .ts-sp-kachel{flex-direction:row;align-items:center;gap:8px;padding:0;
+  background:none;border:0;border-radius:0;overflow:visible;white-space:nowrap}
+.ts-sp-kopfzeiten :is(.ts-sp-gross,button.ts-sp-knopf,.ts-sp-ziel,.ts-sp-uhrfeld){
+  font-size:21px;line-height:26px;margin:0;align-self:center}
+.ts-sp-kopfzeiten button.ts-sp-knopf{height:48px;padding:0 6px}
+.ts-sp-kopfzeiten :is(.ts-sp-ziel,.ts-sp-uhrfeld){width:2.4em;height:44px}
+.ts-sp-kopfzeiten .ts-sp-marke{font-weight:400;max-width:none;overflow:visible}
+.ts-sp-kopfzeiten :is(.ts-sp-neben,.ts-sp-uhrart){flex-wrap:nowrap;margin:0}
+.ts-sp-kopfzeiten :is(.ts-sp-balken,.ts-sp-wanduhr,.ts-sp-paar[data-leer="1"],
+  .ts-sp-uhrkachel > .ts-sp-marke){display:none}
+.ts-sp-kopfzeiten .ts-sp-uhrkachel[data-uhr="aus"]:not([data-feld],[data-plan]){display:none}
+.ts-sp-kopfzeiten .ts-sp-uhrkachel[data-uhr="aus"] .ts-sp-knopf,
+.ts-sp-kopfzeiten .ts-sp-uhrkachel:not([data-feld]) .ts-sp-uhrart{display:none}
+.ts-sp-kopfzeiten .ts-sp-uhrkachel .ts-sp-knopf{font-weight:600}
+.ts-sp-kopfzeiten .ts-sp-art{padding:0 10px;height:44px}
+/* Steht der Beamer auf schwarz, sieht die Klasse auch die Uhr nicht. */
+html[data-ts-saal="schwarz"] .ts-sp-uhrkachel .ts-sp-gross{color:var(--sp-satz)}
+.ts-sp-uhrkachel :is(.ts-sp-uhrplan,.ts-sp-uhrauf),.ts-sp-uhren :is(.ts-sp-uhrlos,.ts-sp-uhrkachel > .ts-sp-zeichen),
+.ts-sp-uhrkachel:is([data-uhr="aus"],[data-feld]) > .ts-sp-zeichen{display:none}
+/* Vor den Ziffern haelt eine leere Spalte Platz fuer das Minus. */
+.ts-sp-kopfzeiten .ts-sp-uhrkachel{color:var(--sp-ocker)}
+.ts-sp-kopfzeiten .ts-sp-uhrkachel > .ts-sp-zeichen{margin-right:-14px;
+  position:relative;z-index:1;pointer-events:none}
+html[data-ts-saal="schwarz"] .ts-sp-uhrkachel{color:var(--sp-satz)}
+.ts-sp-kopfzeiten input{appearance:textfield;-moz-appearance:textfield}
+.ts-sp-kopfzeiten input::-webkit-inner-spin-button{appearance:none;-webkit-appearance:none}
+.ts-sp-kopfzeiten .ts-sp-uhrkachel[data-uhr="aus"][data-plan]:not([data-feld]) .ts-sp-uhrplan,
+.ts-sp-kopfzeiten .ts-sp-uhrkachel[data-auf] .ts-sp-uhrauf{display:flex;gap:10px;order:-1}
+.ts-sp-kopfzeiten .ts-sp-uhrplan{gap:6px!important}
+/* Zugedeckt sieht die Klasse nichts mehr: Die Folie wird dunkel, ihr Rand ist
+   der des Knopfes darueber. Was daraufsteht, bleibt zu lesen. */
+@media screen{html[data-ts-saal="schwarz"][data-ts-rolle="speaker"] #ts-stage::after{content:"";
+  position:absolute;inset:0;z-index:90;background:rgba(0,0,0,.65);pointer-events:none;
+  box-shadow:inset 0 0 0 2px var(--sp-ocker)}}
+
+/* ── Die Leiste ────────────────────────────────────────────────────────────
+   Eine durchgehende Flaeche. Aussen die Pfeile, innen vier Knoepfe, daneben die
+   Palette, solange der Stift gilt, und der Objektplatz. Ihre Hoehe `--fh` setzt
+   `leisteStellen`. */
+.ts-sp-leib > .ts-sp-werkzeugleiste{grid-column:1/3;grid-row:4;padding:0;gap:0;border:0;justify-content:flex-end;
+  background:var(--sp-kachel);-webkit-user-select:none;user-select:none}
+.ts-sp-werkzeugleiste > .ts-sp-marke{display:none}
+.ts-sp-werkzeug[data-knapp] .ts-sp-objektteil > span{display:none}
+.ts-sp-werkzeug,.ts-sp-zusatzzeile{display:flex;align-items:center;gap:10px;min-width:0}
+.ts-sp-werkzeug{height:var(--fh);flex:none}
+.ts-sp-zusatzzeile{height:60px;margin-bottom:10px;flex:none}
+.ts-sp-zusatzzeile[hidden]{display:none}
+.ts-sp-zeichen{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;
+  stroke-linecap:round;stroke-linejoin:round}
+:is(.ts-sp-saal,.ts-sp-kn,.ts-sp-lsgkopf,.ts-sp-lsgknopf,.ts-sp-mehrpunkt,.ts-sp-uhrkachel) .ts-sp-zeichen{
+  width:20px;height:20px;stroke-width:1.8}
+.ts-sp-werkzeugleiste button{border:0;background:none;cursor:pointer;font-family:inherit;
+  touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.ts-sp-werkzeugleiste button:active{opacity:.55}
+.ts-sp-bl,.ts-sp-wz{position:relative;isolation:isolate;height:100%;padding:0;flex:none}
+:is(.ts-sp-bl,.ts-sp-wz)::before{content:"";position:absolute;inset:6px 3px;border-radius:6px;z-index:-1}
+.ts-sp-bl{display:grid;place-items:center;color:var(--sp-satz);width:110px}
+.ts-sp-bl span{display:none}
+.ts-sp-bl .ts-sp-zeichen{width:32px;height:32px;stroke-width:1.8}
+.ts-sp-weiter{width:150px;margin-left:auto}
+.ts-sp-weiter::before{background:var(--sp-weiter);inset:6px}
+.ts-sp-wahl{display:flex;gap:6px;height:100%;flex:none}
+.ts-sp-wz{width:74px;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:4px;color:var(--sp-leise);font-size:14px;line-height:16px;font-weight:400}
+@media (max-height:759px){.ts-sp-wz{gap:1px}}
+@media (max-height:520px){.ts-sp-bl{width:76px} .ts-sp-weiter{width:110px} .ts-sp-wz{gap:0;width:66px} .ts-sp-wz .ts-sp-zeichen{width:20px;height:20px}}
+.ts-sp-wz[data-an="1"]{color:var(--sp-satz);font-weight:600}
+.ts-sp-wz[data-an="1"]::before{background:var(--sp-ruhig)}
+.ts-sp-schwarz[data-an="1"]{color:var(--sp-ocker)}
+.ts-sp-palette{display:flex;gap:3px;align-items:center;height:60px;max-height:100%;padding:0 6px;
+  flex:none;position:relative}
+.ts-sp-werkzeug > .ts-sp-palette::before{content:"";position:absolute;left:-2px;top:12px;bottom:12px;
+  width:1px;background:var(--sp-rand)}
+:is(.ts-sp-tupf,.ts-sp-tat){width:44px;height:48px;max-height:100%;padding:0;display:grid;
+  place-items:center;border-radius:6px;color:var(--sp-leise);flex:none}
+:is(.ts-sp-tat,.ts-sp-tupf) span:empty{display:none}
+/* Jeder Tupfen traegt eine Kante, auch der fast weisse auf der hellen und der
+   schwarze auf der dunklen Leiste. Gewaehlt traegt er einen Ring, von ihm durch
+   einen Spalt in der Farbe der Leiste getrennt; so steht der Ring auf jeder
+   Farbe, auch auf der, die er selbst hat. */
+.ts-sp-tupf::before{content:"";width:24px;height:24px;border-radius:50%;background:var(--tupf);
+  box-shadow:0 0 0 1px var(--sp-marke)}
+.ts-sp-tupf[data-an]::before{box-shadow:0 0 0 3px var(--sp-kachel),0 0 0 5px var(--sp-satz)}
+.ts-sp-tat[data-an="1"]{background:var(--sp-ruhig)!important;color:var(--sp-satz)}
+.ts-sp-werkzeugleiste button:focus-visible,.ts-sp-saal:focus-visible{
+  outline:2px solid var(--sp-satz);outline-offset:-2px}
+.ts-sp-objekt{margin-left:auto;display:flex;align-items:center;min-width:0;flex:none;max-width:100%}
+.ts-sp-werkzeug > .ts-sp-objekt + .ts-sp-weiter{margin-left:0}
+.ts-sp-werkzeug > .ts-sp-objekt[hidden] + .ts-sp-weiter{margin-left:auto}
+.ts-sp-objekt[hidden],.ts-sp-objektteil[hidden]{display:none}
+.ts-sp-objektteil{display:flex;align-items:center;gap:8px;font-size:16px;color:var(--sp-marke);
+  white-space:nowrap;min-width:0}
+.ts-sp-zusatzzeile .ts-sp-objekt{flex:0 1 auto;padding-right:6px}
+.ts-sp-werkzeugleiste .ts-sp-objektteil .ts-sp-kn{background:var(--sp-ruhig)}
+/* Der Teil zu Luecken oder Tafel haelt Abstand von „Weiter“. */
+.ts-sp-werkzeug .ts-sp-objektteil{padding-right:16px}
+.ts-sp-seg{display:flex;align-items:center;border-radius:6px;background:var(--sp-ruhig)}
+.ts-sp-werkzeugleiste .ts-sp-seg .ts-sp-kn{position:relative;background:none;padding:0 12px}
+.ts-sp-seg .ts-sp-kn[data-an]{font-weight:600}
+.ts-sp-seg .ts-sp-kn[data-an]::after{content:"";position:absolute;left:50%;bottom:5px;width:20px;height:3px;
+  margin-left:-10px;border-radius:2px;background:currentColor}
+/* Ocker nur, solange der Saal es wirklich sieht. */
+html[data-ts-saal=""] .ts-sp-saalseg .ts-sp-kn[data-an]::after{background:var(--sp-ocker)}
+/* Wo es nicht fuer Woerter reicht: Zeichen, und Schliessen tun der
+   Knopf „Tafel“ und Weiter. */
+.ts-sp-grund .ts-sp-zeichen,.ts-sp-werkzeugleiste [data-knapp] .ts-sp-objektteil :is([data-weg],.ts-sp-grund span){display:none}
+.ts-sp-werkzeugleiste [data-knapp] .ts-sp-grund .ts-sp-zeichen{display:block}
+.ts-sp-werkzeugleiste [data-knapp] .ts-sp-grund .ts-sp-kn.ts-sp-kn{padding:0;width:44px;min-width:0}
+.ts-sp-werkzeug[data-knapp] .ts-sp-objektteil{gap:4px;padding-right:8px}
+.ts-sp-werkzeug[data-knapp] .ts-sp-objektteil > .ts-sp-kn{padding:0 4px}
+.ts-sp-werkzeug[data-knapp] .ts-sp-saalseg.ts-sp-saalseg .ts-sp-kn{padding:0;min-width:44px}
+.ts-sp-tafelnr>span{text-align:center;line-height:16px}
+.ts-sp-tafelnr small{display:block;font-size:12px;line-height:14px}
+/* Auf dem iPad quer stehen sieben Farbknoepfe und drei Luecken in einer Zeile,
+   sonst gaebe die Vorschau Platz her. Immer so schmal, damit nichts wandert. */
+@media (max-width:1300px) and (min-height:521px){
+  [data-form="quer"] .ts-sp-bl{width:84px} [data-form="quer"] .ts-sp-weiter{width:126px}
+  [data-form="quer"] .ts-sp-wz{width:68px} [data-form="quer"] .ts-sp-palette{gap:0}
+}
+/* Im flachen Fenster naehme eine zweite Zeile der Folie den Platz. */
+@media (max-width:900px) and (max-height:520px){
+  [data-form="quer"] .ts-sp-bl{width:60px} [data-form="quer"] .ts-sp-weiter{width:90px}
+  [data-form="quer"] .ts-sp-wz{width:60px} [data-form="quer"] .ts-sp-palette{gap:0}
+}
+.ts-sp-werkzeugleiste[data-form="hoch"] .ts-sp-zurueck{width:120px;margin-right:auto}
+.ts-sp-werkzeugleiste[data-form="hoch"] .ts-sp-weiter{width:180px;margin-left:auto}
+#ts-speaker[data-app] .ts-sp-bl{display:none}
+@media (max-width:620px){
+  .ts-sp-werkzeugleiste .ts-sp-bl.ts-sp-bl{width:64px}
+  .ts-sp-weiter.ts-sp-bl{flex:1 1 64px;max-width:150px}
+  .ts-sp-wz{width:62px}
+  .ts-sp-werkzeug{gap:4px}
+}
+
+/* ── "Mehr" und alle Tasten ────────────────────────────────────────────────
+   Ueber der Notiz, nicht ueber der Folie. Haarlinien trennen, kein Schatten. */
+.ts-sp-mehr,.ts-sp-tafel{position:fixed;z-index:78;box-sizing:border-box;padding:12px;overflow:auto;
+  display:flex;flex-direction:column;gap:6px;border-radius:8px;border:1px solid var(--sp-rand);
+  background:var(--sp-tafel);color:var(--sp-satz);
+  font:15px/1.35 -apple-system,system-ui,"Helvetica Neue",Helvetica,Arial,sans-serif;
+  -webkit-user-select:none;user-select:none}
+:is(.ts-sp-mehr,.ts-sp-tafel) h4{margin:0;padding:4px 12px 0;font-size:14px;font-weight:400;color:var(--sp-marke)}
+.ts-sp-mehrgruppe{display:grid;grid-template-columns:1fr 1fr;gap:1px;flex:none;overflow:hidden;
+  border-radius:6px;background:var(--sp-rand)}
+.ts-sp-mehrpunkt{display:flex;align-items:center;gap:10px;height:48px;min-width:0;padding:0 12px;border:0;
+  background:var(--sp-tafel-zeile);color:var(--sp-satz);font:inherit;text-align:left;cursor:pointer;
+  touch-action:manipulation}
+.ts-sp-mehrpunkt:last-child:nth-child(odd){grid-column:1/-1}
+.ts-sp-mehrpunkt span{flex:1;min-width:0;max-height:2.4em;line-height:1.2;overflow:hidden}
+.ts-sp-mehrpunkt .ts-sp-zeichen{color:var(--sp-marke)}
+.ts-sp-mehrpunkt span ~ .ts-sp-zeichen{color:var(--sp-satz)}
+.ts-sp-mehrpunkt kbd{font:inherit;font-size:14px;color:var(--sp-marke)}
+.ts-sp-mehrpunkt:active{opacity:.55}
+.ts-sp-mehrpunkt:focus-visible{outline:2px solid var(--sp-satz);outline-offset:-2px}
+.ts-sp-tafel{left:10px;right:10px;top:62px}
+.ts-sp-tafelkopf{display:flex;align-items:center;flex:none;padding-left:12px;font-size:16px}
+.ts-sp-tafelkopf b{flex:1;font-weight:600}
+.ts-sp-tafelleib{columns:300px;column-gap:24px}
+.ts-sp-tafelleib > div{break-inside:avoid;padding-bottom:10px}
+.ts-sp-tafelzeile{display:grid;grid-template-columns:8em 1fr;gap:10px;align-items:center;
+  padding:5px 12px;border-bottom:1px solid var(--sp-rand);font-size:16px}
+.ts-sp-tafelzeile > :first-child{display:flex;gap:4px}
+/* Die Farbauswahl hinter „+“, ueber der Leiste. Das Farbfeld des Systems liegt
+   durchsichtig ueber seiner ganzen Zeile: So trifft es der Finger selbst, und auf
+   dem iPad haengt der Farbwaehler am richtigen Ort. */
+.ts-sp-farbwahl{position:fixed;z-index:78;box-sizing:border-box;width:308px;padding:12px;border-radius:8px;
+  border:1px solid var(--sp-rand);background:var(--sp-tafel);color:var(--sp-satz);
+  font:15px/1.35 -apple-system,system-ui,"Helvetica Neue",Helvetica,Arial,sans-serif;
+  -webkit-user-select:none;user-select:none}
+.ts-sp-farbreihe{display:flex;justify-content:space-between;margin-bottom:8px}
+.ts-sp-farbwahl .ts-sp-tupf{border:0;background:none;cursor:pointer;touch-action:manipulation}
+.ts-sp-farbwahl .ts-sp-tupf[data-an]::before{box-shadow:0 0 0 3px var(--sp-tafel),0 0 0 5px var(--sp-satz)}
+.ts-sp-farbwahl .ts-sp-tupf:focus-visible{outline:2px solid var(--sp-satz);outline-offset:-2px}
+.ts-sp-farbwahl .ts-sp-mehrgruppe{grid-template-columns:1fr}
+.ts-sp-farbeigen{position:relative}
+.ts-sp-farbeigen input{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;border:0;opacity:0;
+  cursor:pointer;touch-action:manipulation}
+.ts-sp-farbeigen:focus-within{outline:2px solid var(--sp-satz);outline-offset:-2px}
+/* Unter der Folie ist der Streifen flach: Gruppen nebeneinander. */
+.ts-sp-mehr[data-flach]{display:grid;grid-auto-flow:column;grid-template-columns:var(--gruppen);
+  grid-template-rows:auto auto;align-content:start;gap:4px 10px}
+.ts-sp-mehr[data-flach] .ts-sp-mehrgruppe{align-content:start;background:none}
+.ts-sp-mehr[data-flach] .ts-sp-mehrgruppe[data-schmal]{grid-template-columns:1fr}
+/* So viele Spalten wie *sichtbare* Kacheln -- `--ts-n` setzt
+   `pultSichtbarkeit`. Eine einzelne Klassenuhr fuellt damit die Zeile,
+   statt ein Viertel davon zu belegen und drei leere Viertel stehen zu
+   lassen. */
+.ts-sp-uhren{grid-template-columns:repeat(var(--ts-n,4),minmax(0,1fr))}
+/* Schmal stapeln sich die Zahlen zu zweit. Vier nebeneinander sind bei
+   560 px Fenster je 130 px breit; darin steht die Marke "TARGET (MIN)"
+   nicht mehr, und die Unterzeile rutscht unter die Zahl. Zu zweit sind es
+   265 px -- die Marke passt, die Unterzeile steht wieder neben der Zahl,
+   und die Kachel ist dabei sogar niedriger (85 statt 125 px). */
+/* Mit weniger als drei Kacheln gibt es nichts zu stapeln: eine oder zwei
+   stehen nebeneinander (`--ts-n-schmal`). */
+.ts-sp-leib[data-wz="schmal"] .ts-sp-uhren{
+  grid-template-columns:repeat(var(--ts-n-schmal,2),minmax(0,1fr))}
+/* Drei Kacheln zu zweit: die dritte allein in der zweiten Reihe nimmt
+   deren ganze Breite, statt eine leere Zelle neben sich zu lassen
+   (`data-allein` setzt `pultSichtbarkeit`). */
+.ts-sp-leib[data-wz="schmal"] .ts-sp-uhren > [data-allein]{grid-column:1/-1}
+html[data-ts-rolle="speaker"][data-ts-modus="radier"] #ts-stage{cursor:cell}
+/* Tastenkappen. Eine Taste sieht aus wie eine Taste: eine kleine Flaeche mit
+   Rand und einer staerkeren Kante unten, die sie ein Stueck heraushebt.
+   Daneben steht in gewoehnlicher Schrift, was sie tut -- der Unterschied
+   zwischen Griff und Wirkung ist damit zu sehen, ohne dass ihn jemand
+   erklaeren muss. */
+/* Eine Gruppe ist ein eigener Kasten: Blättern, Saal, Zeit, Zeichnen,
+   Ansicht. Zweiundzwanzig Tasten in einer Reihe sind eine Liste; fuenf
+   Kaesten mit vier bis fuenf Tasten sind eine Ordnung, und man findet die
+   gesuchte, weil man weiss, wonach sie riecht. */
+.ts-sp-gruppe{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;
+  padding:2px 8px;border:1px solid var(--sp-rand);border-radius:6px;
+  background:var(--sp-grund)}
+.ts-sp-gruppe-name{font-size:14px;font-weight:600;color:var(--sp-marke);white-space:nowrap}
+.ts-sp-taste-paar{display:inline-flex;align-items:center;gap:2px;
+  white-space:nowrap;cursor:help}
+.ts-sp-kappe{display:inline-flex;align-items:center;justify-content:center;
+  min-width:1.35em;height:1.5em;padding:0 .34em;border-radius:4px;
+  border:1px solid var(--sp-rand);border-bottom-width:2px;
+  background:var(--sp-kachel);color:var(--sp-satz);
+  font-family:inherit;font-size:14px;font-weight:600;line-height:1}
+/* Die Leiste bricht um, statt abzuschneiden: es sollen *alle* Tasten
+   dastehen, nicht die ersten, die hineinpassen. */
+/* Linksbuendig und ueber die ganze Breite. Rechtsbuendig riss die zweite
+   Zeile links ein Loch auf, weil die Gruppen verschieden breit sind -- eine
+   Leiste, die von rechts nach links ausfranst, liest sich gegen die
+   Leserichtung. Und die Gruppen fuellen die Zeile aus: was am Ende einer
+   Zeile keinen Platz mehr hat, faellt geschlossen in die naechste, statt
+   sich zu teilen. */
+.ts-sp-hilfe{flex:1 1 100%;line-height:1.6;font-size:14px;
+  color:var(--sp-leise);min-width:0;display:flex;flex-wrap:wrap;
+  justify-content:flex-start;align-content:flex-start;gap:4px 10px}
+.ts-sp-gruppe{flex:0 1 auto}
+/* Hochkant: in einem schmalen oder stehenden Fenster nebeneinander zu
+   stellen hiesse, beides unbrauchbar zu machen. Die Folie legt sich quer
+   ueber beide Spalten, die Notiz darunter, die Kacheln zuletzt.
+   Ausgerechnet wird die Form in `sprecherSpalten`, aus dem Ergebnis und
+   nicht aus dem Seitenverhaeltnis: es zaehlt, ob die Folie die groesste
+   Flaeche der Ansicht bleibt. */
+/* Hochkant liegt alles ohnehin uebereinander; die Notiz nimmt beide
+   Spalten, die Vorschau ruecken wir neben sie. */
+.ts-sp-leib[data-form="hochkant"] .ts-sp-notizkasten{grid-column:1/3;grid-row:2}
+.ts-sp-leib[data-form="hochkant"] .ts-sp-naechst{grid-column:1/3;grid-row:3}
+.ts-sp-leib[data-form="hochkant"] .ts-sp-uhren{grid-column:1/3;grid-row:4}
+.ts-sp-leib[data-form="hochkant"]{
+  grid-template-rows:auto minmax(0,1fr) auto auto}
+/* Ein Deck, das auf keiner Folie eine Notiz traegt, bekommt keine
+   Notizkachel: ein Viertel der Ansicht fuer die zwei Woerter "no note".
+   Fuer das ganze Deck entschieden, nicht je Folie -- eine Buehne, die beim
+   Blaettern die Groesse wechselt, waere schlimmer als der leere Platz. */
+.ts-sp-leib[data-notiz="keine"] .ts-sp-notizkasten{display:none}
+.ts-sp-leib[data-notiz="keine"] .ts-sp-buehne{grid-column:1/3}
+.ts-sp-leib[data-notiz="keine"][data-form="hochkant"]{
+  grid-template-rows:minmax(0,1fr) auto}
+.ts-sp-leib[data-notiz="keine"][data-form="hochkant"] .ts-sp-uhren,
+.ts-sp-leib[data-notiz="keine"][data-form="hochkant"] .ts-sp-naechst{grid-row:2}
+/* Ein Rednerpult-Rechner kann klein sein. Dann ruecken die Kacheln
+   zusammen, statt einander hinauszudraengen. */
+@media (max-width:1100px){
+  .ts-sp-kachel{padding:8px 10px;border-radius:8px;gap:2px}
+  .ts-sp-uhren{gap:6px}
+  .ts-sp-leib{gap:8px 10px}
+  .ts-sp-marke,.ts-sp-wort{font-size:14px}
+  .ts-sp-neben{gap:8px}
+  .ts-sp-hilfe{font-size:14px}
+}
+/* In einem ganz flachen Fenster nimmt die Folie, was die Abstaende hergeben:
+   Mit 14 px Schrift in den Kacheln bliebe ihr sonst kein Platz. */
+@media (max-height:520px){
+  html[data-ts-rolle="speaker"] #ts-speaker{padding:5px 8px 4px;row-gap:4px}
+  .ts-sp-leib{row-gap:5px}
+  .ts-sp-kachel{padding:4px 10px}
+  .ts-sp-uhren > .ts-sp-kachel{row-gap:0}
+  .ts-sp-hilfe{line-height:1.3}
+}
+/* Blacking out: the hall goes dark, in the talk window. The counterpart to
+   freezing, which does not sit here but in `fernGoto`, where the step
+   arrives that the talk then does not show. Without the attribute this
+   block costs nothing. */
+html[data-ts-schwarz="1"],html[data-ts-schwarz="1"] body{background:#000}
+html[data-ts-schwarz="1"] #ts-stage > :not(#ts-clock),html[data-ts-schwarz="1"] #ts-chrome,
+html[data-ts-schwarz="1"] #ts-fly,html[data-ts-schwarz="1"] #ts-ink,
+html[data-ts-schwarz="1"] #ts-punkt,
+/* Und die Vollbilduhr dazu. Ohne diese Nennung blieb sie bei `b` voll
+   stehen -- gemessen: die Buehne war weg, die Ziffern nicht. Wer schwarz
+   drueckt, will die Folie nicht sehen. Schwarz gewinnt.
+
+   Die ANGEHEFTETE Uhr ist davon ausgenommen, und das ist eine Umkehr der
+   Regel von damals. Sie ist keine Folie, sondern das Instrument der Klasse,
+   die gerade arbeitet: wer waehrend einer Gruppenarbeit `b` drueckt, nimmt
+   der Klasse die Ablenkung und nicht ihre Zeit. Mit den Zifferntasten ist
+   genau das der haeufige Fall geworden -- vorher verschwand die Uhr
+   lautlos und kam beim Aufhellen mit veraenderter Zahl zurueck. */
+html[data-ts-schwarz="1"] #ts-clock:not([data-art="fest"]){opacity:0}
+/* Was nur auf Papier steht (`druckVor`): die Striche einer Folie und am Ende
+   die Seiten fuer das, was im Deck keinen Platz hat. Am Schirm bleibt es
+   unsichtbar, die Seiten aber messbar: dort wird umbrochen. */
+.ts-drucktinte{display:none}
+.ts-druckrest{width:var(--ts-druck-b);height:calc(var(--ts-druck-h) - .5pt);right:auto;bottom:auto;
+  overflow:hidden;padding:30pt 36pt;background:#fff;color:#16181d;font-size:13pt;line-height:1.4}
+.ts-druckrest h2{margin:0 0 14pt;font-size:11pt;font-weight:600;color:#5b6270}
+.ts-druckrest p{margin:0;min-height:.7em;white-space:pre-wrap;overflow-wrap:anywhere}
+@media print{
+  html,body{overflow:visible;background:#fff;height:auto;margin:0;width:var(--ts-druck-b)}
+  /* Nichts als die Folien, was immer sonst im Dokument liegt: ein einziger
+     Kasten dahinter ergab eine Leerseite. */
+  body>*:not(#ts-stage),#ts-stage>*:not(.ts-slide){display:none!important}
+  #ts-stage{position:static;width:var(--ts-druck-b)!important;height:auto!important}
+  /* Ein halber Punkt Luft: auf den Punkt genau rundet der Browser manchmal
+     auf und schiebt den Rest auf ein Blatt fuer sich. */
+  .ts-slide{position:relative;visibility:visible!important;opacity:1!important;overflow:hidden;
+    break-after:page;break-inside:avoid;width:var(--ts-druck-b)!important;
+    height:calc(var(--ts-druck-h) - .5pt)!important}
+  .ts-slide:last-of-type,.ts-slide[data-druck="letzte"]{break-after:auto}
+  .ts-el{opacity:1!important;visibility:visible!important}
+  /* Was im letzten Schritt nicht dasteht, etwa die frueheren Fassungen von
+     `alternatives`, die sonst uebereinander laegen. */
+  .ts-el[data-druck="aus"],.ts-el[data-druck="aus"] *{visibility:hidden!important}
+  .ts-slide[data-druck="aus"]{display:none!important}
+  .ts-drucktinte{display:block;position:absolute;left:0;top:0;z-index:50;
+    width:var(--ts-druck-b);height:var(--ts-druck-h)}
+  /* Im Textfeld der gesetzte Text, nicht das offene Feld. */
+  .ts-tb-feld,.ts-tb-leiste,.ts-ad-nr,.ts-gap-nr{display:none!important}
+  .ts-textbox[data-offen] .ts-tb-ansicht{visibility:visible!important}
+  /* Ein Schatten macht aus dem Strich auf Papier ein Bild. */
+  .ts-fltinte{filter:none!important}
+  .ts-tb-ansicht{overflow:hidden}
+  /* Auf Papier gibt es keine Kamera. Die Druckansicht setzt jede Folie auf
+     ihr eigenes Blatt, und eine Folie, die der Vortrag zuletzt herangefahren
+     hatte, traegt ihre Verschiebung sonst mit aufs Blatt -- die haelfte des
+     Bildes waere weg. Sie steht vollstaendig da, wie im Handout. */
+  .ts-bg,.ts-ov{transform:none!important}
+  /* `#ts-clock` steht mit in dieser Liste, sonst laege eine schwarze
+     Countdown-Seite im Handout -- gemessen. Auf Papier gibt es keine
+     Pause, die zu Ende geht. `#ts-fortschritt` ebenso: jedes Blatt traegt
+     seine Leiste im Druck-Chrome, und die der Buehne lag sonst mit dem
+     Stand der Folie, auf der der Vortrag gerade war, ueber Blatt eins. */
+  #ts-overview,#ts-hint,#ts-fly,#ts-einladung,#ts-chrome,#ts-fortschritt,#ts-ink,#ts-punkt,
+  #ts-clock,#ts-speaker,.ts-sp-blatt,.ts-sp-mehr,.ts-sp-tafel,.ts-sp-farbwahl{display:none!important}
+  /* Printing produces the same thing from both windows. The speaker
+     view's rules are more specific than the print rule above and would
+     otherwise override it: the stage would stay small, nailed to its
+     place, and invisible while blacked out. */
+  html[data-ts-rolle="speaker"] #ts-stage,html[data-ts-schwarz="1"] #ts-stage{
+    position:static;inset:auto;margin:0;width:var(--ts-druck-b)!important;
+    height:auto!important;opacity:1;z-index:auto;box-shadow:none}
+  .ts-chromep{display:block;position:absolute;inset:0;z-index:4}
+}
+
+/* User-controlled presenter layout. */
+.ts-sp-hilfe[hidden],.ts-sp-teiler[hidden],.ts-sp-medien[hidden]{display:none}
+.ts-sp-spaltenteiler{right:auto;cursor:col-resize}
+.ts-sp-spaltenteiler::before{width:3px;height:40px}
+.ts-sp-spaltenteiler:hover::before,.ts-sp-spaltenteiler[data-zieht]::before{width:3px;height:64px}
+/* Media sits in the object slot of the toolbar. */
+.ts-sp-medien{display:flex;gap:16px;min-width:0;overflow-x:auto}
+.ts-sp-medien[hidden]{display:none}
+.ts-sp-medium{display:flex;align-items:center;gap:8px;flex:none}
+.ts-sp-medium .ts-sp-wzgruppe-name{max-width:9em;overflow:hidden;text-overflow:ellipsis;
+  font-size:14px;color:var(--sp-marke)}
+.ts-sp-werkzeug .ts-sp-medium .ts-sp-wzgruppe-name{display:none}
+.ts-sp-medium .ts-sp-tat{font-size:16px}
+.ts-sp-medium output{font-size:14px;font-variant-numeric:tabular-nums;
+  color:var(--sp-leise);white-space:nowrap}
+.ts-sp-medium[data-status="1"] output{white-space:normal;max-width:14em}
+.ts-sp-medium input[type="range"]{appearance:none;-webkit-appearance:none;
+  width:150px;flex:none;height:44px;margin:0;padding:0;cursor:pointer;
+  touch-action:none;user-select:none;
+  background:transparent;border:0;border-radius:3px;color:var(--sp-satz)}
+.ts-sp-medium input[type="range"]::-webkit-slider-runnable-track{
+  height:4px;border-radius:2px;background:linear-gradient(to right,
+  var(--sp-marke) var(--media-progress,0%),var(--sp-rand) var(--media-progress,0%))}
+.ts-sp-medium input[type="range"]::-webkit-slider-thumb{
+  appearance:none;-webkit-appearance:none;width:10px;height:10px;
+  margin-top:-3px;border-radius:50%;border:0;background:var(--sp-satz)}
+.ts-sp-medium input[type="range"]::-moz-range-track{
+  height:4px;border-radius:2px;background:var(--sp-rand)}
+.ts-sp-medium input[type="range"]::-moz-range-progress{
+  height:4px;border-radius:2px;background:var(--sp-marke)}
+.ts-sp-medium input[type="range"]::-moz-range-thumb{
+  width:10px;height:10px;border-radius:50%;border:0;background:var(--sp-satz)}
+.ts-sp-medium input:focus-visible{outline:2px solid var(--sp-marke);outline-offset:2px}
+.ts-sp-medium input:disabled,.ts-sp-medium button:disabled{opacity:.45;cursor:default}
+
+html[data-ts-schwarz="1"] #ts-stage{background:#000}
+html[data-ts-schwarz="1"] #ts-stage > :not(#ts-clock){opacity:0!important}
+
+/* A hidden shortcut bar must not leave a footer track or grid gap behind. */
+.ts-sp-fuss[hidden]{display:none}
+html[data-ts-rolle="speaker"] #ts-speaker[data-fuss="aus"]{
+  grid-template-rows:auto minmax(0,1fr)}
+
+/* ── Module des Pults ──────────────────────────────────────────────────────
+   Ausgeblendet wird mit `hidden`, gebaut ist immer alles. Das Attribut allein
+   wirkt hier nicht: `.ts-sp-kachel` setzt selbst `display:flex`, die
+   Kachelzeile `display:grid`, und beide schlagen die Vorgabe des Browsers
+   fuer `[hidden]`. Daher ausdruecklich und mit Nachdruck. */
+[data-modul][hidden],.ts-sp-kachel[hidden],.ts-sp-uhren[hidden]{display:none!important}
+/* ── Das Blatt "Ansicht anpassen" ──────────────────────────────────────────
+   Oben rechts und schmal: dort liegt der Kopf mit dem Menue, das es
+   oeffnet, und die rechte obere Ecke einer Folie traegt am seltensten den
+   Inhalt. Es haengt am `body` (die Sprecherbox ist ein eigener
+   Stapelkontext unter der Buehne) und liegt ueber der angehefteten Uhr
+   (75), unter Hinweis (80) und Uebersicht (90). Nur Farben aus dem Satz
+   des Pults, damit hell und dunkel von selbst stimmen. */
+.ts-sp-blatt{position:fixed;top:62px;right:14px;z-index:78;
+  overflow:auto;
+  box-sizing:border-box;padding:12px;border-radius:8px;
+  background:var(--sp-tafel);color:var(--sp-satz);border:1px solid var(--sp-rand);
+  font:15px/1.35 -apple-system,system-ui,"Helvetica Neue",Helvetica,Arial,sans-serif}
+.ts-sp-blatt[hidden]{display:none}
+html:not([data-ts-rolle="speaker"]) .ts-sp-blatt{display:none!important}
+.ts-sp-blatt-kopf{display:flex;align-items:center;justify-content:space-between;
+  margin-bottom:8px}
+.ts-sp-blatt-titel{margin:0;font-size:16px;font-weight:600}
+.ts-sp-blatt-zu{width:44px;height:44px;margin:-6px -8px -6px 0;padding:0;border:0;border-radius:6px;
+  display:grid;place-items:center;background:none;color:var(--sp-leise);cursor:pointer}
+.ts-sp-blatt-vor{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+.ts-sp-blatt :is(.ts-sp-blatt-knopf,.ts-sp-blatt-reset){height:48px;padding:0 4px;border:0;border-radius:6px;
+  background:var(--sp-tafel-zeile);color:var(--sp-satz);font:inherit;font-size:16px;cursor:pointer;
+  touch-action:manipulation}
+.ts-sp-blatt .ts-sp-blatt-knopf[aria-pressed="true"]{background:var(--sp-ruhig);font-weight:600}
+.ts-sp-blatt-stand{min-height:16px;margin:3px 0 2px;font-size:14px;color:var(--sp-leise);
+  text-align:right}
+.ts-sp-blatt-module{margin:4px 0 0;padding:6px 0 0;border:0;border-top:1px solid var(--sp-rand)}
+.ts-sp-blatt-module legend{padding:0;margin-bottom:2px;font-size:14px;color:var(--sp-leise)}
+.ts-sp-blatt-modul{display:flex;align-items:center;gap:10px;min-height:44px;font-size:16px;cursor:pointer}
+.ts-sp-blatt-modul input{width:20px;height:20px;margin:0;flex:0 0 auto;accent-color:var(--sp-marke)}
+.ts-sp-blatt-modul[data-aus="1"]{cursor:default;color:var(--sp-leise)}
+.ts-sp-blatt-neben{margin-left:auto;font-size:14px;color:var(--sp-leise);text-align:right}
+.ts-sp-blatt-hinweis{margin:8px 0 0;padding:5px 7px;border-radius:6px;font-size:14px;
+  background:var(--sp-ruhig);color:var(--sp-satz)}
+.ts-sp-blatt-hinweis[hidden]{display:none}
+.ts-sp-blatt-reset{margin-top:10px;width:100%}
+.ts-sp-blatt button:focus-visible,.ts-sp-blatt input:focus-visible{
+  outline:2px solid var(--sp-marke);outline-offset:2px}
+
+/* ── Die Notiz, ihre Karte und das Material ────────────────────────────────
+   Die Regeln fuer beide Anordnungen; was nur rechts gilt, steht darunter. */
+.ts-nz-leit{font-weight:600}
+.ts-sp-loesung .ts-nz-leit{font-weight:400}
+/* Typst gibt eingebettetem Satz eine Hoehe, aber keine Grundlinie. */
+.ts-zeichen svg{display:inline-block!important;vertical-align:middle}
+.ts-nz-zeile{position:relative;padding:.2em 0;color:var(--sp-satz)}
+.ts-nz-zeile p,.ts-sp-lsgteil p{margin:0}
+.ts-nz-zeile[data-lage="spaeter"]{color:var(--sp-leise)}
+/* Vorbei: Nebentext, und auch das Anfangswort tritt zurueck. */
+.ts-nz-zeile[data-lage="vorbei"]{color:var(--sp-marke)}
+.ts-nz-zeile[data-lage="vorbei"] .ts-nz-leit{font-weight:400}
+.ts-sp-notiz[data-schritte] .ts-nz-zeile{padding-left:38px}
+.ts-nz-schritt{position:absolute;left:0;top:.2em;width:27px;color:var(--sp-marke)}
+/* Der Teil zum Schritt: eine Flaeche, kein Rahmen. Sie reicht 8 px ueber den
+   Satzspiegel, damit der Text darin nicht einrueckt. */
+.ts-nz-jetzt{background:var(--sp-jetzt);border-radius:6px;margin:4px 0;padding:4px 8px}
+.ts-nz-jetzt .ts-nz-schritt{color:var(--sp-satz);font-weight:600}
+.ts-nz-zeile[data-kurz]{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.5}
+.ts-nz-zeile[data-kurz] :is(p,.ts-nz-text){display:inline}
+.ts-nz-zeile[data-kurz] mfrac{font-size:.75em}
+.ts-nz-zeile math,.ts-sp-lsgleib math{font-size:1.05em}
+
+.ts-sp-tabelle{overflow:auto;flex:0 0 auto}
+.ts-sp-tabelle table{border-collapse:collapse;width:auto;font-variant-numeric:tabular-nums}
+.ts-sp-tabelle :is(td,th){border:0;padding:.16em .5em;text-align:center;font-weight:400}
+.ts-sp-tabelle :is(td,th) p{margin:0}
+.ts-sp-tabelle tr:first-child>*{border-bottom:1px solid var(--sp-rand)}
+.ts-sp-tabelle tr>:first-child{color:var(--sp-marke);border-right:1px solid var(--sp-rand)}
+/* Eine Abbildung ist fuer weisses Papier gezeichnet. */
+.ts-sp-stapel{display:flex;flex-direction:column;align-items:safe center;gap:12px;
+  flex:0 1 auto;min-width:0;overflow:auto;overscroll-behavior:contain}
+.ts-sp-stapel .ts-sp-tabelle{overflow:visible}
+.ts-sp-papier{background:#fff;color:#17171a;border-radius:2px;padding:8px;width:fit-content;
+  filter:brightness(var(--sp-dimm));flex:0 0 auto}
+.ts-sp-papier :is(svg,img){display:block;max-width:none}
+.ts-sp-papier :is(p,figure){margin:0}
+
+.ts-sp-kn{display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  height:48px;min-width:48px;padding:0 14px;border:0;border-radius:6px;
+  background:var(--sp-ruhig);color:var(--sp-satz);font-family:inherit;font-size:16px;
+  font-weight:400;white-space:nowrap;cursor:pointer;flex:none;touch-action:manipulation}
+.ts-sp-zusatz{font-size:14px;line-height:18px;font-weight:400;color:var(--sp-marke)}
+:is(.ts-sp-kn,.ts-sp-lsgknopf,.ts-sp-notizknopf):active{opacity:.55}
+.ts-sp-kn:focus-visible,.ts-sp-lsgknopf:focus-visible{outline:2px solid var(--sp-satz);outline-offset:-2px}
+.ts-sp-lsgknopf{display:inline-flex;align-items:center;gap:4px;height:44px;flex:none;
+  margin:0 4px 0 6px;padding:0 10px 0 8px;border:0;border-radius:6px;
+  background:var(--sp-ruhig);color:var(--sp-satz);font-family:inherit;font-size:16px;
+  font-weight:400;cursor:pointer;touch-action:manipulation}
+.ts-sp-lsgknopf[hidden]{display:none}
+.ts-sp-leib > .ts-sp-lsgknopf{right:10px;margin:0}
+.ts-sp-naechst > .ts-sp-lsgknopf{align-self:flex-end;margin:0 0 4px}
+.ts-sp-notizknopf .ts-sp-zeichen{display:block;margin:auto}
+
+/* Die Karte. Dass sie nur hier steht, sagen Schloss, Wort und Flaeche. */
+.ts-sp-loesung{position:absolute;z-index:3;display:flex;flex-direction:column;
+  overflow:hidden;background:var(--sp-privat);border-radius:8px}
+.ts-sp-loesung[hidden],.ts-sp-material[hidden]{display:none}
+.ts-sp-lsgkopf{display:flex;align-items:center;gap:6px;flex:none;min-height:36px;
+  padding:8px 8px 4px 14px;font-size:16px}
+.ts-sp-lsgkopf b{font-weight:600}
+.ts-sp-lsgkopf .ts-sp-zusatz{flex:1;margin-left:6px}
+.ts-sp-lsgkopf .ts-sp-kn{display:none}
+.ts-sp-leib:is([data-tippt],[data-lsgfrei]) .ts-sp-lsgkopf .ts-sp-kn{display:inline-flex}
+/* Beim Schreiben liegt die Bildschirmtastatur ueber der Leiste. */
+.ts-sp-leib[data-tippt] .ts-sp-werkzeugleiste{visibility:hidden}
+.ts-sp-lsgleib{flex:1;min-height:0;overflow:auto;padding:4px 14px 12px;line-height:1.35;
+  overflow-wrap:break-word;overscroll-behavior:contain;unicode-bidi:plaintext}
+.ts-sp-loesung[data-lang] .ts-sp-lsgleib{padding-right:36px}
+.ts-sp-lsgteil{padding:.22em 8px;margin:0 -6px;border-radius:6px;color:var(--sp-leise)}
+.ts-sp-lsgteil[data-lage="jetzt"]{background:var(--sp-ruhig);color:var(--sp-satz)}
+/* Im hellen Bild waere die Knopfflaeche auf dieser Karte kaum zu sehen. */
+html[data-ts-licht="hell"] .ts-sp-loesung :is(.ts-sp-kn,.ts-sp-lsgteil[data-lage="jetzt"]){
+  background:var(--sp-kachel)}
+
+.ts-sp-decke{display:none;flex:1;min-height:0;flex-direction:column;align-items:center;
+  justify-content:center;gap:14px;font-size:20px}
+.ts-sp-decke b{font-weight:600}
+.ts-sp-decke span{max-width:22em;padding:0 14px;font-size:16px;line-height:1.35;text-align:center}
+.ts-sp-decke span:empty{display:none}
+.ts-sp-decke .ts-sp-zeichen{width:32px;height:32px}
+.ts-sp-decke .ts-sp-kn{height:60px;font-size:17px;padding:0 20px}
+/* Darunter ist die Kachel flach: alles in einer Zeile. Dass gespiegelt wird, sagt der Kopf. */
+#ts-speaker[data-notizort="below"] .ts-sp-decke{flex-direction:row}
+#ts-speaker[data-notizort="below"] .ts-sp-decke .ts-sp-kn{height:48px;flex:none}
+#ts-speaker[data-notizort="below"] .ts-sp-decke :is(.ts-sp-zeichen,b:has(+ span:not(:empty))){display:none}
+#ts-speaker[data-notizort="below"] .ts-sp-decke span{padding:0;text-align:left}
+.ts-sp-notizkasten[data-zu] .ts-sp-decke{display:flex}
+.ts-sp-notizkasten[data-zu] :is(.ts-sp-notizkopf,.ts-sp-notiz,.ts-sp-frage){display:none}
+.ts-sp-notizkasten[data-zu]::after{display:none}
+
+.ts-sp-material{position:absolute;box-sizing:border-box;padding:4px 12px 8px;display:flex;
+  flex-direction:column;gap:12px;align-items:center;justify-content:center;
+  overflow:hidden;cursor:zoom-in}
+.ts-sp-material[data-neben]{flex-direction:row;gap:8px}
+.ts-sp-material[data-gross]{z-index:4;background:var(--sp-kachel);border-radius:8px;
+  padding:20px;cursor:zoom-out}
+
+/* Einmal, wenn die Notiz fuer jemanden mit eigener Einteilung umgezogen ist. */
+.ts-sp-frage{display:flex;flex-wrap:wrap;align-items:center;gap:8px;flex:none;
+  margin:4px 8px;padding:8px 8px 8px 12px;border-radius:6px;background:var(--sp-jetzt);
+  font-size:16px;line-height:1.3}
+.ts-sp-frage span{flex:1 1 100%}
+html[data-ts-licht="hell"] .ts-sp-frage .ts-sp-kn{background:var(--sp-kachel)}
+
+/* ── Notiz rechts ──────────────────────────────────────────────────────────
+   Wo was steht, rechnet `seitePlan`; hier steht nur, wie es aussieht. Folie,
+   Vorschau und Material liegen frei auf dem Grund. */
+html[data-ts-rolle="speaker"] #ts-speaker[data-notizort="side"]{padding:0;grid-template-rows:minmax(0,1fr) auto}
+html[data-ts-rolle="speaker"] #ts-speaker[data-notizort="side"][data-fuss="aus"]{grid-template-rows:minmax(0,1fr)}
+#ts-speaker[data-notizort="side"] .ts-sp-fuss{padding:0 12px 10px}
+#ts-speaker[data-notizort="side"] .ts-sp-leib{display:block}
+#ts-speaker[data-notizort="side"] .ts-sp-kachel{box-sizing:border-box}
+#ts-speaker[data-notizort="side"] .ts-sp-buehne{background:none;border:0;border-radius:0;padding:0;overflow:visible}
+#ts-speaker[data-notizort="side"] .ts-sp-notizkasten{border:0;padding:0;gap:0;min-height:0}
+#ts-speaker[data-notizort="side"] .ts-sp-notizkopf{padding:4px 6px 0 14px}
+#ts-speaker[data-notizort="side"] .ts-sp-notizkopf > .ts-sp-marke{color:var(--sp-satz);font-size:16px}
+#ts-speaker[data-notizort="side"] .ts-sp-notizknopf{min-width:48px;height:48px;margin:0;padding:0;
+  color:var(--sp-leise);font-size:16px;font-weight:400}
+#ts-speaker[data-notizort="side"] .ts-sp-lsgknopf{height:48px}
+#ts-speaker[data-notizort="below"] .ts-sp-grossknopf{display:none}
+#ts-speaker[data-notizort="side"] .ts-sp-notiz{max-width:none;padding:6px 14px 10px;line-height:1.28;
+  overscroll-behavior:contain}
+#ts-speaker[data-notizort="side"] .ts-sp-notiz[data-leer]{font-size:20px}
+#ts-speaker .ts-sp-notizkasten[data-lang] .ts-sp-notiz{padding-right:36px}
+#ts-speaker[data-notizort="side"] .ts-nz-zeile{cursor:pointer}
+#ts-speaker[data-notizort="side"] .ts-nz-jetzt{margin:4px -8px}
+#ts-speaker[data-notizort="side"] .ts-sp-naechst{background:none;border:0;border-radius:0;padding:4px 0 0;gap:0}
+#ts-speaker[data-notizort="side"] .ts-sp-naechst > .ts-sp-marke{font-weight:400}
+#ts-speaker[data-notizort="side"] .ts-sp-naechst[data-mitte]{align-items:center}
+#ts-speaker[data-notizort="side"] .ts-sp-naechst[data-mitte] .ts-sp-vorbild{align-self:center}
+#ts-speaker[data-notizort="side"] .ts-sp-vorbild{border-radius:2px}
+html[data-ts-rolle="speaker"] .ts-sp-vorbild{filter:brightness(var(--sp-dimm))}
+.ts-sp-seitenteiler{right:auto;cursor:col-resize}
+.ts-sp-seitenteiler::before{width:3px;height:40px}
+.ts-sp-seitenteiler:hover::before,.ts-sp-seitenteiler[data-zieht]::before{width:3px;height:64px}
+#ts-speaker[data-notizort="side"] .ts-sp-uhren{display:none!important}
+.ts-sp-blatt-ort{display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;align-items:center;margin-top:6px}
+.ts-sp-blatt-ort[hidden],.ts-sp-blatt-modul[hidden]{display:none}
+
+/* ── Die Klasse ────────────────────────────────────────────────────────────
+   Schild, Karte und Blatt. Eine Warnung hat ein Zeichen und 600, keine Farbe. */
+.ts-kl-schild{display:flex;align-items:center;gap:3px;min-width:48px;height:48px;padding:0;border:0;border-radius:6px;
+  background:none;color:var(--sp-satz);font-family:inherit;cursor:pointer;touch-action:manipulation}
+.ts-kl-schild:active{opacity:.55}
+.ts-kl-schild:focus-visible{outline:2px solid var(--sp-satz);outline-offset:2px}
+.ts-kl-schild[data-frage]{box-shadow:inset 0 0 0 1.5px var(--sp-marke);padding:0 10px 0 14px}
+.ts-kl-wort{display:flex;flex-direction:column;align-items:flex-start;white-space:nowrap}
+.ts-kl-wort b{max-width:14ch;overflow:hidden;text-overflow:ellipsis;font-size:17px;line-height:22px;font-weight:600}
+.ts-kl-wort small{font-size:14px;line-height:17px;color:var(--sp-marke)}
+.ts-kl-wort small:empty,.ts-kl-schild:not([data-warn]) .ts-sp-zeichen:first-child{display:none}
+.ts-kl-schild .ts-sp-zeichen{width:16px;height:16px;stroke-width:2;color:var(--sp-marke)}
+.ts-kl-schild .ts-sp-zeichen:first-child{width:20px;height:20px;margin-right:5px;color:var(--sp-satz)}
+.ts-kl-schild[data-warn] small{color:var(--sp-satz);font-weight:600}
+.ts-kl-sag{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+
+.ts-kl-karte{position:absolute;z-index:3;box-sizing:border-box;padding-bottom:12px;overflow:auto;
+  background:var(--sp-kachel);border-radius:8px}
+.ts-kl-karte[hidden]{display:none}
+.ts-kl-karte[data-weiter]{padding:0}
+.ts-kl-karte[data-weiter] .ts-sp-kn{width:100%;height:60px;font-size:17px}
+.ts-kl-karte .ts-sp-lsgkopf{flex-wrap:wrap;gap:0 6px}
+.ts-kl-karte .ts-sp-zusatz{margin:0;white-space:nowrap}
+.ts-kl-karte .ts-kl-raster{padding:4px 14px 0}
+.ts-kl-raster{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ts-kl-raster[data-spalten="3"]{grid-template-columns:repeat(3,1fr)}
+.ts-kl-raster .ts-sp-kn{min-width:0;height:60px;padding:0 6px;font-size:20px;overflow:hidden}
+.ts-kl-raster .ts-sp-kn span{max-height:2.5em;overflow:hidden;line-height:1.2;white-space:normal;overflow-wrap:anywhere}
+.ts-kl-raster .ts-sp-kn[data-klein]{font-size:16px}
+.ts-kl-karte[data-eng]{padding-bottom:6px}
+.ts-kl-karte[data-eng] .ts-sp-kn{height:46px}
+.ts-kl-raster small{font-size:14px;color:var(--sp-marke)}
+.ts-kl-raster [aria-current] span{padding-bottom:8px;margin-bottom:-8px;font-weight:600;text-decoration:underline;text-decoration-thickness:3px;
+  text-underline-offset:6px}
+
+.ts-kl-blatt{gap:12px;overscroll-behavior:contain;font-size:16px}
+.ts-kl-blatt[data-ruht]{cursor:progress}
+.ts-kl-blatt[data-ruht] .ts-sp-kn{opacity:.4}
+.ts-kl-blatt > div{flex:none}
+.ts-kl-blatt > div:empty{display:none}
+.ts-kl-blatt .ts-sp-tafelkopf{padding-left:2px;margin-bottom:-6px}
+.ts-kl-blatt p{margin:0}
+.ts-kl-blatt .ts-sp-kn{background:var(--sp-tafel-zeile)}
+.ts-kl-blatt .ts-sp-kn:disabled{opacity:.4;cursor:default}
+.ts-kl-blatt .ts-kl-raster{grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px}
+.ts-kl-blatt .ts-kl-raster .ts-sp-kn{height:48px;font-size:17px}
+.ts-kl-blatt .ts-kl-raster .ts-sp-kn[data-klein]{font-size:16px}
+:is(.ts-kl-oben,.ts-kl-frage,.ts-kl-pdf,.ts-kl-mehr){display:flex;flex-direction:column;gap:8px}
+.ts-kl-pdf,.ts-kl-mehr{border-top:1px solid var(--sp-rand);padding-top:12px}
+.ts-kl-stand b,.ts-kl-titel{font-weight:600}
+.ts-kl-neu{display:flex;gap:6px}
+.ts-kl-neu input{flex:1;min-width:0;height:48px;box-sizing:border-box;padding:0 12px;border:1px solid var(--sp-marke);
+  border-radius:6px;background:var(--sp-kachel);color:var(--sp-satz);font:inherit;font-size:16px}
+.ts-kl-neu input::placeholder{color:var(--sp-marke);opacity:1}
+.ts-kl-neu input:focus-visible{outline:2px solid var(--sp-satz);outline-offset:-1px}
+.ts-kl-satz{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.ts-kl-satz p{flex:1 1 60%;white-space:pre-line;overflow-wrap:anywhere}
+.ts-kl-satz .ts-sp-zeichen + p{font-weight:600}
+.ts-kl-satz .ts-sp-zeichen{width:20px;height:20px;stroke-width:1.8}
+.ts-kl-meld{font-weight:600;overflow-wrap:anywhere}
+.ts-kl-bis{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:48px;color:var(--sp-leise)}
+.ts-kl-reihe{display:flex;flex-wrap:wrap;gap:6px}
+.ts-kl-reihe .ts-sp-kn{flex:1}
+.ts-kl-zeile{display:flex;align-items:center;gap:6px;min-height:48px;padding:0;border:0;background:none;
+  color:var(--sp-satz);font:inherit;font-size:16px;text-align:left;cursor:pointer;touch-action:manipulation}
+.ts-kl-karte .ts-kl-zeile{padding:0 14px;font-size:14px;margin-bottom:-12px}
+.ts-kl-zeile .ts-sp-zeichen{width:16px;height:16px;stroke-width:2;color:var(--sp-marke)}
+.ts-kl-zeile[aria-expanded="true"] .ts-sp-zeichen{transform:scaleY(-1)}
+.ts-kl-zeile:focus-visible,.ts-kl-blatt summary:focus-visible{outline:2px solid var(--sp-satz);outline-offset:-2px;border-radius:6px}
+.ts-kl-blatt summary{min-height:44px;line-height:44px;cursor:pointer;color:var(--sp-leise)}
+.ts-kl-blatt pre{margin:0;max-height:180px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;
+  -webkit-user-select:text;user-select:text}
+/* Auf der Buehne ohne Pult: nur die Wahl, dunkel ueber jeder Folie. */
+.ts-kl-saal{--sp-tafel:#29292b;--sp-tafel-zeile:#363639;--sp-kachel:#1d1d1f;--sp-satz:#f5f5f7;--sp-leise:#d1d1d6;
+  --sp-marke:#aeaeb2;--sp-rand:#48484b;color-scheme:dark;position:fixed;z-index:78;left:50%;top:50%;
+  transform:translate(-50%,-50%);width:min(460px,calc(100vw - 24px));max-height:calc(100vh - 24px);box-sizing:border-box;
+  padding:16px;overflow:auto;display:flex;flex-direction:column;border-radius:8px;border:1px solid var(--sp-rand);
+  background:var(--sp-tafel);color:var(--sp-satz);
+  font:16px/1.35 -apple-system,system-ui,"Helvetica Neue",Helvetica,Arial,sans-serif}
+
+/* Das Werteblatt. Es steht in der rechten Spalte und misst sich an ihr, darum
+   die Tasten in `fr` und nicht in festen Massen; `data-eng` ist ein flaches
+   Fenster. Ausgewaehlt ist wie ueberall halbfett mit Strich, das Feld, in das
+   getippt wird, hat einen Rahmen. */
+.ts-sp-zeigt[data-saal] .ts-sp-zeichen{color:var(--sp-marke)}
+.ts-sp-kn[data-ipads]{position:relative}
+.ts-sp-kn[data-ipads] .ts-sp-zeichen{position:absolute;right:2px;top:2px;width:13px;height:13px}
+/* So breit wie die laengste Aufschrift, damit nichts rueckt. */
+.ts-sp-kn span[data-breit]{display:inline-block}
+.ts-sp-kn span[data-breit]::after{content:attr(data-breit);display:block;height:0;overflow:hidden;visibility:hidden;white-space:pre}
+html[data-ts-saal=""] .ts-sp-zeigt[data-saal] .ts-sp-zeichen{color:var(--sp-ocker)}
+.ts-sp-werte{position:absolute;z-index:3;box-sizing:border-box;display:flex;flex-direction:column;gap:8px;
+  padding:8px 10px 10px;overflow:hidden;background:var(--sp-kachel);border-radius:8px;outline:none;font-size:16px}
+.ts-sp-werte[hidden]{display:none}
+.ts-sp-werte .ts-sp-kn{touch-action:manipulation;-webkit-user-select:none;user-select:none}
+.ts-sp-werte :is(.ts-sp-kn,.ts-sp-wein,.ts-sp-wfeld):disabled{opacity:.4;cursor:default}
+.ts-sp-werte > *{flex:none}
+.ts-sp-wkopf{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;padding-left:4px}
+.ts-sp-wkopf b{font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ts-sp-wkopf .ts-sp-zusatz{flex:1;white-space:nowrap}
+.ts-sp-wkopf .ts-sp-seg .ts-sp-kn{height:44px;padding:0 10px}
+.ts-sp-wkopf[data-schmal]{gap:4px;flex-wrap:nowrap}
+.ts-sp-wkopf[data-schmal] .ts-sp-seg .ts-sp-kn{padding:0 8px}
+.ts-sp-wzu{width:44px;min-width:44px;height:44px;padding:0;background:none}
+.ts-sp-werte .ts-sp-seg .ts-sp-kn{position:relative;background:none}
+.ts-sp-wreihe{overflow-x:auto;scrollbar-width:none}
+.ts-sp-wreihe::-webkit-scrollbar{display:none}
+.ts-sp-wreihe .ts-sp-kn{flex:1 0 auto;min-width:44px;padding:0 8px;gap:3px}
+.ts-sp-wreihe .ts-sp-kn small{font-size:14px}
+.ts-sp-wreihe .ts-sp-kn[data-aus] span{text-decoration:line-through;color:var(--sp-marke)}
+.ts-sp-wfelder{display:grid;grid-template-columns:repeat(var(--sp),minmax(0,1fr));gap:6px;flex:0 1 auto;min-height:56px;overflow-y:auto}
+.ts-sp-wfeld{display:flex;align-items:center;justify-content:space-between;gap:6px;height:48px;padding:0 10px;
+  border:0;border-radius:6px;background:var(--sp-ruhig);color:var(--sp-satz);font-family:inherit;font-size:20px;
+  cursor:pointer;touch-action:manipulation;font-variant-numeric:tabular-nums}
+.ts-sp-wfeld small{font-size:14px;color:var(--sp-marke);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ts-sp-wfeld span{white-space:nowrap;min-height:24px}
+.ts-sp-wfeld[data-an]{box-shadow:inset 0 0 0 2px var(--sp-satz)}
+.ts-sp-wfeld[data-an] span{border-right:2px solid var(--sp-satz);padding-right:3px}
+.ts-sp-wfeld[data-offen] span{color:var(--sp-marke)}
+.ts-sp-wfeld[data-fehler]{box-shadow:inset 0 0 0 2px var(--sp-satz);text-decoration:underline wavy 1px;text-underline-offset:4px}
+.ts-sp-wsatz{margin:0;padding:0 4px;min-height:20px;font-size:16px;line-height:20px;color:var(--sp-leise)}
+.ts-sp-wsatz[data-fehler]{color:var(--sp-satz);font-weight:600}
+.ts-sp-wzahlen{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(44px,68px);gap:6px;flex:1 1 194px;
+  min-height:194px;margin-top:auto;align-content:end}
+.ts-sp-wzahlen .ts-sp-kn{height:auto;min-width:0;padding:0;font-size:22px;font-variant-numeric:tabular-nums}
+.ts-sp-wzahlen .ts-sp-kn[data-ok]{font-size:18px;font-weight:600}
+.ts-sp-wzahlen .ts-sp-kn[data-ok="hoch"]{grid-row:2 / 5;grid-column:4}
+.ts-sp-werte > .ts-kl-raster .ts-sp-kn{background:var(--sp-ruhig)}
+.ts-sp-werte > .ts-sp-wliste{flex:1 1 0;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:6px}
+.ts-sp-wliste > *{flex:none}
+.ts-sp-wzuerst{display:flex;flex-direction:column;gap:6px}
+.ts-sp-wzuerst:empty{display:none}
+.ts-sp-wbild{border-radius:6px;padding:8px;display:flex;justify-content:center}
+.ts-sp-wbild .ts-data > svg{position:absolute;inset:0}
+.ts-sp-wbild svg{width:100%!important;height:100%!important;display:block}
+.ts-sp-wzeig,.ts-sp-wschalter,.ts-sp-wmehr{display:flex;flex-wrap:wrap;gap:8px}
+.ts-sp-wzeile{display:flex;align-items:center;gap:6px;border-radius:6px}
+.ts-sp-wzeile[data-marke]{box-shadow:inset 0 0 0 2px var(--sp-satz)}
+.ts-sp-wein{flex:1;min-width:0;min-height:48px;display:flex;flex-wrap:wrap;align-items:center;align-content:center;gap:0 10px;
+  padding:4px 8px;border:0;background:none;color:var(--sp-satz);font-family:inherit;font-size:16px;line-height:20px;text-align:left;cursor:pointer}
+.ts-sp-wein b{font-weight:600}
+.ts-sp-wein span{font-variant-numeric:tabular-nums}
+.ts-sp-wein small{flex-basis:100%;font-size:14px;color:var(--sp-leise)}
+.ts-sp-wzeile[data-aus] :is(b,span){color:var(--sp-marke);text-decoration:line-through}
+.ts-sp-wzeile > .ts-sp-kn{font-size:14px;padding:0 10px}
+.ts-sp-wzeile[data-aus] > .ts-sp-kn span{text-decoration:none;color:var(--sp-satz)}
+.ts-sp-wstufe{display:flex;align-items:center;gap:6px;padding-left:4px}
+.ts-sp-wstufe > span{flex:1}
+/* Werte von Schuelergeraeten: eine Zeile oben in der Uebersicht. */
+.ts-sl-zeile{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:2px 0 4px 4px;
+  position:sticky;top:0;z-index:1;background:var(--sp-kachel)}
+.ts-sl-stand{flex:1 1 auto;margin-right:4px;font-variant-numeric:tabular-nums}
+.ts-sl-zeile[data-schmal] .ts-sl-stand{flex-basis:100%}
+.ts-sp-werte .ts-sl-zeile .ts-sp-kn{background:var(--sp-ruhig);padding:0 12px}
+.ts-sp-wsatz[data-warn]{color:var(--sp-ocker)}
+.ts-sp-wreihe .ts-sp-kn .ts-sp-zeichen{width:16px;height:16px;flex:none}
+.ts-sp-werte[data-eng]{gap:6px}
+.ts-sp-werte[data-eng] .ts-sp-wfeld{height:44px}

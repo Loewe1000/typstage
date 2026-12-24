@@ -214,7 +214,9 @@
   // eingebettete Dokument ein zweites Mal auf das umgebende `div`: bei einem
   // GeoGebra-Applet reiste das 14-KB-Bootskript doppelt. Nachgezählt an der
   // Laufzeit: `dataset.doc`, `dataset.url`, `dataset.src` -- null Treffer.
-  let nur-attribut = ("doc", "url", "src")
+  // Und zwei sind Inhalt: die Lösung einer Lücke steht unten als eigener
+  // Rahmen, die für das Pult hinter der Folie (`flaechen-loesungen`).
+  let nur-attribut = ("doc", "url", "src", "loesung", "musterloesung")
   for (k, v) in s.extra {
     if v != none and v != auto and k not in nur-attribut {
       attrs.insert("data-" + k,
@@ -227,17 +229,39 @@
     if s.extra.loop and s.extra.start == 0 and s.extra.end == none { a.insert("loop", "") }
     if s.extra.controls { a.insert("controls", "") }
     html.elem("div", attrs: attrs, html.elem(s.kind, attrs: a, []))
-  } else if s.kind == "textbox" {
+  } else if s.kind in ("textbox", "data") {
     // Der Kasten kommt gesetzt aus Typst, die Schreibfläche darüber baut die
     // Laufzeit in `ts-tb`. Der Vorgabetext reist als Attribut und wird dort
-    // nur als Text gelesen, nie als Markup.
+    // nur als Text gelesen, nie als Markup. Tabelle und Diagramm ebenso: das
+    // Feste kommt von hier, die Werte malt sie in `ts-da`.
     html.elem("div", attrs: attrs, {
       counter("typstage-n").update(n)
       sprite-number.update(n)
       html.frame(block(..nackt, width: s.width, height: s.height,
         template(with-style(s, block(..nackt,
           width: s.region.width, height: s.region.height, s.body)))))
-      html.elem("div", attrs: (class: "ts-tb"), [])
+      html.elem("div", attrs: (class: if s.kind == "data" { "ts-da" } else { "ts-tb" }), [])
+    })
+  } else if s.kind in ("surface", "gap") {
+    // Der Rahmen kommt gesetzt aus Typst, dahinter die Lösung einer Lücke als
+    // eigenes Bild von derselben Größe. Zuletzt die leere Schicht, in die die
+    // Laufzeit zeichnet: im Element, damit die Striche ihm überallhin folgen.
+    let bild(inhalt) = sprite-klammer(s, ov, html.frame(
+      block(..nackt, width: s.width, height: s.height,
+        template(with-style(s, block(..nackt,
+          width: s.region.width, height: s.region.height, inhalt))))))
+    html.elem("div", attrs: attrs, {
+      counter("typstage-n").update(n)
+      sprite-number.update(n)
+      bild(s.body)
+      let loesung = s.extra.at("loesung", default: none)
+      if loesung != none {
+        html.elem("div", attrs: (class: "ts-gap-loesung"),
+          bild(block(..nackt, width: s.width, height: s.height, loesung)))
+      }
+      let mass(l) = str(calc.round(l.pt(), digits: 2))
+      html.elem("div", attrs: (class: "ts-fl", "data-w": mass(s.width),
+                               "data-h": mass(s.height)), [])
     })
   } else if s.kind == "embed" {
     let a = (frameborder: "0", sandbox: "allow-scripts allow-same-origin")
@@ -355,7 +379,8 @@
 ///   nothing is created beside the HTML.
 #let asset-links(assets) = {
   let base = if type(assets) == dictionary and "cdn" in assets {
-    assets.cdn.trim("/") + "/"
+    // Nur hinten: ein `/` vorn heißt "ab der Wurzel des Servers".
+    assets.cdn.trim("/", at: end) + "/"
   } else { "" }
   (
     css: html.elem("link", attrs: (rel: "stylesheet",

@@ -8,7 +8,7 @@
 //   typst compile theme-night.typ theme-night.html --format html --features html
 //   typst compile theme-night.typ theme-night.pdf
 
-#import "@preview/typstage:0.5.1": *
+#import "@preview/typstage:0.6.0": *
 
 // A theme is a dictionary, so its colours are available to the deck itself.
 #let t = themes.night
@@ -259,7 +259,9 @@
   + "if(j.note)q('ft').textContent=j.note}"
   // Without this line the frame stays dark and silent: the runtime only marks
   // a frame live once it has said hello, and sends it nothing until then.
-  + "parent.postMessage({typstage:1,ready:1},'*');"
+  + "var n=0,ruf=setInterval(function(){"
+  + "if(n++>100||frameElement?.dataset.live==='1')clearInterval(ruf);"
+  + "else parent.postMessage({typstage:1,ready:1},'*');},100);"
   + "addEventListener('message',function(e){var d=e.data;"
   + "if(!d||d.typstage!==1||!d.jobs)return;d.jobs.forEach(apply)});"
   + "})()</script>"

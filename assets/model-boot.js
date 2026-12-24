@@ -273,7 +273,7 @@ function setze(ziel, sofort) {
     return;
   }
   if (sofort || !kam) {
-    kam = Z.camera.slice(); nutz = HOEHE; sicht = Z.view; fahrt = null; m.run = {};
+    kam = Z.camera.slice(); nutz = HOEHE; sicht = Z.view; fahrt = null; m.run = {}; m.time = 0;
     tut("start", Z); S.forEach(function (e) { e.o = soll(e); });
     return;
   }

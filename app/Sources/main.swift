@@ -13,6 +13,7 @@
 // Taucht ein neuer Bildschirm auf, wandert die Präsentation von selbst dorthin.
 
 import AppKit
+import UniformTypeIdentifiers
 import WebKit
 
 // MARK: - Hilfen
@@ -23,6 +24,10 @@ func isSpeakerURL(_ url: URL?) -> Bool {
     guard let u = url?.absoluteString.lowercased() else { return false }
     return u.contains("#speaker")
 }
+
+/// Sagt dem Pult, dass sein Bildschirm gespiegelt wird; 0 = nein. Gilt vor dem Laden wie
+/// danach. Dieselbe Zeile steht in der iPad-App, pruefe.sh vergleicht sie.
+func spiegelRuf(_ nr: Int) -> String { "window.tsGespiegelt=\(nr);if(window.typstage&&typstage.pult&&typstage.pult.gespiegelt)typstage.pult.gespiegelt(\(nr));void 0" }
 
 func screenName(_ s: NSScreen) -> String {
     s.localizedName
@@ -108,8 +113,77 @@ final class StageWindow: NSWindow {
 final class HubHandler: NSObject, WKScriptMessageHandler {
     weak var presentation: Presentation?
     func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) {
-        guard let s = m.body as? String else { return }
-        presentation?.hubIncoming(s, from: m.webView)
+        // Der Handler ist in jedem Rahmen erreichbar, auch in einer eingebetteten
+        // fremden Seite. Gehört wird nur das Deck selbst.
+        guard let p = presentation, m.frameInfo.isMainFrame,
+              m.frameInfo.securityOrigin.protocol == "file", p.istDeck(m.webView?.url),
+              let s = m.body as? String, let n = HubNachricht(s) else { return }
+        p.hubIncoming(n, from: m.webView)
+    }
+}
+
+/// Die Brücke der Bühne zur Ablage und zum PDF: `typstageApp.postMessage({tu: …})`, im Deck
+/// ein Promise. Dokumente reisen als JSON-Text. Pfade nimmt und nennt sie keine, denn ein
+/// Rahmen gleichen Ursprungs kann über `parent` mitrufen.
+final class AppBruecke: NSObject, WKScriptMessageHandlerWithReply {
+    weak var presentation: Presentation?
+
+    func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage,
+                               replyHandler antwort: @escaping (Any?, String?) -> Void) {
+        guard let p = presentation, m.webView === p.stageView, m.frameInfo.isMainFrame,
+              m.frameInfo.securityOrigin.protocol == "file", p.istDeck(m.webView?.url),
+              let o = m.body as? [String: Any], let tu = o["tu"] as? String else { return antwort(nil, "nicht erlaubt") }
+        let a = p.ablage, k = o["k"] as? String ?? "", doc = o["doc"] as? String ?? ""
+        func leer(_ r: Result<Void, AblageFehler>) -> [String: Any] {
+            switch r {
+            case .success: return ["ok": true]
+            case .failure(.konflikt(let fremd)): return ["fehler": "konflikt", "doc": fremd]
+            case .failure(let f): return ["fehler": f.kennung]
+            }
+        }
+        switch tu {
+        case "start":
+            // Liest den Ordner schon beim Öffnen: Fragt macOS nach der Erlaubnis, dann jetzt
+            // und nicht mitten in der Stunde.
+            let deck = p.fileURL
+            a.auf({ ["fassung": 1, "klassen": a.klassen(), "typst": PdfBauer.typst() != nil,
+                     "quelle": PdfBauer.quelle(zu: deck) != nil, "ort": a.ortName] as [String: Any] }) { antwort($0, nil) }
+        case "lies":
+            a.auf({ () -> [String: Any] in
+                switch a.lies(k) {
+                case .failure(let f): return leer(.failure(f))
+                case .success(let g):
+                    var r: [String: Any] = ["doc": g.text ?? NSNull()]
+                    if let z = g.zweit { r["zweit"] = z }
+                    if let b = g.beiseite { r["beiseite"] = b }
+                    return r
+                }
+            }) { antwort($0, nil) }
+        case "schreib":
+            let weg = o["beiseite"] as? Bool ?? false
+            a.auf({ leer(a.schreib(k, doc, beiseite: weg)) }) { antwort($0, nil) }
+        case "leere":
+            a.auf({ leer(a.leere(k, doc)) }) { antwort($0, nil) }
+        case "pdf":
+            // `mac`: Der Wunsch kam vom Pult am Mac, dort darf nach der Quelle gefragt werden.
+            p.pdf(doc, amMac: o["mac"] as? Bool ?? false) { antwort($0, nil) }
+        case "csv":
+            // Die Werte einer Sammlung, fertig als Text. Nur am Mac gefragt, höchstens 1 MB.
+            let text = o["text"] as? String ?? ""
+            guard !text.isEmpty, text.utf8.count <= 1_000_000 else { return antwort(["fehler": "rechte"], nil) }
+            let klasse = o["klasse"] as? String ?? "", id = o["id"] as? String ?? "", deck = p.fileURL
+            a.auf({ PdfBauer.sichere(text, name: [klasse, id], neben: deck) }) { name in
+                antwort(name.map { ["ok": true, "pfad": $0] as [String: Any] } ?? ["fehler": "rechte"], nil)
+            }
+        case "sammeln":
+            // Werte von Schülergeräten. Ist hier schon Schluss, geht nichts mehr auf: Die Bühne
+            // sichert gerade noch, und danach fragte sie niemand mehr.
+            guard let s = p.schueler, !p.amEnde || o["was"] as? String != "oeffne" else { return antwort(["fehler": "zu"], nil) }
+            s.sammeln(o, deck: p.fileURL.path, an: { [weak p] art, d in p?.anBuehne(art, d) }) { antwort($0, nil) }
+        case "zeige", "teile":
+            antwort(p.letztes(klasse: k, teilen: tu == "teile") ? ["ok": true] : ["fehler": "nichts"], nil)
+        default: antwort(nil, "unbekannt: " + tu)
+        }
     }
 }
 
@@ -125,10 +199,25 @@ final class Presentation: NSObject, WKUIDelegate, WKNavigationDelegate, NSWindow
     var targetScreen: NSScreen?
     var onClose: ((Presentation) -> Void)?
     private var activity: NSObjectProtocol?
-    private var closing = false
+    private(set) var closing = false
     private var stageClosed = false
+    /// Von Hand ausgeblendet: dann holt auch ein neuer Bildschirm die Bühne nicht vor.
+    private var ausgeblendet = false
+    /// Die Datei ist kein typstage-Deck; die Bühne steht als gewöhnliches Fenster da.
+    private var keinDeck = false
+    /// Der Stand, den die Bühne zeigt – ihn bekommen auch die iPads.
+    private(set) var remoteHTML: Data?
+    private var standVom: Date?
+    /// Nach „Neu laden“: die iPads folgen, sobald diese Ansicht wieder steht.
+    private weak var ipadsFolgen: WKWebView?
+    /// Nach „Neu laden“ derselben Datei: so viele Striche soll die Bühne vom Pult
+    /// zurückbekommen, bevor auch das Pult lädt. nil = kein solches Laden im Gang.
+    private var striche: Int?
+    private var abstuerze: [Date] = []
     private var airplayItem: NSToolbarItem?
-    private var statusField = NSTextField(labelWithString: "")
+    private(set) var statusField = NSTextField(labelWithString: "")
+    private var meldung: (kurz: String, lang: String)?
+    private var meldungNr = 0
     /// Das Menü hinter dem Toolbar-Eintrag „Ansicht“ (das AirPlay-Menü hat denselben Delegate).
     private var viewMenu: NSMenu?
     /// Zuletzt aus `typstage.pult.stand()` gelesene Voreinstellung
@@ -136,28 +225,54 @@ final class Presentation: NSObject, WKUIDelegate, WKNavigationDelegate, NSWindow
     private(set) var pultPreset: String?
     /// false, wenn das Deck kein `typstage.pult` kennt (älteres typstage); nil = unbekannt.
     private(set) var pultDa: Bool?
+    /// Kennt das Deck `typstage.klasse`? Ältere nicht.
+    private(set) var klasseDa = false
+    let ablage: Klassenablage
+    private let pdfBauer = PdfBauer()
+    private(set) var letztesPDF: URL?
+    /// Nummer der laufenden Spiegelung des Pult-Bildschirms, 0 = keine. Deckt das Deck
+    /// auf, gilt das nur für diese Nummer.
+    private(set) var spiegelung = 0
     private let hub = HubHandler()
+    private let bruecke = AppBruecke()
     private var remoteItem: NSToolbarItem?
     private var remoteMenu: NSMenu?
     var remoteFileURL: URL { fileURL }
     var remote: RemoteServer? { (NSApp.delegate as? AppDelegate)?.remote }
+    var schueler: Schuelerserver? { (NSApp.delegate as? AppDelegate)?.schueler }
+    /// Fenster oder App schließen gerade.
+    var amEnde: Bool { closing || stageClosed || (NSApp.delegate as? AppDelegate)?.endet == true }
 
     init(fileURL: URL) {
-        self.fileURL = fileURL
+        // Eine Verknüpfung darf WebKit nicht lesen: der Zugriff gilt nur für ihren Ordner.
+        self.fileURL = fileURL.resolvingSymlinksInPath()
+        ablage = Klassenablage(deck: fileURL)
         let c = WKWebViewConfiguration()
-        c.preferences.javaScriptCanOpenWindowsAutomatically = true
+        // Fenster nur nach Klick oder Taste: eingebettete Seiten öffneten sonst von selbst welche.
+        c.preferences.javaScriptCanOpenWindowsAutomatically = false
         c.preferences.isElementFullscreenEnabled = true
+        // Die Bühne ist meist verborgen und muss trotzdem weiterrechnen und sichern.
+        c.preferences.inactiveSchedulingPolicy = .none
         c.mediaTypesRequiringUserActionForPlayback = []
         c.preferences.setValue(true, forKey: "allowFileAccessFromFileURLs")
         c.setValue(true, forKey: "allowUniversalAccessFromFileURLs")
         let ucc = WKUserContentController()
-        ucc.addUserScript(WKUserScript(source: hubShim(transport: nativeTransport),
-                                       injectionTime: .atDocumentStart, forMainFrameOnly: true))
         c.userContentController = ucc
         self.config = c
         super.init()
+        setzeSkripte()
         hub.presentation = self
         ucc.add(hub, name: "typstageHub")
+        bruecke.presentation = self
+        ucc.addScriptMessageHandler(bruecke, contentWorld: .page, name: "typstageApp")
+    }
+
+    private func setzeSkripte() {
+        let ucc = config.userContentController
+        ucc.removeAllUserScripts()
+        for q in [hubShim(transport: nativeTransport), spiegelRuf(spiegelung)] {
+            ucc.addUserScript(WKUserScript(source: q, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        }
     }
 
     // MARK: Start
@@ -174,16 +289,14 @@ final class Presentation: NSObject, WKUIDelegate, WKNavigationDelegate, NSWindow
         stageWindow.backgroundColor = .black
         stageWindow.contentAspectRatio = NSSize(width: 16, height: 10)
 
-        let dir = fileURL.deletingLastPathComponent()
-        stageView.loadFileURL(fileURL, allowingReadAccessTo: dir)
+        leseStand()
+        lade(stageView)
 
         // Das Pult lädt dieselbe Datei mit `#speaker`; die Weiche koppelt beide.
         let v = makeWebView(config)
         speakerView = v
         buildSpeakerWindow(with: v)
-        if let su = URL(string: fileURL.absoluteString + speakerSuffix) {
-            v.loadFileURL(su, allowingReadAccessTo: dir)
-        }
+        lade(v)
 
         activity = ProcessInfo.processInfo.beginActivity(
             options: [.idleDisplaySleepDisabled, .userInitiated],
@@ -203,7 +316,143 @@ final class Presentation: NSObject, WKUIDelegate, WKNavigationDelegate, NSWindow
         return w
     }
 
+    // MARK: Laden
+
+    /// Lädt Bühne oder Pult, frisch oder noch einmal an derselben Stelle.
+    private func lade(_ v: WKWebView) {
+        if v.url != nil { v.reload(); return }
+        // Nach einem Absturz des Web-Prozesses ist die Adresse weg, der Verlauf nicht:
+        // darin steht der Schritt (`#slide-…`).
+        let neu = v === speakerView ? URL(string: fileURL.absoluteString + speakerSuffix) : fileURL
+        guard let u = v.backForwardList.currentItem?.url ?? neu else { return }
+        v.loadFileURL(u, allowingReadAccessTo: fileURL.deletingLastPathComponent())
+    }
+
+    private func dateiStand() -> Date? {
+        (try? FileManager.default.attributesOfItem(atPath: fileURL.path))?[.modificationDate] as? Date
+    }
+
+    private func leseStand() {
+        standVom = dateiStand()
+        remoteHTML = try? Data(contentsOf: fileURL)
+    }
+
+    /// Das Deck ist seit dem Laden neu exportiert worden.
+    private var neuExportiert: Bool {
+        guard let d = dateiStand() else { return false }
+        return d != standVom
+    }
+
+    /// Bühne, Pult und iPads zusammen auf den neuen Stand der Datei bringen. Einzeln
+    /// geladen zählten sie verschieden viele Schritte und hörten nicht mehr aufeinander.
+    ///
+    /// Bei älteren Decks liegen die Zeichnungen nur in den Ansichten, und wer neu lädt,
+    /// bekommt sie von der anderen. Ist die Datei dieselbe, laden Bühne und Pult deshalb
+    /// nacheinander. Ist sie neu, geht das nicht; dann wird gefragt, wenn etwas gezeichnet
+    /// ist. Ein Deck mit `typstage.klasse` legt sie ab und findet sie wieder; gefragt wird
+    /// nur, wenn das Ablegen scheitert.
+    func neuLaden(fragen: Bool = true) {
+        guard let b = stageView, FileManager.default.isReadableFile(atPath: fileURL.path) else {
+            NSSound.beep(); return
+        }
+        guard fragen, let v = speakerView else { ladeZusammen(); return }
+        zaehleStriche(v) { [weak self] n in
+            guard let self, !self.closing else { return }
+            if !self.neuExportiert {
+                self.striche = n
+                self.lade(b)
+            } else if n == 0 { self.ladeZusammen() } else if self.klasseDa {
+                self.sichern { f in if f == "" || self.zeichnungenAufgeben() { self.ladeZusammen() } }
+            } else if self.zeichnungenAufgeben() { self.ladeZusammen() }
+        }
+    }
+
+    private func ladeZusammen() {
+        guard let b = stageView else { return }
+        leseStand()
+        striche = nil
+        ipadsFolgen = b
+        lade(b)
+        if let v = speakerView { lade(v) }
+        updateStatus()
+    }
+
+    private func zeichnungenAufgeben() -> Bool {
+        let a = NSAlert()
+        a.messageText = "Zeichnungen verwerfen?"
+        a.informativeText = "Die Präsentation ist neu exportiert worden. Beim Laden des neuen Stands "
+            + "gehen die Zeichnungen auf den Folien verloren."
+        a.addButton(withTitle: "Neu laden"); a.addButton(withTitle: "Abbrechen")
+        return a.runModal() == .alertFirstButtonReturn
+    }
+
+    /// Die Striche auf allen Folien; 0, wenn die Ansicht nicht antwortet.
+    private func zaehleStriche(_ v: WKWebView, _ dann: @escaping (Int) -> Void) {
+        var offen = true
+        let fertig = { (n: Int) in if offen { offen = false; dann(n) } }
+        v.evaluateJavaScript("""
+            (function(){try{var n=0;typstage.slides.forEach(function(_,i){n+=typstage.sprecher.striche(i).length});
+            return n}catch(e){return 0}})()
+            """) { r, _ in fertig((r as? NSNumber)?.intValue ?? 0) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { fertig(0) }
+    }
+
+    /// Die Bühne steht wieder: das Pult folgt, sobald sie ihre Zeichnungen hat.
+    private func pultFolgt(bis: Date) {
+        guard let soll = striche, let b = stageView, let v = speakerView else { return }
+        zaehleStriche(b) { [weak self] n in
+            guard let self, !self.closing, self.striche != nil else { return }
+            if n >= soll || bis.timeIntervalSinceNow < 0 {
+                self.striche = nil
+                self.ipadsFolgen = v
+                self.lade(v)
+            } else {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { self.pultFolgt(bis: bis) }
+            }
+        }
+    }
+
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        // Die verborgene Bühne lädt WebKit nicht von selbst neu. Wer aber immer wieder
+        // abstürzt, soll nicht endlos laden.
+        guard !closing, webView === stageView || webView === speakerView else { return }
+        abstuerze = abstuerze.filter { $0.timeIntervalSinceNow > -60 } + [Date()]
+        guard abstuerze.count <= 6 else {
+            if webView === stageView { schueler?.beende(deck: fileURL.path) }   // niemand nimmt mehr etwas an
+            return
+        }
+        // Ohne Rückfrage: hier geht es darum, dass überhaupt wieder etwas zu sehen ist.
+        if neuExportiert { neuLaden(fragen: false) } else { lade(webView) }
+    }
+
     // MARK: Navigation
+
+    /// Ist das die Datei dieser Präsentation (gleich, an welcher Stelle)?
+    func istDeck(_ u: URL?) -> Bool {
+        guard let u, u.isFileURL else { return false }
+        return u.standardizedFileURL.path == fileURL.standardizedFileURL.path
+    }
+
+    /// Öffnet, was nicht ins Deck gehört, im zuständigen Programm.
+    private func oeffneAussen(_ u: URL, von frame: WKFrameInfo) {
+        switch u.scheme?.lowercased() ?? "" {
+        case "http", "https", "mailto":
+            NSWorkspace.shared.open(u)
+        case "file" where frame.isMainFrame || frame.securityOrigin.protocol == "file":
+            // Dokumente öffnen; was laufen könnte oder unbekannt ist, nur im Finder zeigen.
+            let typ = (try? u.resourceValues(forKeys: [.contentTypeKey]))?.contentType
+            // Ein Profil und ein Kurzbefehl gelten auch als Inhalt, richten aber etwas ein.
+            if let typ, typ.conforms(to: .content), !typ.conforms(to: .script), !typ.conforms(to: .executable),
+               !["mobileconfig", "shortcut"].contains(u.pathExtension.lowercased()) {
+                NSWorkspace.shared.open(URL(fileURLWithPath: u.path))
+            } else if typ != nil {
+                NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: u.path)])
+            } else {
+                NSSound.beep()   // gibt es nicht
+            }
+        default: break
+        }
+    }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         // Kein typstage im Deck: dann gibt es nichts zu koppeln.
@@ -212,6 +461,14 @@ final class Presentation: NSObject, WKUIDelegate, WKNavigationDelegate, NSWindow
                 [weak self] result, _ in
                 if let r = result as? String, r != "ok" { self?.notTypstage() }
             }
+            webView.evaluateJavaScript("!!(window.typstage && typstage.klasse && typstage.klasse.pdf)") {
+                [weak self] r, _ in self?.klasseDa = r as? Bool ?? false
+            }
+            pultFolgt(bis: Date() + 5)
+        }
+        if webView === ipadsFolgen {
+            ipadsFolgen = nil
+            if remote?.host === self { remote?.navigateAll() }
         }
         // Das Pult ist da: gleich lesen, welche Ansicht es hat (für die Häkchen).
         if webView === speakerView { refreshPult() }
@@ -219,15 +476,29 @@ final class Presentation: NSObject, WKUIDelegate, WKNavigationDelegate, NSWindow
 
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
                  decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
-        // Links aus dem Deck (http/https, Hauptrahmen, vom Nutzer geklickt) im Browser öffnen.
-        if navigationAction.navigationType == .linkActivated,
-           let u = navigationAction.request.url, ["http", "https"].contains(u.scheme ?? ""),
-           navigationAction.targetFrame?.isMainFrame ?? true {
-            NSWorkspace.shared.open(u)
-            decisionHandler(.cancel)
+        // Rahmen laden, was sie wollen; der Hauptrahmen bleibt beim Deck. Alles andere
+        // – ein Link ins Netz, auf ein PDF neben dem Deck – öffnet sich draußen, sonst
+        // stünde es anstelle des Pults da, ohne Weg zurück.
+        guard navigationAction.targetFrame?.isMainFrame ?? true, let u = navigationAction.request.url else {
+            decisionHandler(.allow)
             return
         }
-        decisionHandler(.allow)
+        if istDeck(u) {
+            if navigationAction.navigationType == .reload, neuExportiert {
+                decisionHandler(.cancel)
+                DispatchQueue.main.async { [weak self] in self?.neuLaden() }
+                return
+            }
+            decisionHandler(.allow)
+            return
+        }
+        let klick = navigationAction.navigationType == .linkActivated
+        // `window.open` geht seinen Weg über `createWebViewWith`.
+        if navigationAction.targetFrame == nil, !klick { decisionHandler(.allow); return }
+        if klick || navigationAction.sourceFrame.isMainFrame {
+            oeffneAussen(u, von: navigationAction.sourceFrame)
+        }
+        decisionHandler(.cancel)
     }
 
     // window.open aus dem Deck
@@ -235,14 +506,14 @@ final class Presentation: NSObject, WKUIDelegate, WKNavigationDelegate, NSWindow
                  for navigationAction: WKNavigationAction,
                  windowFeatures: WKWindowFeatures) -> WKWebView? {
         let url = navigationAction.request.url
-        if isSpeakerURL(url) {
+        if istDeck(url), isSpeakerURL(url) {
             if speakerView != nil { speakerWindow?.makeKeyAndOrderFront(nil); return nil }
             let v = makeWebView(configuration)
             speakerView = v
             buildSpeakerWindow(with: v)
             return v
         }
-        if url?.isFileURL == true {
+        if istDeck(url) {
             // Die Moderatorenansicht holt ein geschlossenes Publikumsfenster zurück.
             if stageView != nil, !stageClosed { return nil }
             stageClosed = false
@@ -252,13 +523,13 @@ final class Presentation: NSObject, WKUIDelegate, WKNavigationDelegate, NSWindow
             if let s = targetScreen { show(on: s) } else { hideStage() }
             return v
         }
-        if let u = url { NSWorkspace.shared.open(u) }
+        if let u = url { oeffneAussen(u, von: navigationAction.sourceFrame) }
         return nil
     }
 
     func webViewDidClose(_ webView: WKWebView) {
         if webView === speakerView { close() }
-        else if webView === stageView { stageClosed = true; hideStage() }
+        else if webView === stageView { stageClosed = true; sammlungBeenden(); hideStage() }
     }
 
     func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String,
@@ -290,13 +561,21 @@ final class Presentation: NSObject, WKUIDelegate, WKNavigationDelegate, NSWindow
             speakerWindow = nil
             speakerView = nil
         }
-        if targetScreen == nil {
-            stageWindow.styleMask = [.titled, .closable, .resizable, .miniaturizable]
-            stageWindow.setFrame(NSRect(x: 100, y: 100, width: 1024, height: 640 + 28),
-                                 display: true)
-            stageWindow.center()
-            stageWindow.makeKeyAndOrderFront(nil)
-        }
+        // Auf dem Mac und nie randlos auf dem Beamer: dort hätte sie keinen Knopf.
+        keinDeck = true
+        targetScreen = nil
+        stageWindow.level = .normal
+        stageWindow.collectionBehavior = []
+        stageWindow.styleMask = [.titled, .closable, .resizable, .miniaturizable]
+        stageWindow.hasShadow = true
+        stageWindow.title = fileURL.lastPathComponent
+        stageWindow.subtitle = "keine typstage-Präsentation"
+        stageWindow.backgroundColor = .white
+        let vis = moderatorScreen().visibleFrame
+        let size = NSSize(width: min(1024, vis.width * 0.9), height: min(668, vis.height * 0.9))
+        stageWindow.setFrame(NSRect(x: vis.midX - size.width / 2, y: vis.midY - size.height / 2,
+                                    width: size.width, height: size.height), display: true)
+        stageWindow.makeKeyAndOrderFront(nil)
     }
 
     // MARK: Moderatorenfenster
@@ -330,6 +609,7 @@ final class Presentation: NSObject, WKUIDelegate, WKNavigationDelegate, NSWindow
         // Ohne zweiten Bildschirm bleibt die Bühne verborgen.
         if targetScreen == nil { hideStage() }
         w.makeKeyAndOrderFront(nil)
+        pruefeSpiegelung()
         updateStatus()
     }
 
@@ -464,9 +744,10 @@ final class Presentation: NSObject, WKUIDelegate, WKNavigationDelegate, NSWindow
 
     @objc func pickScreen(_ sender: NSMenuItem) {
         guard let s = sender.representedObject as? NSScreen else { return }
+        ausgeblendet = false
         show(on: s)
     }
-    @objc func pickHide() { hideStage() }
+    @objc func pickHide() { ausgeblendet = true; hideStage() }
 
     @objc func connectAirPlay() {
         // Eine öffentliche Schnittstelle, um die Bildschirmsynchronisierung selbst
@@ -480,28 +761,26 @@ final class Presentation: NSObject, WKUIDelegate, WKNavigationDelegate, NSWindow
     // MARK: Weiche: Bühne ↔ Pulte
 
     /// Eine Nachricht aus Bühne oder Mac-Pult (über den Script-Message-Handler).
-    func hubIncoming(_ json: String, from view: WKWebView?) {
+    func hubIncoming(_ n: HubNachricht, from view: WKWebView?) {
         if view === stageView {
-            toPage(speakerView, json)
+            toPage(speakerView, n)
             // Nur die Präsentation, der die iPads gerade folgen.
-            if remote?.host === self { remote?.broadcast(json) }
+            if remote?.host === self { remote?.broadcast(n.json) }
         } else if view === speakerView {
-            toPage(stageView, json)
-            if remote?.host === self, let k = kanal(of: json), speakerRelayKinds.contains(k) {
-                remote?.broadcast(json)
-            }
+            toPage(stageView, n)
+            if remote?.host === self, speakerRelayKinds.contains(n.kanal) { remote?.broadcast(n.json) }
         }
     }
 
     /// Eine Nachricht von einem iPad.
-    func remoteIncoming(_ json: String) {
-        toPage(stageView, json)
-        if let k = kanal(of: json), speakerRelayKinds.contains(k) { toPage(speakerView, json) }
+    func remoteIncoming(_ n: HubNachricht) {
+        toPage(stageView, n)
+        if speakerRelayKinds.contains(n.kanal) { toPage(speakerView, n) }
     }
 
-    private func toPage(_ v: WKWebView?, _ json: String) {
+    private func toPage(_ v: WKWebView?, _ n: HubNachricht) {
         // JSON ist ein gültiger JS-Ausdruck; `recv` nimmt das Objekt direkt.
-        v?.evaluateJavaScript("window.__tsHub && window.__tsHub.recv(\(json)); void 0",
+        v?.evaluateJavaScript("window.__tsHub && window.__tsHub.recv(\(n.json)); void 0",
                               completionHandler: nil)
     }
 
@@ -561,6 +840,10 @@ final class Presentation: NSObject, WKUIDelegate, WKNavigationDelegate, NSWindow
             menu.addItem(w)
         }
         menu.addItem(.separator())
+        let neu = NSMenuItem(title: "Neuen Schlüssel erzeugen …", action: #selector(neuerSchluessel), keyEquivalent: "")
+        neu.target = self
+        neu.toolTip = "Sperrt alle bisher gekoppelten iPads aus"
+        menu.addItem(neu)
         let off = NSMenuItem(title: "Fernbedienung ausschalten", action: #selector(stopRemote),
                              keyEquivalent: "")
         off.target = self
@@ -698,7 +981,10 @@ final class Presentation: NSObject, WKUIDelegate, WKNavigationDelegate, NSWindow
     func windowDidBecomeKey(_ notification: Notification) {
         // Wer im Pult etwas umgeschaltet hat (Taste `,`, Blatt), dessen Stand ist
         // beim nächsten Blick ins Menü schon bekannt.
-        if (notification.object as? NSWindow) === speakerWindow { refreshPult() }
+        if (notification.object as? NSWindow) === speakerWindow {
+            refreshPult()
+            updateStatus()   // ist das Deck inzwischen neu exportiert?
+        }
     }
 
     // MARK: Bildschirme
@@ -746,13 +1032,33 @@ final class Presentation: NSObject, WKUIDelegate, WKNavigationDelegate, NSWindow
         updateStatus()
     }
 
+    func windowDidChangeScreen(_ notification: Notification) {
+        if (notification.object as? NSWindow) === speakerWindow { pruefeSpiegelung() }
+    }
+
+    /// Wird der Bildschirm gespiegelt, auf dem das Pult steht (Kabel oder AirPlay)? Dann
+    /// deckt das Pult Notiz und Lösung zu. Zwei Beamer, die nur sich gegenseitig
+    /// spiegeln, zählen nicht.
+    private func pruefeSpiegelung() {
+        guard let s = speakerWindow?.screen ?? NSScreen.screens.first,
+              let nr = s.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber else { return }
+        let ist = CGDisplayIsInMirrorSet(nr.uint32Value) != 0
+        guard ist != (spiegelung != 0) else { return }
+        spiegelung = ist ? Int(Date().timeIntervalSince1970 * 1000) : 0
+        setzeSkripte()
+        speakerView?.evaluateJavaScript(spiegelRuf(spiegelung), completionHandler: nil)
+        updateStatus()
+    }
+
     func screensChanged() {
+        if keinDeck { return }
+        pruefeSpiegelung()
         if let t = targetScreen, !NSScreen.screens.contains(t) {
             // Ziel weg (AirPlay getrennt): Bühne wieder verbergen.
             if let s = preferredExternalScreen() { show(on: s) } else { hideStage() }
             return
         }
-        if targetScreen == nil, let s = preferredExternalScreen() {
+        if targetScreen == nil, !ausgeblendet, let s = preferredExternalScreen() {
             // Neuer Bildschirm (z. B. AirPlay verbunden): dorthin.
             show(on: s)
             return
@@ -767,10 +1073,85 @@ final class Presentation: NSObject, WKUIDelegate, WKNavigationDelegate, NSWindow
             airplayItem?.image = NSImage(systemSymbolName: "airplayvideo.circle.fill",
                                          accessibilityDescription: "AirPlay aktiv")
         } else {
-            statusField.stringValue = "Kein AirPlay-Bildschirm"
+            statusField.stringValue = ausgeblendet && preferredExternalScreen() != nil
+                ? "Präsentation ausgeblendet" : "Kein AirPlay-Bildschirm"
             airplayItem?.image = NSImage(systemSymbolName: "airplayvideo",
                                          accessibilityDescription: "AirPlay")
         }
+        if spiegelung != 0 { statusField.stringValue = "Gespiegelt: Klasse sieht das Pult" }
+        if neuExportiert { statusField.stringValue = "Neu exportiert – ⌘R lädt neu" }
+        if let meldung { statusField.stringValue = meldung.kurz }
+        statusField.toolTip = meldung?.lang ?? (spiegelung == 0 ? nil
+            : "Der Bildschirm mit dem Pult wird gespiegelt. In den Bildschirm-Einstellungen "
+            + "„Erweitertes Display“ wählen, dann sieht die Klasse nur die Folien.")
+    }
+
+    /// Steht eine Weile dort, wo sonst der Bildschirm genannt wird.
+    func melde(_ kurz: String, _ lang: String? = nil, fuer dauer: Double = 12) {
+        meldung = (kurz, lang.map { kurz + "\n\n" + $0 } ?? kurz)
+        meldungNr += 1
+        let nr = meldungNr
+        updateStatus()
+        DispatchQueue.main.asyncAfter(deadline: .now() + dauer) { [weak self] in
+            guard let self, self.meldungNr == nr else { return }
+            self.meldung = nil
+            self.updateStatus()
+        }
+    }
+
+    // MARK: Klasse und PDF
+
+    /// Aus dem Menü. Das Deck stößt es an: Es weiß, welche Klasse gerade gilt.
+    func stundeAlsPdf() {
+        stageView?.callAsyncJavaScript("const a = await typstage.klasse.pdf(); return a && a.fehler || ''",
+                                       arguments: [:], in: nil, in: .page) { [weak self] r in
+            switch (try? r.get()) as? String {
+            case "fragt": self?.melde("Kein PDF: erst eine Klasse wählen")
+            case "laedt": self?.melde("Kein PDF: die Klasse wird noch geladen")
+            default: break   // alles andere sagt `pdf`
+            }
+        }
+    }
+
+    /// Setzt oder druckt das PDF; die Antwort nennt nur den Dateinamen.
+    func pdf(_ dokument: String, amMac: Bool, _ dann: @escaping ([String: Any]) -> Void) {
+        melde("PDF wird gesetzt …", fuer: 180)
+        pdfBauer.baue(PdfAuftrag(deck: fileURL, dokument: dokument), fenster: amMac ? speakerWindow : nil) { [weak self] e in
+            switch e {
+            case .fertig(let u, let warnung, let lang):
+                self?.letztesPDF = u
+                self?.melde("Fertig: " + u.lastPathComponent, [warnung, lang].compactMap { $0 }.joined(separator: "\n\n"))
+                var r: [String: Any] = ["ok": true, "pfad": u.lastPathComponent]
+                if let warnung { r["warnung"] = warnung }
+                if let lang { r["lang"] = lang }
+                dann(r)
+            case .fehler(let kurz, let lang):
+                self?.melde(kurz, lang)
+                dann(["fehler": "pdf", "text": kurz, "lang": lang])
+            }
+        }
+    }
+
+    /// Das letzte PDF, sonst die Datei der Klasse: im Finder oder im Teilen-Menü.
+    func letztes(klasse: String, teilen: Bool) -> Bool {
+        let da = letztesPDF.flatMap { FileManager.default.fileExists(atPath: $0.path) ? $0 : nil }
+        guard let u = da ?? ablage.dateiDa(klasse) else { return false }
+        if !teilen { NSWorkspace.shared.activateFileViewerSelecting([u]); return true }
+        guard let v = speakerView else { return false }
+        NSSharingServicePicker(items: [u]).show(relativeTo: NSRect(x: v.bounds.midX, y: v.bounds.maxY - 1, width: 1, height: 1),
+                                                of: v, preferredEdge: .minY)
+        return true
+    }
+
+    /// Holt das Pult nach vorn, etwa wenn dieselbe Datei noch einmal geöffnet wird.
+    func nachVorn() { (speakerWindow ?? stageWindow)?.makeKeyAndOrderFront(nil) }
+
+    @objc func neuerSchluessel() {
+        let a = NSAlert()
+        a.messageText = "Neuen Schlüssel erzeugen?"
+        a.informativeText = "Gekoppelte iPads müssen danach neu scannen. Der alte Schlüssel gilt sofort nicht mehr."
+        a.addButton(withTitle: "Neuer Schlüssel"); a.addButton(withTitle: "Abbrechen")
+        if a.runModal() == .alertFirstButtonReturn { remote?.neuerSchluessel() }
     }
 
     // MARK: Schließen
@@ -790,10 +1171,44 @@ final class Presentation: NSObject, WKUIDelegate, WKNavigationDelegate, NSWindow
         return true
     }
 
+    /// Reicht der Bühne etwas vom Schülerserver, als Wert und nie als Quelltext.
+    func anBuehne(_ art: String, _ d: [String: Any]) {
+        stageView?.callAsyncJavaScript("await typstage.app.nimm(art, d)", arguments: ["art": art, "d": d], in: nil, in: .page) { _ in }
+    }
+
+    /// Schließt die eigene Sammlung. Immer vor `sichern`: Danach kommt kein Wert mehr, und die Bühne
+    /// legt sie als beendet ab. Beim Neuladen nicht, da sammelt sie weiter.
+    func sammlungBeenden() {
+        if let ende = schueler?.beende(deck: fileURL.path) { anBuehne("lage", ende) }
+    }
+
+    /// Lässt die Bühne sichern, was noch offen ist. Von selbst täte sie es nicht: Wird eine
+    /// Ansicht nur losgelassen, kommt kein `pagehide`. Zurück kommt "" oder der Fehler, nil
+    /// ohne Antwort.
+    func sichern(_ dann: @escaping (String?) -> Void) {
+        var offen = true
+        let fertig = { (f: String?) in if offen { offen = false; dann(f) } }
+        guard let b = stageView else { return fertig(nil) }
+        b.callAsyncJavaScript("""
+            const k = window.typstage && window.typstage.klasse;
+            return k && k.sichernJetzt ? await k.sichernJetzt() || "" : null;
+            """, arguments: [:], in: nil, in: .page) { r in fertig((try? r.get()) as? String) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { fertig(nil) }
+    }
+
     func close() {
         if closing { return }
         closing = true
+        // Zu sehen ist sofort nichts mehr, gelöst wird erst nach dem Sichern.
+        stageWindow?.orderOut(nil)
+        speakerWindow?.orderOut(nil)
+        sammlungBeenden()
+        sichern { [self] _ in loese() }
+    }
+
+    private func loese() {
         if let a = activity { ProcessInfo.processInfo.endActivity(a) }
+        config.userContentController.removeScriptMessageHandler(forName: "typstageApp", contentWorld: .page)
         config.userContentController.removeScriptMessageHandler(forName: "typstageHub")
         stageView?.stopLoading()
         speakerView?.stopLoading()
@@ -813,6 +1228,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     var presentations: [Presentation] = []
     /// Der Server für die iPad-Fernbedienung; startet erst, wenn jemand ihn braucht.
     let remote = RemoteServer()
+    /// Nimmt Werte von Schülergeräten entgegen; lauscht nur, solange eine Sammlung offen ist.
+    let schueler = Schuelerserver()
+    /// Die App wird beendet; es geht keine Sammlung mehr auf.
+    private(set) var endet = false
     /// Holt neue Versionen aus den GitHub-Releases; eingesetzt wird beim Beenden.
     let updater = Updater()
     private var updateButton: NSButton!
@@ -834,6 +1253,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     }
     @objc func menuCustomize(_ sender: Any?) { activePresentation()?.openPultSheet() }
     @objc func menuReset(_ sender: Any?) { activePresentation()?.resetPult() }
+    @objc func menuReload(_ sender: Any?) { activePresentation()?.neuLaden() }
+    @objc func menuPdf(_ sender: Any?) { activePresentation()?.stundeAlsPdf() }
 
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
         let pultActions: [Selector] = [#selector(menuPreset(_:)), #selector(menuCustomize(_:)),
@@ -844,6 +1265,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
                 ?? "Nach Updates suchen …"
             return updater.bereit == nil || presentations.isEmpty
         }
+        if item.action == #selector(menuReload(_:)) { return activePresentation() != nil }
+        if item.action == #selector(menuPdf(_:)) { return activePresentation()?.klasseDa == true }
         guard let action = item.action, pultActions.contains(action) else { return true }
         guard let p = activePresentation(), p.speakerView != nil, p.pultDa != false else {
             item.state = .off
@@ -884,7 +1307,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         updater.start()
     }
 
-    func applicationWillTerminate(_ n: Notification) { updater.einsetzen() }
+    /// Erst sichert jede Bühne, was noch offen ist; spätestens nach zwei Sekunden ist Schluss.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        if presentations.isEmpty { return .terminateNow }
+        endet = true
+        presentations.forEach { $0.sammlungBeenden() }
+        let alle = DispatchGroup()
+        for p in presentations { alle.enter(); p.sichern { _ in alle.leave() } }
+        alle.notify(queue: .main) { sender.reply(toApplicationShouldTerminate: true) }
+        return .terminateLater
+    }
+
+    func applicationWillTerminate(_ n: Notification) {
+        PdfBauer.halt()
+        schueler.beende()
+        updater.einsetzen()
+    }
 
     private func showUpdate() {
         updateButton.isHidden = updater.bereit == nil
@@ -965,6 +1403,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
 
     func open(_ url: URL) {
         NSDocumentController.shared.noteNewRecentDocumentURL(url)
+        // Dieselbe Datei hat nur ein Fenster: Zwei Bühnen schrieben in dieselbe Klasse.
+        if let p = presentations.first(where: { !$0.closing && $0.istDeck(url.resolvingSymlinksInPath()) }) {
+            startWindow.orderOut(nil)
+            p.nachVorn()
+            remote.host = p
+            return
+        }
         let p = Presentation(fileURL: url)
         p.onClose = { [weak self] p in
             self?.presentations.removeAll { $0 === p }
@@ -1006,6 +1451,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         let fileItem = NSMenuItem(); main.addItem(fileItem)
         let file = NSMenu(title: "Ablage")
         file.addItem(withTitle: "Öffnen …", action: #selector(openDocument(_:)), keyEquivalent: "o")
+        file.addItem(withTitle: "Präsentation neu laden", action: #selector(menuReload(_:)),
+                     keyEquivalent: "r").target = self
+        file.addItem(withTitle: "Stunde als PDF", action: #selector(menuPdf(_:)), keyEquivalent: "").target = self
         file.addItem(withTitle: "Startfenster", action: #selector(showStart(_:)), keyEquivalent: "n")
         file.addItem(withTitle: "Fenster schließen", action: #selector(NSWindow.performClose(_:)),
                      keyEquivalent: "w")

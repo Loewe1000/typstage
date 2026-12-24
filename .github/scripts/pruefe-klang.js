@@ -22,7 +22,7 @@
 //      Zustandskanal mit.
 //   6. Eine fehlende Tondatei meldet sich beim Laden und nicht erst, wenn
 //      jemand die Taste drückt.
-//   7. Die Taste steht in der Tastenleiste -- sie kommt aus dem Deck, der
+//   7. Die Taste steht in der Tastenliste -- sie kommt aus dem Deck, der
 //      übersetzte Hilfetext kann sie nicht kennen.
 const { starte, schlaf } = require("./decklauf/cdp.js");
 const { execFileSync } = require("child_process");
@@ -33,7 +33,7 @@ const arg = (n, v) => { const i = process.argv.indexOf(n); return i > 0 ? proces
 const CHROME = arg("--browser",
   require("./decklauf/cdp.js").chromePfad());
 
-const DECK = `#import "@preview/typstage:0.5.1": *
+const DECK = `#import "@preview/typstage:0.6.0": *
 #show: presentation.with(
   theme: themes.lesson, title: [Klang],
   room: (sounds: (a: "ton.wav")),
@@ -50,7 +50,7 @@ Noch einer.
 // Aufnahme umschalten und den Klang der Taste hoechstens anhalten -- nie
 // wieder anwerfen. Gemeldet am Rundgang (Folie 38): nach `a` startete jedes
 // `k`, das abspielte, beide, und jedes weitere wieder beide.
-const DECK_BEIDE = `#import "@preview/typstage:0.5.1": *
+const DECK_BEIDE = `#import "@preview/typstage:0.6.0": *
 #show: presentation.with(
   theme: themes.lesson, title: [Beide],
   room: (sounds: (a: "ton.wav")),
@@ -60,7 +60,7 @@ const DECK_BEIDE = `#import "@preview/typstage:0.5.1": *
 #audio("aufnahme.wav")
 `;
 
-const DECK_FEHLT = `#import "@preview/typstage:0.5.1": *
+const DECK_FEHLT = `#import "@preview/typstage:0.6.0": *
 #show: presentation.with(
   theme: themes.lesson, title: [Fehlt],
   room: (sounds: (a: "gibt-es-nicht.wav")),
@@ -109,7 +109,7 @@ const lage = `JSON.stringify((function(){
   const paket = fs.mkdtempSync(path.join(os.tmpdir(), "typstage-klang-pkg-"));
   for (const raum of ["schule", "preview"]) {
     fs.mkdirSync(path.join(raum === "schule" ? path.join(paket, "schule") : path.join(paket, "preview"), "typstage"), { recursive: true });
-    fs.symlinkSync(WURZEL, path.join(paket, raum, "typstage", "0.5.1"));
+    fs.symlinkSync(WURZEL, path.join(paket, raum, "typstage", "0.6.0"));
   }
   const ordner = fs.mkdtempSync(path.join(os.tmpdir(), "typstage-klang-"));
   tonDatei(path.join(ordner, "ton.wav"));

@@ -51,7 +51,7 @@
   ],
   links: (
     (name: "GitHub", url: "https://github.com/Loewe1000/typstage"),
-    (name: "Examples", url: "https://loewe1000.github.io/typstage/beispiele/"),
+    (name: "Examples", url: "https://loewe1000.github.io/typstage/beispiele/en.html"),
     // Absolute, not relative: the same entry stands on the title page of the
     // PDF, and there a path leads nowhere.
     (name: "Deutsch", url: "https://loewe1000.github.io/typstage/"),

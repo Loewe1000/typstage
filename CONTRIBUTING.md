@@ -5,13 +5,13 @@ is the part that is easy to get wrong and hard to guess.
 
 ## Getting a clone to build
 
-Every source in this repository imports `@preview/typstage:0.5.1` — the name
+Every source in this repository imports `@preview/typstage:0.6.0` — the name
 the package carries once published. A clone under the local package path is
 found before the published one, so that import reaches your working tree:
 
 ```bash
 git clone https://github.com/Loewe1000/typstage \
-  ~/Library/Application\ Support/typst/packages/preview/typstage/0.5.1
+  ~/Library/Application\ Support/typst/packages/preview/typstage/0.6.0
 ```
 
 On Linux that path is `~/.local/share/typst/packages/preview/…`, on Windows
@@ -50,7 +50,7 @@ readers who are not in this repository.
 | `decklauf/flug-hoehe.js` | what lies on top of what during a flight |
 | `decklauf/sprung.js` | what a jump into a running transition leaves behind |
 | `pruefe-palette.py` | the contrast contract of the speaker palette |
-| `pruefe-rundgang.py` | every export is demonstrated in `tour.typ`, and so is every new key that has no export of its own (`room` and its entries, `section-back`, `ends-at`) |
+| `pruefe-rundgang.py` | every export is demonstrated in `tour.typ`, and so is every new key that has no export of its own (`room` and its entries, `section-back`, `annotations`, `ends-at`) |
 | `pruefe-inhalt.js` | `contents()` jumps to a section and back |
 | `pruefe-fussnoten.js` | a footnote's note is revealed with its marker, not before |
 | `pruefe-uhr-ziffern.js` | the digits set the class clock, and a `cue()` slide keeps them |
@@ -60,22 +60,57 @@ readers who are not in this repository.
 | `pruefe-klang.js` | a key plays a sound, in the hall and not at the desk |
 | `pruefe-video-frist.js` | a video ends on the minute the lesson begins |
 | `pruefe-lesezeichen.py` | the PDF carries an outline, one entry per slide, and none of them empty: a heading that draws but carries no character gets no entry |
-| `pruefe-woerter.py` | de, en and fr carry the same runtime words |
+| `pruefe-woerter.py` | de, en and fr carry the same runtime words, and the key table calls an action what the menu calls it |
 | `pruefe-cue-pfeil.js` | a `cue()` group claims the arrow only when due |
 | `pruefe-cue-folien.js` | a `cue()` group stays on its slide, a layer on its point |
+| `pruefe-abgleich.js` | talk and speaker view agree after a reload, a freeze and a black hall, with one and with two speaker views, routed as the Mac app does |
+| `pruefe-bewegung.js` | what moves at the same time arrives together: a flight lands on its target while the camera or the canvas moves, frames keep their size, a slide change paged back or paged twice stays whole; links open by mouse and by finger |
+| `pruefe-tinte.js` | the hand at the speaker view: one pointer draws one stroke, the eraser hits the line between its points, a browser shortcut triggers nothing, `z` brings the drawing back in both windows after a reload |
+| `pruefe-stift.js` | a stroke is its colour and nothing else: no shadow and no second line under it, on stage, desk, preview, overview, areas, board and print. And the own pen colour behind “+”: valid at once, remembered per deck, shared with a second speaker view, removable, reached by `c`, in four window sizes without the slide changing size |
+| `pruefe-pult-bedienung.js` | the speaker view worked with real pointers, held sideways and upright: every button can be hit where it lies, stylus and finger, "More", the header, "Bring back" |
+| `pruefe-notiz.py` | a note arrives as content: steps, words, formulas and tables as text, drawings as pictures; what may not stand in it stops with its message; handout and `typstage-audience` (poppler) |
+| `pruefe-notiz.js` | the note at the desk: eight points, a table and a figure stand in four window sizes without scrolling and at 20 pixels or more, and the talk window keeps nothing of it |
+| `pruefe-loesung.py` | a deck with and without solutions gives the same HTML outside the speaker view's templates and the same PDFs, pixel by pixel; only the teacher's handout differs (poppler) |
+| `pruefe-loesung.js` | a model solution never reaches the talk window, overview, preview, channel, storage or print, searched by word and by colour after everything that travels has travelled (poppler) |
+| `pruefe-kommentare.js` | the runtime a deck ships is the source without its comments, token by token |
+| `pruefe-klasse.js` | one deck in two classes, and neither sees the other: strokes and texts while the class changes, a window reloads, the link breaks or the storage is slow or refuses; talk window, one or two speaker views and the file agree afterwards. Runs in four parts at once, `--nur` picks a case |
+| `pruefe-klasse-bedienung.js` | the class as the teacher handles it, with real presses: badge, card, sheet, lesson as PDF, ⇧K against the media pause, saving and loading, each error sentence and its way out, touch targets in four screen sizes; also pen colours per slide and the speaker view without a note |
+| `pruefe-druck.js` | the browser's own print of a deck: one page per slide at the slide's size, the last state of each, with the strokes and texts of a class (poppler) |
+| `pruefe-ergaenzungen.py` | `annotations`: the names of the slides, strokes in place on slide pages, step pages, handouts and in a bundle, where the PDF ends, what belongs nowhere. `--vergleich <folder>` holds every example without annotations against another copy of the package, pixel by pixel (poppler) |
+| `pruefe-papiertext.js` | a written text breaks its lines on paper where it breaks them in the browser, in every theme |
 | `pruefe-konvergenz.py` | the reveal chains converge within five passes |
 | `pruefe-schrittseiten.py` | `pages: "step"` unfolds the PDF step by step, and every example deck converges as a handout and step by step |
 | `pruefe-papierregel.py` | each PDF page shows what the manual promises: all reveals on a slide page and in the handout, only the last version of what is replaced, and layers on their own step |
 | `pruefe-verzeichnis.py` | `contents()` shows its levels and where the talk stands |
 | `pruefe-ueberlauf.py` | no example deck runs over its slide |
+| `pruefe-lange-titel.py` | a title of several lines stands above the body in all fourteen themes, 16:9 and 4:3, and a long title or section slide stays on the slide |
+| `pruefe-satz.js` | what is handed in arrives: formulas in notes, text beside a list, widths in percent, start values, labels as names, small models, a local GeoGebra `codebase` |
 | `pruefe-vollbild.py` | `bleed` reaches the edges and takes the chrome off, a slide without a title has no running header, what may stand above `bleed` is kept, and every misplaced `bleed` stops with its message |
 | `pruefe-vollbild.js` | sprites inside `bleed` sit on the canvas, morphs fly on and off it, the progress bar hides and comes back, the print view carries no chrome there |
 | `pruefe-unterbrechen.js` | a reveal, a flight and a slide change, each interrupted 300 ms in: the picture carries on from where it stands, and paging back reverses the running movement instead of restarting it |
 | `pruefe-morph-pin.js` | a `pin` holds every glyph of its content, its glyphs travel together, a named piece travels above the glyph limit while the rest changes in place, an unnamed formula above it still moves as a block, `morph: (glyph-limit: …)` arrives, and the default is 120 |
 | `pruefe-zier.js` | number, running header, footer line and progress bar stand in the browser where they stand on the PDF page -- with margins and a theme size in `em`, under a deck's `set place`, `set block` and `set page(flipped: true)`, moved with `move` as the manual shows, and at 3200 pixels; revealed pieces, a line without area, a scene, a flip book and footnotes -- one with a block of its own -- too under a deck-wide `set block`, one after the show rule and one that sets a width; a scene, a flip book, a `morph` in a line and a run behind `#pause` under `set box` and `set rect`; and a long footnote under a margin and under a theme size in `em` |
+| `pruefe-leinwand.js` | the canvas grows with content that runs past the slide, the stage pans over it, and paper shows all of it; an ordinary slide does not grow |
+| `pruefe-tiefenlink.js` | the address names slide and step (`#slide-3-2`), a link hits its step, and an old `#7` is still read |
+| `pruefe-pult-module.js` | presets, the settings sheet and what the browser remembers of the speaker view |
+| `pruefe-presenter-bedienung.js` | first reveals, resizing, stable columns, the shortcut row and media in the speaker view |
+| `pruefe-textfeld.js` | writing into a `textbox` with real keys, its Markdown, and the way between hall and desk |
+| `pruefe-flaeche.js` | drawing areas, gaps and the board in the browser: where a stroke belongs, when a tap reveals and when it is a dot, undo across areas, a frozen hall, two classes, two speaker views on a slow link, the queue of the app for entries. Runs in five parts at once, `--nur "4 "` picks a case |
+| `pruefe-flaeche.py` | the same three on paper and in the HTML: the solution hidden, the class document drawn in, the board pages; `height: 1fr` after a reveal, a gap in a column or a cell, and every message with its component |
+| `pruefe-rechnung.js` | `collection`: Typst and the browser compute the same numbers and paint the same list, from one table of inputs |
+| `pruefe-daten-papier.py` | data tables and charts on paper: empty, with a class document, covered |
+| `pruefe-sammlung.js` | collecting values in the browser: a covered number is nowhere in the hall, not even in an attribute, the sum, refused input, counting from two speaker views, classes, a frozen hall, clearing and bringing back, CSV, key sizes in four windows. Runs in four parts at once, `--nur "4 "` picks a case |
+| `pruefe-schueler.js` | values from pupils' iPads as stage and speaker view take them, with a stand-in for the Mac app: what the plan may say, who wins (hand before iPad, earlier values stay), the same delivery three times, nothing in the hall before the reveal, the card with the QR code never on black, frozen, printed or overview, no device id left after collecting, classes, reload, no network. The server and the page are checked by `app/pruefe.sh`; after a change to either also run `app/pruefung/pruefe-seite.mjs` and `pruefe-zusammen.mjs` by hand, no workflow does (they need Playwright, see `app/README.md`). Runs in four parts at once, `--nur "4 "` picks a case |
+| `pruefe-geogebra-schritte.js` | what a driven frame does lands on the step of the bullet beside it, in the example decks and in the manual (see below) |
+| `pruefe-bruecke-tween.js` | a value set on a step holds, although the tween of the step before still runs -- GeoGebra and Desmos, both boot scripts against a substitute; `--live` against the real ones |
+| `pruefe-handbuch.js` | the manuals and the README name every theme and every export, and a step number written behind an example is the step the piece appears on |
 | `pruefe-desmos.js` | the Desmos bridge, by hand (see below) |
 
-A full deck run takes about 25 minutes, longer than a laptop stays awake. On
+A full deck run takes about 15 minutes, one deck after the other. `--zugleich 5`
+drives five browsers at once and needs three and a half on a Mac mini, with the
+same numbers; the workflow uses 3. `--tempo` speeds up the animations instead and
+reports false alarms from 3 on. One after the other a run is longer than a laptop
+stays awake. On
 macOS the browser harness therefore holds an idle-sleep guard for as long as
 the run lives (`caffeinate -i -w`), because a run that loses the CPU halfway
 looks exactly like one that has crashed -- measured once as three hours
@@ -135,8 +170,8 @@ exists still compiles.
 
 ### The decks are driven in a browser
 
-Compiling proves nothing about motion. A second run loads the seventeen example
-decks and an eighteenth check deck into a real browser, pages through every step
+Compiling proves nothing about motion. A second run loads every example
+deck and one check deck into a real browser, pages through every step
 forward and backward, and holds the numbers against a written record:
 
 ```bash
@@ -279,18 +314,32 @@ fingerprint. Everywhere else a single number stands and is compared across
 platforms, because splitting a value the platforms agree on would check each
 side against itself and let a future divergence pass. Where a split value has no
 entry for the running platform, the run says so and fails, rather than quietly
-checking nothing. It holds per deck the slide and step counts,
+checking nothing.
+
+A value that is missing for Linux is filled in like this:
+
+1. Open the pull request and let the workflow *Decks im Browser durchfahren* run.
+2. Its deck step ends with lines such as `pruefdeck.satz: für linux ist kein
+   Sollwert aufgenommen, gemessen "…"`. Anything else in that list is a finding,
+   not a missing value.
+3. Copy each measured value into `soll.json` beside the `darwin` one, under
+   `"linux"`.
+4. Say why in `SOLL_HINWEIS` at the top of `pruefe-decks.js`, since `--neu-soll` writes
+   that text anew.
+5. Push; the run is green now. Do not run `--neu-soll` on a Mac for this: it
+   replaces the values of all decks.
+
+The record holds per deck the slide and step counts,
 how many elements are marked as drawn and as dimmed on every step, the
 number of ghosts a magic move produces, re entry through the hash, the speaker
 view, the ground colour of every slide and the runtime's own error list.
 
-The eighteenth deck, `.github/scripts/decklauf/pruefdeck.typ`, exists because
+The check deck, `.github/scripts/decklauf/pruefdeck.typ`, exists because
 the examples left gaps: when it was written, `invert`, `info()`, `fit`,
 `after: "dimmed"` and `stagger(dim: true)` appeared in none of them, and the dim
 lookup was once deliberately broken without anything in the examples of the
-day moving. Counted in their sources today: `after: "dimmed"` in one of the
-seventeen, `stagger(dim: true)` in five, `invert` and `fit` in one, `info()` in
-two. What `fit`, `info()` and `invert` do has no number in the browser, and
+day moving. They have
+turned up in some of them since, but only here and there. What `fit`, `info()` and `invert` do has no number in the browser, and
 the run takes its fingerprint of the typeset output from the check deck alone. The check deck is not under
 `examples/`, so it stays off the website and the published decks keep their
 pages unchanged. Beside it, `ueberlauf.typ` and `wanderung.typ` are decks that have to *fail* to
@@ -323,10 +372,14 @@ Assemble the bundle as it will be published — the repository minus what
 Universe page renders them — and compile a deck against that copy alone:
 
 ```bash
-mkdir -p /tmp/pkg/preview
-cp -R <the assembled 0.5.1 directory> /tmp/pkg/preview/typstage
+mkdir -p /tmp/pkg/preview/typstage/0.6.0
+git archive HEAD | tar -x -C /tmp/pkg/preview/typstage/0.6.0
+# then take out what `exclude` names, the images of the README aside
 typst compile --package-path /tmp/pkg --root . probe.typ probe.pdf
 ```
+
+`git archive` and not a copy of the folder: what lies about untracked, a printed
+PDF or a build, would otherwise be published with it.
 
 The probe deck should reach for options that no example deck combines, since
 that is where the gap is. Both bugs found this way were of that kind: a
@@ -392,3 +445,9 @@ in HTML and PDF and checks captions against the commands actually sent through
 the bridge at every step, forwards, backwards and on direct entry. Only the
 external applet is replaced by a message receiver; no GeoGebra network access
 is required. The test covers the semicircle, sides, angle, trace and roots.
+
+A second part holds jobs against bullets in `geogebra`, on the two bridged
+slides of `tour` and in the first GeoGebra example of the German manual, which
+it takes out of the manual itself. It exists because automatic reveals moved to
+step 2 and the jobs beside them stayed where they were: every deck compiled, and
+the triangle appeared one step before the sentence about it.

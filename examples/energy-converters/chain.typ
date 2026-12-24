@@ -1,5 +1,5 @@
 // Energy chain: arrows are forms of energy, boxes are converters
-#import "@preview/typstage:0.5.1": anim
+#import "@preview/typstage:0.6.0": anim
 #let ink = rgb("#1c2230")
 #let energies = (
   chemical: ([chemical\ energy], rgb("#3c8a52"), white),

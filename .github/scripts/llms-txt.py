@@ -134,7 +134,7 @@ def haupt(ziel):
     "",
     "- [Repository](%s): Paketquellen, Beispieldecks und der Seitenbau."
     % paket["repository"],
-    "- [Beispiele](%sbeispiele/): die siebzehn Beispielpräsentationen, laufend "
+    "- [Beispiele](%sbeispiele/): die Beispielpräsentationen, laufend "
     "im Browser." % basis,
     "",
   ]

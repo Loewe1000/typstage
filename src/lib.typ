@@ -22,7 +22,7 @@
   palettes, contrast, palette-report,
 )
 #import "slides.typ": (
-  slide, section, title-slide, transition, speaker-note, class-clock,
+  slide, section, title-slide, transition, speaker-note, solution, class-clock,
   // One slide in the palette turned around, for the heading notation.
   invert,
   // Content over the whole canvas, edge to edge, with the chrome left off.
@@ -39,6 +39,12 @@
 #import "media.typ": video, audio, embed, flipbook
 // Ein Feld, in das während des Vortrags geschrieben wird.
 #import "textbox.typ": textbox
+// Und was mit dem Stift gefüllt wird: eine Fläche mit Raster, eine Lücke im Satz.
+#import "surface.typ": ink-area
+#import "gap.typ": gap
+// Was die Klasse zählt und misst, und wie es aussieht.
+#import "collect.typ": collection, data-table, number-field
+#import "chart.typ": bar-chart, scatter-chart
 #import "bridge.typ": bridge-job, bridge-targets
 // Eine Zeichnung, die sich bewegt: Formen aus Typst, auf einer Leinwand.
 #import "model.typ": model, model-still, shape

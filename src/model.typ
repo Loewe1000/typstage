@@ -5,14 +5,15 @@
 // list with Typst's own means where nothing moves: on paper and in the
 // overview.
 
-#import "internal.typ": html-output, name-of
+#import "config.typ": ohne-kommentare
+#import "internal.typ": ist-html, name-of
 #import "themes.typ": theme-state
 #import "media.typ": embed
 #import "bridge.typ": bridge-job
 
 /// Das Bootskript, beim Übersetzen gelesen. Wie `geogebra-boot.js` ohne
 /// Versionsnummer, denn es geht nie über ein CDN: es steht im `srcdoc`.
-#let boot = read("../assets/model-boot.js")
+#let boot = ohne-kommentare(read("../assets/model-boot.js"))
 
 #let punkt(p, was) = {
   assert(type(p) == array and p.len() == 2
@@ -88,7 +89,17 @@
 }
 
 // ── Für den Browser ───────────────────────────────────────────────────────
-#let rd(x) = calc.round(x, digits: 3)
+#let rd(x, stellen: 3) = calc.round(x, digits: stellen)
+/// Wie viele Nachkommastellen ein Modell braucht: ein Zehntausendstel der
+/// engsten Kamera, mindestens drei.
+///
+/// Drei Stellen fest galten einmal für alle. Ein Modell in Metern, dessen
+/// Zelle 20 Mikrometer misst, kam im Browser als lauter Nullen an, während
+/// das Papier es richtig zeichnete.
+#let stellen-fuer(kameras) = {
+  let b = calc.min(..kameras.map(k => calc.min(k.at(2) - k.at(0), k.at(3) - k.at(1))))
+  calc.max(3, 4 - int(calc.floor(calc.log(b))))
+}
 #let hex(c) = rgb(c).to-hex()
 // Zwischen den Stufen rechnet Typst in seinem eigenen Farbraum, die Leinwand
 // in sRGB. Elf Zwischenstufen gleichen das an.
@@ -100,13 +111,13 @@
   if v.kind() == gradient.linear { (w: calc.round(v.angle().deg(), digits: 1), z: z) }
   else { (m: v.center().map(x => x / 100%), r: v.radius() / 100%, z: z) }
 }
-#let export(formen) = formen.map(t => (
+#let export(formen, stellen: 3) = formen.map(t => (
   g: t.group, o: t.parent, z: t.closed,
-  p: t.points.map(p => (rd(p.at(0)), rd(p.at(1)))).flatten(),
+  p: t.points.map(p => (rd(p.at(0), stellen: stellen), rd(p.at(1), stellen: stellen))).flatten(),
   b: t.paint.map(a => (
     a: if a.view == auto { none } else { a.view },
     ..if t.label != none { (t: t.label, gr: t.size, f: hex(if a.fill == none { black } else { a.fill })) } else {
-      (f: verlauf(a.fill), s: if a.stroke == none { none } else { (hex(a.stroke.paint), rd(a.stroke.thickness)) }, d: a.shift)
+      (f: verlauf(a.fill), s: if a.stroke == none { none } else { (hex(a.stroke.paint), rd(a.stroke.thickness, stellen: stellen)) }, d: a.shift)
     },
   )),
 ))
@@ -188,7 +199,9 @@
   if k != none { kamera-pruefen(k); return k }
   let p = shapes.map(t => t.points).join()
   let (x, y) = (p.map(q => q.at(0)), p.map(q => q.at(1)))
-  let rand = 0.08 * calc.max(calc.max(..x) - calc.min(..x), calc.max(..y) - calc.min(..y), 0.1)
+  let gross = calc.max(calc.max(..x) - calc.min(..x), calc.max(..y) - calc.min(..y))
+  // Ein einzelner Punkt hat keine Ausdehnung, die Kamera braucht aber eine.
+  let rand = 0.08 * if gross > 0 { gross } else { 0.1 }
   (calc.min(..x) - rand, calc.min(..y) - rand, calc.max(..x) + rand, calc.max(..y) + rand)
 }
 // Braucht einen Kontext.
@@ -334,8 +347,12 @@
   let dokument = ("<!doctype html><meta charset=\"utf-8\"><style>" + css
     + "html,body{overflow:hidden;margin:0}body{position:absolute;inset:0;background:" + hex(grund) + "}"
     + "canvas,svg{position:absolute;inset:0;width:100%;height:100%;display:block}"
-    + "svg{user-select:none;-webkit-user-select:none}</style><body><script>"
-    + "var FORMEN=" + js(export(shapes)) + ",DATEN=" + js(data) + ",START=" + js(start)
+    + "svg{user-select:none;-webkit-user-select:none}"
+    // Gedruckt wird das Standbild darunter: die Leinwand ist auf das Fenster
+    // gerechnet und nicht auf das Blatt.
+    + "@media print{html,body{background:none}canvas,svg{display:none}}</style><body><script>"
+    + "var FORMEN=" + js(export(shapes, stellen: stellen-fuer(
+        (camera,) + steps.map(p => p.at(1)).filter(z => "camera" in z).map(z => z.camera)))) + ",DATEN=" + js(data) + ",START=" + js(start)
     + ",HOEHE=" + str(hoehe.pt()) + ",SCHLUESSEL=" + js(if key == auto { name } else { name-of(key) })
     + ",GRUND=" + js(hex(grund)) + ",TINTE=" + js(hex(tinte)) + ",SCHRIFT=" + js(stapel)
     + ",SAUMBREITE=" + str(edges) + ",KLICK=" + js(toggle)
@@ -350,8 +367,11 @@
     pose(shapes), camera: papier.camera, height: hoehe, view: papier.view,
     labels: labels.filter(s => s.name in papier.visible), edges: edges, font: schrift, ink: tinte,
     background: grund)))<ts-model-still>]
-  let lebend = embed(html: dokument, bridge: name, width: width, height: rahmen, at: at, enter: enter, fallback: bild)
-  if html-output.get() {
+  // Im Browser steht der Rahmen in einem Block, der `width` schon trägt; ein
+  // Prozentwert zählte sonst zweimal, aus der Hälfte wurde ein Viertel.
+  let breite = if ist-html() { 100% } else { width }
+  let lebend = embed(html: dokument, bridge: name, width: breite, height: rahmen, at: at, enter: enter, fallback: bild)
+  if ist-html() {
     // Unter dem Rahmen liegt das Standbild. Im Vortrag ist es verdeckt und
     // wird nicht gezeichnet (Stilblatt, `ts-model-still`); gebraucht wird es,
     // wo typstage die Rahmen weglaesst: Uebersicht, Vorschau, Druck.

@@ -4,10 +4,11 @@
                         papier-modus, papier-schritt,
                         drift-ausweg, drift-modus,
                         drift-satz, drift-toleranz, durchsichtig,
-                        fit-meldung, fit-verbot, html-output, im-deck,
-                        im-fit, kamera-index, kamera-liste, kurve, max-step,
+                        fit-pruefen, fit-verbot, ist-html, im-deck, im-szene,
+                        kamera-index, kamera-liste, kurve,
+                        leerer-titel, max-step,
                         name-of, offenes-ende, pin-index, pin-index-buch,
-                        pin-marker, platz-pruefen, selector, step-cursor,
+                        pin-marker, plain-text, platz-pruefen, selector, step-cursor,
                         stagger-gruppen, szene-gruppen, track,
                         will-fuellen)
 
@@ -260,7 +261,7 @@
     // rather than by placing `fit-verbot`, because the paged branch below
     // leaves through a `return` and a `return` drops whatever was joined
     // before it.
-    assert(im-fit.get() == 0, message: fit-meldung("alternatives"))
+    fit-pruefen("alternatives")
     // Measure twice, the larger one wins: the same trap as in `track`.
     // `height: 100%` in one version would otherwise collapse to zero, and
     // measuring only against the available height would clip any overflow.
@@ -279,7 +280,7 @@
     let fassung-at(i) = if start == auto { auto }
                         else if i == letzt { str(start + i) + "-" }
                         else { str(start + i) }
-    if not html-output.get() {
+    if not ist-html() {
       // Only the last version is set on paper, but the cursor moves as if all
       // of them stood there. Every version is one step, and
       // `info().step.total` has to report the same count in both outputs.
@@ -548,7 +549,7 @@
     + "jump is what reduced motion asks for, not what a deck writes.")
   let takt = kurve(easing, "camera")
   context {
-    assert(im-fit.get() == 0, message: fit-meldung("camera"))
+    fit-pruefen("camera")
     // Der naechste freie Schritt, aber nie der erste. Schritt 1 ist die Folie,
     // wie sie betreten wird; eine Fahrt darauf hiesse, dass niemand die Folie
     // je ganz gesehen hat. Dieselbe Ueberlegung, aus der `anim` bei zwei
@@ -566,7 +567,7 @@
     // deren Nummer sich fragen liesse. `pin` daneben fragt aus demselben Grund.
     // In der Schrittfassung auf Papier belegt eine Fahrt keinen Schritt: sie
     // zeigt dort nichts, und ihre Seite stünde sonst zweimal identisch da.
-    if im-deck() and not (not html-output.get() and papier-modus.get() == "step") {
+    if im-deck() and not (not ist-html() and papier-modus.get() == "step") {
       // Wie bei `scene`: rein, solange der Schritt aus dem Zähler kommt.
       // `sel` ist dann `calc.max(c + 1, 2)` und der Halt danach eins mehr --
       // beides Funktionen von `c` allein.
@@ -582,7 +583,7 @@
     }
     // Auf Papier bleibt es beim Zaehlen. Es gibt dort keine Kamera, und die
     // Folie hat vollstaendig und lesbar dazustehen.
-    if html-output.get() {
+    if ist-html() {
       let rand = margin.to-absolute() / 1pt
       kamera-liste.update(a => a + ((
         at: sel,
@@ -617,6 +618,52 @@
 /// the content is a field of an element, not part of the body. Reach for
 /// `anim` in those places instead.
 #let pause = metadata("typstage-pause")
+
+/// Die Punkte einer Liste, die in Stücken aufgedeckt wird. Leer, wenn `teile`
+/// keine Liste enthält; dann ist der Inhalt selbst ein Stück.
+///
+/// Was neben den Punkten steht, hat keinen Schritt, auf dem es erscheinen
+/// könnte. Bisher fiel es weg, ein Einleitungssatz im selben Aufruf etwa,
+/// ohne dass etwas davon sagte.
+///
+/// Ein `#for` oder `#if` zwischen gewöhnlichen Punkten legt seine eigenen in
+/// eine Folge für sich; sie zählen mit. Steht das `#for` allein, bleibt es wie
+/// bisher ein Stück.
+#let listenpunkte(teile, wo) = {
+  let ist-punkt(c) = c.func() in (list.item, enum.item)
+  let auf(c) = if repr(c.func()) == "sequence" { c.children.map(auf).sum(default: ()) } else { (c,) }
+  if teile.any(ist-punkt) { teile = teile.map(auf).sum() }
+  let punkte = teile.filter(ist-punkt)
+  if punkte.len() > 0 {
+    let daneben = teile.filter(c => not ist-punkt(c) and not leerer-titel(c))
+    assert(daneben.len() == 0, message:
+      "typstage: " + wo + "() found content beside its list"
+      + (if daneben.len() > 0 and plain-text(daneben.first()).trim() != "" {
+           ": \"" + plain-text(daneben.first()).trim() + "\""
+         } else { "" })
+      + ". A list is taken apart at its items, and what stands next to them "
+      + "belongs to no step. Put it before or after the " + wo + "().")
+  }
+  punkte
+}
+
+/// Nummer und Muster je Punkt, wie Typst selbst zählt: `5.` setzt die Zahl,
+/// ein `+` zählt weiter. Nur im Kontext, wegen `set enum(..)`.
+#let listennummern(rumpf, punkte) = {
+  let art = rumpf.at("numbering", default: enum.numbering)
+  let start = rumpf.at("start", default: enum.start)
+  // `reversed` zählt abwärts, ohne Startwert von der Anzahl der Punkte an.
+  let schritt = if rumpf.at("reversed", default: enum.reversed) { -1 } else { 1 }
+  let nr = if start != auto { start - schritt }
+           else if schritt == -1 { punkte.len() + 1 } else { 0 }
+  let out = ()
+  for p in punkte {
+    let eigene = if p.func() == enum.item { p.at("number", default: auto) } else { auto }
+    nr = if eigene == auto or eigene == none { nr + schritt } else { eigene }
+    out.push((nr: nr, art: art))
+  }
+  out
+}
 
 /// Reveal one after another: a list or several blocks.
 ///
@@ -672,13 +719,17 @@
 /// Set, the list keeps its reading order: a point not yet named holds its
 /// place, so nothing jumps when it arrives later.
 #let cue(name, ..items, start: auto, spacing: 0.65em, nr: auto) = context {
-  assert(type(name) == str and name != "", message:
+  assert(type(name) in (str, label), message:
+    "typstage: cue() wants a name as its first argument, so that "
+    + "cue-layer() can point at the same group.")
+  let name = name-of(name)
+  assert(name != "", message:
     "typstage: cue() wants a name as its first argument, so that "
     + "cue-layer() can point at the same group.")
   assert(items.named().len() == 0, message:
     "typstage: cue() does not know "
     + items.named().keys().join(", ") + ". It takes start, spacing and nr.")
-  assert(im-fit.get() == 0, message: fit-meldung("cue"))
+  fit-pruefen("cue")
   // Eine 0 war hier schlimmer als anderswo: die Ziffer meldete Erfolg und
   // bewirkte nichts, weil der Schritt 0 der Folie in `STEPS` nicht vorkommt.
   assert(start == auto or (type(start) == int and start >= 1), message:
@@ -694,8 +745,9 @@
   let punkte = if gegeben.len() == 1 {
     let body = gegeben.first()
     let teile = if body.has("children") { body.children } else { (body,) }
-    teile.filter(c => c.func() in (list.item, enum.item))
+    listenpunkte(teile, "cue")
   } else { () }
+  let nummern = if punkte.len() > 0 { listennummern(gegeben.first(), punkte) }
   let stuecke = if punkte.len() > 0 { punkte.map(p => p.body) } else { gegeben }
 
   // ── Eine Gruppe, mehrere Aufrufe, eine Folie ────────────────────────────
@@ -798,7 +850,9 @@
     // nichts -- dort bestimmt das Layout, wo etwas hingehört.
     if i > 0 { v(spacing, weak: true) }
     block(anim-kern(
-      if punkte.len() > 0 { list(b) } else { b },
+      if punkte.len() == 0 { b } else if punkte.at(i).func() == enum.item {
+        enum(numbering: nummern.at(i).art, enum.item(nummern.at(i).nr, b))
+      } else { list(b) },
       at: if start == auto { auto } else { str(ab + i) + "-" },
       boden: 2, ad: name,
       // Die Nummer des Punktes. Ein ausgeschriebenes `nr:` gibt sie aus dem
@@ -857,6 +911,7 @@
   assert(type(number) == int and number >= 1, message:
     "typstage: cue-layer() wants the number of a point, counting from 1. "
     + "Not " + repr(number))
+  let name = name-of(name)
   let stand = cue-basis.get().at(name, default: none)
   assert(stand != none, message:
     "typstage: cue-layer(\"" + name + "\") finds no group of that name on "
@@ -958,7 +1013,7 @@
   // Asked here rather than left to the `anim`s below, so the message names the
   // function the deck actually wrote. An assertion, not a placed `fit-verbot`,
   // because the list branch below leaves through a `return`.
-  assert(im-fit.get() == 0, message: fit-meldung("stagger"))
+  fit-pruefen("stagger")
   // Wie bei `alternatives`: Schritte werden ab 1 gezaehlt. Eine 0 nahm der
   // Staffelung einen Takt -- die ersten beiden Punkte standen dann zugleich da,
   // und nichts sagte es.
@@ -1033,7 +1088,7 @@
   let punkte = if gegeben.len() == 1 {
     let body = gegeben.first()
     let parts = if body.has("children") { body.children } else { (body,) }
-    parts.filter(c => c.func() in (list.item, enum.item))
+    listenpunkte(parts, "stagger")
   } else { () }
 
   // Where a point rests. Without `dim` it stays for the rest of the slide, so
@@ -1128,9 +1183,9 @@
   } else {
 
   let numbered = punkte.at(0).func() == enum.item
-  let marks = punkte.enumerate().map(((i, p)) => {
-    if numbered { [#(i + 1).] } else { [•] }
-  })
+  let marks = if numbered {
+    listennummern(gegeben.first(), punkte).map(n => [#numbering(n.art, n.nr)])
+  } else { punkte.map(_ => [•]) }
   // One shared column width so the texts line up.
   let column = calc.max(..marks.map(m => measure(m).width.pt())) * 1pt
 
@@ -1417,7 +1472,7 @@
     // Wie bei `alternatives`: die Prüfung steht hier und nicht in `track`,
     // weil der Papierzweig weiter unten über ein `return` hinausgeht und ein
     // `return` alles fallen lässt, was vorher zusammengefügt wurde.
-    assert(im-fit.get() == 0, message: fit-meldung("build"))
+    fit-pruefen("build")
     // Die Frage, die eine Stufe ihrem Zeichner reicht. Ein Argument heißt
     // fragen, zwei heißen einfärben; das spart dem Deck zwei Namen für
     // dieselbe Auskunft.
@@ -1457,7 +1512,7 @@
     let erster = if at != auto { at.first() }
                  else if start == auto { calc.max(2, step-cursor.get().first() + 1) }
                  else { start }
-    if not html-output.get() {
+    if not ist-html() {
       // Nur die letzte Stufe, und der Zähler läuft trotzdem. Genau wie
       // `alternatives`: auf Papier steht die Zeichnung fertig da.
       return {
@@ -1751,6 +1806,7 @@
   // immer bei `track` an (ein `still` nie), die Fit-Prüfung kann also nicht
   // dort stehen bleiben.
   fit-verbot("scene")
+  im-szene.update(d => d + 1)
   context {
     // Der erste Halt steht da, sobald die Szene erscheint -- er kostet keinen
     // eigenen Schritt, wie bei `morph` und anders als bei `anim`. Steht die
@@ -1770,7 +1826,7 @@
     // trägt -- gemessen zehn Meldungen bei drei Szenen, null mit dieser
     // Zeile. Bei ausgeschriebenem `start:` hängt `letzter` am Argument und
     // nicht am Zähler; dort bleibt es, wie es war.
-    if im-deck() and (html-output.get() or start != auto) {
+    if im-deck() and (ist-html() or start != auto) {
       if start == auto {
         step-cursor.update(c => calc.max(c, calc.max(2, c) + stops.len() - 1))
       } else {
@@ -1801,7 +1857,7 @@
                       stops: stops.len()))
       })
     }
-    if not html-output.get() {
+    if not ist-html() {
       // Auf Papier ein Standbild, und zwar der letzte Halt: eine Seite zeigt
       // alle Schritte auf einmal, und das ist der Zustand, in dem die Szene
       // die Folie verlässt. Genau wie `alternatives`.
@@ -1894,6 +1950,7 @@
       )
     }
   }
+  im-szene.update(d => d - 1)
 }
 
 /// Something that belongs to one particular stop of a scene.
@@ -1914,6 +1971,7 @@
 /// A layer stays from its stop to the end of the slide, as `cue-layer`
 /// does: what was said at a stop goes on holding afterwards.
 #let scene-layer(name, nr, body, enter: "fade") = {
+  let name = name-of(name)
   // Die Prüfungen in einem `context` für sich, neben der Schicht und nicht um
   // sie herum. Im ersten Layoutlauf ist `szene-gruppen` noch leer, die erste
   // Prüfung schlägt an, und Typst lässt in einem solchen Lauf aus, was der

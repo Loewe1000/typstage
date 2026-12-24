@@ -14,7 +14,8 @@
 //  6  Das Standbild ist auf der Folie ausgeblendet und in der Übersicht da.
 //  7  Ein Fehler in `motion` wird gemeldet und hält die Kamera nicht auf.
 //  8  Auf Papier steht, was `still` sagt.
-//  9  Falsche Angaben brechen den Bau mit einem Satz ab, der hilft.
+//  9  Beim Wiederkommen beginnt `m.time` von vorn, wie die Mechanik auch.
+// 10  Falsche Angaben brechen den Bau mit einem Satz ab, der hilft.
 const fs = require("fs"), os = require("os"), path = require("path");
 const { execFileSync } = require("child_process");
 const { starte, schlaf } = require(path.join(__dirname, "decklauf", "cdp.js"));
@@ -25,7 +26,7 @@ const CHROME = i > 0 ? process.argv[i + 1]
   : process.env.CHROME || ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
       "/usr/bin/google-chrome", "/usr/bin/chromium"].find((p) => fs.existsSync(p));
 
-const KOPF = `#import "@preview/typstage:0.5.1": *
+const KOPF = `#import "@preview/typstage:0.6.0": *
 #show: presentation.with(transition: "fade", transition-duration: 300)
 #let rad = {
   shape((-2, -2), (2, -2), (2, 2), (-2, 2), paint: (
@@ -34,7 +35,7 @@ const KOPF = `#import "@preview/typstage:0.5.1": *
 }
 `;
 const DECK = KOPF + `
-#let lauf = "return { start: s => { m.run = { w: 0 } }, step: (dt, s) => { m.run.w += dt * s.an }, draw: () => m.turn('marke', m.data.fest == null ? m.run.w : m.data.fest, 0, 0) }"
+#let lauf = "return { start: s => { m.run = { w: 0 } }, step: (dt, s) => { m.run.w += dt * s.an }, draw: () => { window.ZEIT = m.time; m.turn('marke', m.data.fest == null ? m.run.w : m.data.fest, 0, 0) } }"
 == Eins
 #model("a", rad, camera: (-2, -2, 2, 2), edges: 0, height: 200pt, key: "rad",
   state: (an: 0), motion: lauf,
@@ -73,7 +74,7 @@ function soll(gut, was, mehr) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "typstage-modell-"));
   const paket = path.join(tmp, "pkg", "preview", "typstage");
   fs.mkdirSync(paket, { recursive: true });
-  fs.symlinkSync(WURZEL, path.join(paket, "0.5.1"), "dir");
+  fs.symlinkSync(WURZEL, path.join(paket, "0.6.0"), "dir");
   const setze = (name, text, ...mehr) => {
     fs.writeFileSync(path.join(tmp, name + ".typ"), text);
     return execFileSync("typst", ["compile", "--package-path", path.join(tmp, "pkg"), ...mehr],
@@ -137,6 +138,14 @@ function soll(gut, was, mehr) {
     await geh(ERSTE + 2);
     soll(await farbe(0, 1.3) === "255,0,0,255", "eine Vierteldrehung bringt rechts nach oben", await farbe(0, 1.3));
     soll(await farbe(1.3, 0) === "0,0,255,255", "und rechts ist nichts mehr", await farbe(1.3, 0));
+
+    const zeit = () => c.ev(`${RAHMEN}.contentWindow.ZEIT`);
+    await schlaf(800);
+    const z1 = await zeit();
+    await geh(ERSTE + 3, 2500);
+    await geh(ERSTE + 2, 300);
+    const z2 = await zeit();
+    soll(z1 > 1.5 && z2 < 1, "nach dem Wiederkommen zählt `m.time` von vorn", [z1, z2]);
 
     await geh(ERSTE + 3);
     await c.taste("ArrowRight"); await schlaf(2600);

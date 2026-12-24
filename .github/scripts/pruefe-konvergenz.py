@@ -19,11 +19,11 @@ Behoben ist es, indem die Kette ihre Schritte von `track` vergeben lässt
 (`at: auto`) statt sie selbst zu rechnen. Diese Probe misst das Ergebnis, nicht
 den Weg dorthin: sie fragt nur, ob das Deck konvergiert.
 """
-import os, re, subprocess, sys, tempfile
+import os, re, shutil, subprocess, sys, tempfile
 
 WURZEL = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-RUMPF = """#import "@preview/typstage:0.5.1": *
+RUMPF = """#import "@preview/typstage:0.6.0": *
 #show: presentation.with(title: [Konvergenz])
 
 == Folie
@@ -71,7 +71,7 @@ FAELLE = {
 # und die Prüfung am Deckende meldete "would get a point 10". Ebenso ein
 # einziger Punkt mit `nr: 1` in einem `anim`, auch ohne Folie danach: die
 # Kopie legte die 1 ein zweites Mal ab, "gives a digit to two points".
-WIRT = """#import "@preview/typstage:0.5.1": *
+WIRT = """#import "@preview/typstage:0.6.0": *
 #show: presentation.with(title: [Konvergenz])
 
 == Folie
@@ -94,7 +94,7 @@ WIRTE = {
 # diese Probe zählte elf Meldungen bei der Kachel und neun beim `anim`, und
 # die zweite Folie legte R und T im Browser beide auf Schritt 6. Mit einem
 # eigenen Namen war es still, und mit einer bloßen Textfolie dahinter auch.
-FOLGE = """#import "@preview/typstage:0.5.1": *
+FOLGE = """#import "@preview/typstage:0.6.0": *
 #show: presentation.with(title: [Konvergenz])
 
 == Folie
@@ -116,7 +116,7 @@ FOLGEN = {
 OFFEN = {}
 
 # `camera` zielt auf ein `pin` und braucht deshalb einen eigenen Rumpf.
-KAMERA = """#import "@preview/typstage:0.5.1": *
+KAMERA = """#import "@preview/typstage:0.6.0": *
 #show: presentation.with(title: [Konvergenz])
 
 == Folie
@@ -128,14 +128,122 @@ KAMERA = """#import "@preview/typstage:0.5.1": *
 """.format(stueck=STUECK)
 
 
-def messen(quelle, ordner, paketpfad):
-    datei = os.path.join(ordner, "deck.typ")
+# Ein eigener Zähler in vielen Notizen und Lösungen: Sein Stand wird danach
+# zurückgestellt. Auf den alten Wert gestellt hing jede Folie an der davor, und
+# ab der vierten reichten fünf Läufe nicht. Und `tour`, das von seinen fünf
+# keinen übrig hat, mit einem `context` in der Notiz, wie ihn jede Zeichnung hat.
+ZAEHLER = """#import "@preview/typstage:0.6.0": *
+#let auf = { counter("a").step(); context counter("a").display() }
+#show: presentation.with(title: [Konvergenz])
+#for i in range(12) [
+  == Folie #i
+  Aufgabe #auf
+  #speaker-note[Extra #auf #auf]
+  #solution[Noch #auf]
+]
+"""
+
+
+def tour():
+    with open(os.path.join(WURZEL, "examples", "tour.typ"), encoding="utf-8") as f:
+        return f.read().replace("speaker-note[", "speaker-note[#context [x] ", 1)
+
+
+# Lücken und Flächen ohne Namen heißen nach ihrer Nummer auf der Folie. Als die
+# Lücke diese Nummer im Browser selbst las, lief ein `#pause` mit Tabelle nicht
+# mehr zusammen, und `tour` erst recht nicht. Gelesen wird sie nur auf Papier,
+# deshalb hier alle drei Ausgaben.
+LUECKEN = """#import "@preview/typstage:0.6.0": *
+#show: presentation.with(title: [Konvergenz],
+  pages: sys.inputs.at("seiten", default: "slide"))
+
+== Folie
+A
+#pause
+#table(columns: 2, gap[1], gap(reveal: auto)[2])
+#anim[B #gap[3]]
+
+== Danach
+#anim[x] #gap[z]
+#side-by-side[#ink-area(grid: "dots", height: 1fr)][#ink-area(height: 1fr, solution: [y])]
+"""
+
+
+# `bundle(pages: "step")`: die HTML steht vor den Schrittseiten, und Typst sucht
+# zu einer Messung auch dort. Solange die HTML erst im zweiten Lauf wusste, dass
+# sie eine ist, reichten fünf Läufe nicht: elf bis zwanzig Meldungen, das `x`
+# erschien nie, und eine Lücke mit `reveal: auto` stand auf einem falschen
+# Schritt -- die Klasse sah ihre Lösung von Anfang an. Gefragt sind darum beide:
+# keine Meldung, und die HTML Byte für Byte wie allein gebaut.
+BUENDEL = {
+    "Lücken in alternatives": """== Zwei
+#alternatives([Eins #gap(reveal: auto)[9]], [Zwei #gap(reveal: auto)[8]])
+== Drei
+#anim[eins]
+#alternatives([Eins #gap(reveal: auto)[7]], [Zwei #gap(reveal: auto)[6]])
+Text #gap(reveal: auto)[5]
+""",
+    "Auftritt in alternatives": """== Zwei
+#alternatives([A], [#anim[x]])
+== Drei
+Text
+""",
+    "Auftritt in build": """== Zwei
+#build(k => if k == 2 [#anim[x]] else [y], steps: 2)
+== Drei
+Text
+""",
+}
+
+
+def buendel(name, rumpf, ordner, paketpfad):
+    """Meldungen des Bündels, und ob seine HTML die allein gebaute ist."""
+    kopf = '#import "@preview/typstage:0.6.0": *\n#show: %s\n\n== Eins\nA #pause B\n'
+    ort = os.path.join(ordner, "buendel")
+    os.makedirs(ort, exist_ok=True)
+    html = []
+    for art, zeile, mehr, ziel in (
+            ("html", 'presentation.with(pages: "step")', ["--features", "html"], "a.html"),
+            ("bundle", 'bundle.with(html: "b.html", slides: "s.pdf", handout: "h.pdf", pages: "step")',
+             ["--features", "bundle,html"], "")):
+        datei = os.path.join(ort, art + ".typ")
+        with open(datei, "w", encoding="utf-8") as f:
+            f.write(kopf % zeile + rumpf)
+        lauf = subprocess.run(["typst", "compile", "--format", art, *mehr, "--package-path",
+                               paketpfad, "--root", ordner, datei,
+                               os.path.join(ort, "aus", ziel) if ziel else os.path.join(ort, "aus")],
+                              capture_output=True, text=True)
+        if lauf.returncode:
+            return "übersetzt nicht -- " + lauf.stderr[:200]
+        n = len(re.findall(r"did not converge|did not stabilize", lauf.stderr))
+        if n:
+            return "%d Konvergenzmeldung(en) (%s)" % (n, art)
+        with open(os.path.join(ort, "aus", ziel or "b.html"), encoding="utf-8") as f:
+            html.append(f.read())
+    if html[0] != html[1]:
+        spannen = [re.findall(r'data-(?:at|gap-auf)="([^"]*)"', h) for h in html]
+        return "die HTML weicht von der allein gebauten ab, Schritte %s statt %s" % (
+            spannen[1], spannen[0])
+
+
+def tour_mit_luecken():
+    # Mitten ins Deck, damit Folien davor und dahinter stehen.
+    folie = LUECKEN[LUECKEN.index("== Folie"):] + "\n"
+    with open(os.path.join(WURZEL, "examples", "tour.typ"), encoding="utf-8") as f:
+        q = f.read()
+    stellen = [m.start() for m in re.finditer(r"^== ", q, re.M)]
+    i = stellen[len(stellen) // 2]
+    return q[:i] + folie + q[i:]
+
+
+def messen(quelle, ordner, paketpfad, *mehr, art="html"):
+    datei = os.path.join(ordner, "examples", "deck.typ")
     with open(datei, "w", encoding="utf-8") as f:
         f.write(quelle)
     lauf = subprocess.run(
-        ["typst", "compile", "--format", "html", "--features", "html",
+        ["typst", "compile", "--format", art, "--features", "html", *mehr,
          "--package-path", paketpfad, "--root", ordner,
-         datei, os.path.join(ordner, "deck.html")],
+         datei, os.path.join(ordner, "deck." + art)],
         capture_output=True, text=True)
     fehler = [z for z in lauf.stderr.split("\n") if z.startswith("error:")]
     if fehler:
@@ -149,14 +257,25 @@ def main():
         for raum in ("schule", "preview"):
             ziel = os.path.join(paket, raum, "typstage")
             os.makedirs(ziel, exist_ok=True)
-            os.symlink(WURZEL, os.path.join(ziel, "0.5.1"))
+            os.symlink(WURZEL, os.path.join(ziel, "0.6.0"))
+        for f in ("examples", "assets"):  # `tour` holt sich Bilder aus beiden
+            shutil.copytree(os.path.join(WURZEL, f), os.path.join(tmp, f))
         klagen = []
         pflicht = [(name, RUMPF.format(aufruf=a)) for name, a in FAELLE.items()]
         pflicht += [(name, WIRT.format(aufruf=a)) for name, a in WIRTE.items()]
         pflicht += [(name, FOLGE.format(aufruf=a)) for name, a in FOLGEN.items()]
         pflicht.append(("camera", KAMERA))
-        for name, quelle in pflicht:
-            n, fehler = messen(quelle, tmp, paket)
+        pflicht.append(("Zähler in Notizen und Lösungen", ZAEHLER))
+        pflicht.append(("tour mit einem context in der Notiz", tour()))
+        pflicht = [(name, quelle, "html", ()) for name, quelle in pflicht]
+        pflicht += [("Lücken ohne Namen nach #pause, " + wie, LUECKEN, art, mehr)
+                    for wie, art, mehr in (
+                        ("Browser", "html", ()), ("PDF", "pdf", ()),
+                        ("Schrittseiten", "pdf", ("--input", "seiten=step")))]
+        pflicht += [("tour mit Lücken und Flächen, " + art, tour_mit_luecken(), art, ())
+                    for art in ("html", "pdf")]
+        for name, quelle, art, mehr in pflicht:
+            n, fehler = messen(quelle, tmp, paket, *mehr, art=art)
             if fehler is not None:
                 klagen.append("%s: übersetzt nicht -- %s" % (name, fehler))
             elif n and name in WIRTE:
@@ -170,12 +289,23 @@ def main():
                     "%s: %d Konvergenzmeldung(en). Die Nummer hinter einem "
                     "Morph ohne Namen zählt die Kopie des Wirts im Sprite mit; "
                     "als `counter` setzt `sprite-klammer` sie zurück." % (name, n))
+            elif n and "Lücken" in name:
+                klagen.append(
+                    "%s: %d Konvergenzmeldung(en). Die Nummer einer Lücke oder "
+                    "Fläche wird auf Papier gelesen und sonst nirgends; ein "
+                    "`context` darum kostet einen Lauf." % (name, n))
             elif n:
                 klagen.append(
                     "%s: %d Konvergenzmeldung(en). Der Schritt wird aus dem "
                     "gelesenen Schrittzeiger berechnet und an track "
                     "hereingereicht; mit `at: auto` vergibt track ihn selbst, "
                     "und die Messung bleibt stabil." % (name, n))
+
+        os.makedirs(os.path.join(tmp, "buendel", "aus"))
+        for name, rumpf in BUENDEL.items():
+            fehler = buendel(name, rumpf, tmp, paket)
+            if fehler:
+                klagen.append("Bündel mit Schrittseiten, %s: %s" % (name, fehler))
 
         for name, quelle in [
                 (name, RUMPF.format(aufruf=a)) for name, a in OFFEN.items()]:
@@ -198,10 +328,10 @@ def main():
             return 1
     if OFFEN:
         print("Konvergenz: %d Aufbauten stabil, %d bekannt offen"
-              % (len(FAELLE) + len(WIRTE) + len(FOLGEN) + 1, len(OFFEN)))
+              % (len(pflicht) + len(BUENDEL), len(OFFEN)))
     else:
         print("Konvergenz: %d Aufbauten, alle stabil"
-              % (len(FAELLE) + len(WIRTE) + len(FOLGEN) + 1))
+              % (len(pflicht) + len(BUENDEL)))
     return 0
 
 

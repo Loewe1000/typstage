@@ -97,6 +97,18 @@ if [[ -f "$WURZEL/docs/manual-en.typ" ]]; then
   echo "  → Manual (en): en.html, typstage-en.pdf"
 fi
 
+# Ein Zeichen, das keine Schrift des Rechners kennt, setzt macOS aus „LastResort“:
+# ein Kästchen mit einem Code darin. Typst sagt dazu nichts. So stand „✕“ im PDF.
+if command -v pdffonts >/dev/null; then
+  for pdf in "$ZIEL/typstage.pdf" "$ZIEL/typstage-en.pdf"; do
+    [[ -f "$pdf" ]] || continue
+    if pdffonts "$pdf" | grep -q LastResort; then
+      echo "FEHLER: $(basename "$pdf") enthält ein Zeichen ohne Schrift (LastResort)" >&2
+      exit 1
+    fi
+  done
+fi
+
 # --- llms.txt ---------------------------------------------------------------
 # Aus den gebauten Seiten, nicht aus `docs/content.typ`: die Sprungmarken
 # vergibt schuldocs beim Setzen, und zweimal ausgerechnet driften sie auseinander.

@@ -8,10 +8,10 @@ const root = path.resolve(__dirname, '../..');
  let b;
  try {
   const pkg = path.join(tmp,'pkg/preview/typstage');
-  fs.mkdirSync(pkg,{recursive:true}); fs.symlinkSync(root,path.join(pkg,'0.5.1'));
+  fs.mkdirSync(pkg,{recursive:true}); fs.symlinkSync(root,path.join(pkg,'0.6.0'));
   fs.copyFileSync(path.join(root,'examples/demo.mp4'),path.join(tmp,'demo.mp4'));
   fs.copyFileSync(path.join(root,'examples/medien/airhorn.mp3'),path.join(tmp,'sound.mp3'));
-  fs.writeFileSync(path.join(tmp,'deck.typ'), `#import "@preview/typstage:0.5.1": *
+  fs.writeFileSync(path.join(tmp,'deck.typ'), `#import "@preview/typstage:0.6.0": *
 #show: presentation.with(title: [Regression], speaker-view: (shortcuts: false), room: (sounds: (a: "sound.mp3")))
 == Cue
 #cue("g", [A], [B], [C])
@@ -38,6 +38,8 @@ const root = path.resolve(__dirname, '../..');
 #speaker-note[Media controls.]
 `);
   execFileSync('typst',['compile','--format','html','--features','html','--package-path',path.join(tmp,'pkg'),'--root',tmp,path.join(tmp,'deck.typ'),path.join(tmp,'deck.html')],{stdio:'pipe'});
+  fs.writeFileSync(path.join(tmp,'leiste.typ'),fs.readFileSync(path.join(tmp,'deck.typ'),'utf8').replace('shortcuts: false','shortcuts: true'));
+  execFileSync('typst',['compile','--format','html','--features','html','--package-path',path.join(tmp,'pkg'),'--root',tmp,path.join(tmp,'leiste.typ'),path.join(tmp,'leiste.html')],{stdio:'pipe'});
   const stepSource=fs.readFileSync(path.join(tmp,'deck.typ'),'utf8').replace('title: [Regression]', 'title: [Regression], pages: "step"');
   fs.writeFileSync(path.join(tmp,'step.typ'),stepSource);
   execFileSync('typst',['compile','--package-path',path.join(tmp,'pkg'),'--root',tmp,path.join(tmp,'step.typ'),path.join(tmp,'step.pdf')],{stdio:'pipe'});
@@ -92,15 +94,27 @@ const root = path.resolve(__dirname, '../..');
   assert.equal(await b.ev(`document.querySelector('audio.ts-sound').paused`),true,'presenter pauses audio');
   assert(await b.ev(`__p.document.querySelectorAll('.ts-sp-medien input').length>=2`),'audio timeline present');
   await b.ev(`__p.close()`);await schlaf(300);
+  // Zeilen- und Spaltenteiler gibt es in der Anordnung „Notiz darunter“; seit 0.6.0 ist sie gewählt, nicht die Vorgabe.
+  await b.ev(`localStorage.setItem('typstage:pult:v1','{"v":1,"notesAt":"below"}')`);
   await b.navigiere('about:blank'); await b.navigiere(url+'#speaker'); await schlaf(1800);
   assert(await b.ev(`document.querySelector('.ts-sp-hilfe').hidden`),'default hides shortcuts');
-  const footerGone = `(()=>{let f=document.querySelector('.ts-sp-fuss'),s=document.querySelector('#ts-speaker');return f.getBoundingClientRect().height===0 && getComputedStyle(s).rowGap==='0px'})()`;
+  const footerGone = `(()=>{let f=document.querySelector('.ts-sp-fuss'),l=document.querySelector('.ts-sp-leib');return f.getBoundingClientRect().height===0 && innerHeight-l.getBoundingClientRect().bottom<=12})()`;
   assert(await b.ev(footerGone),'hidden shortcuts leave no footer height or gap');
-  const fullHeight=await b.ev(`document.querySelector('.ts-sp-leib').getBoundingClientRect().height`);
-  await b.taste('h'); assert.equal(await b.ev(`document.querySelector('.ts-sp-hilfe').hidden`),false,'h shows shortcuts');
-  assert(await b.ev(`document.querySelector('.ts-sp-leib').getBoundingClientRect().height`)<fullHeight,'showing shortcuts uses layout space');
-  await b.taste('h');
-  assert(await b.ev(footerGone),'hiding shortcuts removes footer again');
+  // Die Taste `h` gibt es nicht mehr (Entscheidung vom 23.12.2026): Die Leiste haengt allein am Deck,
+  // auch wenn der Browser aus frueheren Fassungen noch eine Wahl gemerkt hat. `?` nennt die Klangtasten.
+  const hoehe=`document.querySelector('.ts-sp-leib').getBoundingClientRect().height`, leiste=`!document.querySelector('.ts-sp-hilfe').hidden`;
+  const fullHeight=await b.ev(hoehe), gemerkt=h=>b.ev(`localStorage.setItem('typstage:pult:v1','{"v":1,"notesAt":"below","help":${h}}')`);
+  const neu=async u=>{await b.navigiere('about:blank');await b.navigiere(u+'#speaker');await schlaf(1800);};
+  await b.taste('h'); await schlaf(200); assert(await b.ev(footerGone),'h shows nothing');
+  await b.taste('?'); await schlaf(200);
+  const tafel=await b.ev(`Array.from(document.querySelectorAll('.ts-sp-tafel kbd,.ts-sp-tafel .ts-sp-kappe')).map(e=>e.textContent).join(' ')`);
+  assert(/(^| )a( |$)/.test(tafel),'? names the sound key of the deck: '+tafel); assert(!/(^| )h( |$)/.test(tafel),'? does not advertise h');
+  await b.taste('Escape');
+  await gemerkt(true); await neu(url); assert(await b.ev(footerGone),'an old stored choice does not bring the bar');
+  await gemerkt(false); await neu('file://'+path.join(tmp,'leiste.html'));
+  assert(await b.ev(leiste),'shortcuts: true shows the bar from the start'); assert(await b.ev(hoehe)<fullHeight,'the bar uses layout space');
+  await b.taste('h'); await schlaf(200); assert(await b.ev(leiste),'h does not take it away');
+  await b.ev(`localStorage.setItem('typstage:pult:v1','{"v":1,"notesAt":"below"}')`); await neu(url);
   const ratio=`(()=>{let n=document.querySelector('.ts-sp-notizkasten').getBoundingClientRect(),v=document.querySelector('.ts-sp-naechst').getBoundingClientRect();return n.width/(n.width+v.width)})()`;
   const r0=await b.ev(ratio);
   await b.ev(`typstage.sprecher.teil(.4)`); await schlaf(250);

@@ -5,7 +5,7 @@ pruefe-ueberlauf.py — ragt in einem Beispieldeck etwas aus seiner Folie?
 Warum eigens: das Paket bringt einen Überlaufmelder mit, aber er steht per
 Vorgabe auf `overflow: "none"`, weil er den Bau um das 1,2- bis 1,5-fache
 verteuert. Angeschaltet hat ihn genau ein Deck, `pruefdeck.typ`. Über die
-siebzehn Beispieldecks lief er nie -- und der Decklauf prüft nur, *dass* der
+übrigen Beispieldecks lief er nie -- und der Decklauf prüft nur, *dass* der
 Melder noch meldet (`ueberlauf.typ` muss abbrechen), nicht die Decks selbst.
 
 Was dabei durchrutschte, war nicht theoretisch: eine Folie des Rundgangs ragte
@@ -36,7 +36,7 @@ def paketpfad_bauen():
     und nicht ein installiertes Paket.
     """
     pfad = tempfile.mkdtemp(prefix="typstage-ueberlauf-")
-    version = "0.5.1"
+    version = "0.6.0"
     with open(os.path.join(WURZEL, "typst.toml"), encoding="utf-8") as f:
         m = re.search(r'^version\s*=\s*"([^"]+)"', f.read(), re.M)
         if m:

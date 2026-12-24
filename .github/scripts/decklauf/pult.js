@@ -46,11 +46,11 @@ function deckBauen() {
   const pp = fs.mkdtempSync(path.join(os.tmpdir(), "typstage-pult-"));
   const ziel = path.join(pp, "schule", "typstage");
   fs.mkdirSync(ziel, { recursive: true });
-  fs.symlinkSync(WURZEL, path.join(ziel, "0.5.1"), "dir");
+  fs.symlinkSync(WURZEL, path.join(ziel, "0.6.0"), "dir");
   // Und unter `preview`, wie das Paket nach der Einreichung heisst.
   const ziel2 = path.join(pp, "preview", "typstage");
   fs.mkdirSync(ziel2, { recursive: true });
-  fs.symlinkSync(WURZEL, path.join(ziel2, "0.5.1"), "dir");
+  fs.symlinkSync(WURZEL, path.join(ziel2, "0.6.0"), "dir");
   const aus = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "typstage-pult-h-")), "pruefdeck.html");
   execFileSync("typst", ["compile", "--format", "html", "--features", "html",
     "--root", WURZEL, "--package-path", pp,
@@ -134,7 +134,7 @@ const GRUNDLINIE = `(() => {
 // die Marke einer Kachel ist der Massstab, den das Stilblatt selbst setzt.
 const REGELN = `(() => {
   const cs = s => { const e = document.querySelector(s); return e ? getComputedStyle(e) : null; };
-  const marke = cs('.ts-sp-marke'), modus = cs('.ts-sp-wz');
+  const marke = cs('.ts-sp-marke'), modus = cs('.ts-sp-wz[data-an="1"]');
   if (!marke || !modus) return JSON.stringify({fehlt: true});
   return JSON.stringify({
     markeFam: marke.fontFamily, modusFam: modus.fontFamily,
@@ -146,11 +146,10 @@ const REGELN = `(() => {
 const AUSWAHL = `(() => {
   const P = window.__pult;
   const t = [...document.querySelectorAll('.ts-sp-tupf')];
-  const grund = P.farbe(getComputedStyle(document.querySelector('.ts-sp-fuss')
-    || document.body).backgroundColor)
-    || P.farbe(getComputedStyle(document.getElementById('ts-speaker')).backgroundColor);
+  const grund = P.farbe(getComputedStyle(document.querySelector('.ts-sp-werkzeugleiste')).backgroundColor);
   return JSON.stringify(t.map((e, i) => {
-    const c = getComputedStyle(e);
+    // Der Knopf ist 44 px breit, die Scheibe darin ist sein ::before.
+    const c = getComputedStyle(e, '::before');
     const sch = c.boxShadow || '';
     // Die Farben des Schattens in der Reihenfolge, in der sie gemalt werden.
     const farben = (sch.match(/rgba?\\([^)]*\\)|color\\([^)]*\\)/g) || []);
@@ -158,11 +157,10 @@ const AUSWAHL = `(() => {
       an: e.dataset.an === '1',
       tupf: c.backgroundColor,
       ringe: farben.length,
-      kanteZuTupf: P.kontrast(P.farbe(farben[0]), P.farbe(c.backgroundColor)),
       kanteZuGrund: P.kontrast(P.farbe(farben[0]), grund),
       tupfZuGrund: P.kontrast(P.farbe(c.backgroundColor), grund),
-      spaltZuRing: farben.length >= 3
-        ? P.kontrast(P.farbe(farben[1]), P.farbe(farben[2])) : 0
+      spaltZuRing: farben.length >= 2
+        ? P.kontrast(P.farbe(farben[0]), P.farbe(farben[1])) : 0
     };
   }));
 })()`;
@@ -220,21 +218,24 @@ const FOKUS = `(() => {
       };
 
       // ── 1 Nichts ragt hinaus, in neun Groessen ────────────────────────────
-      for (const [w, h] of GROESSEN) {
+      // In beiden Anordnungen: rechts ist die Vorgabe, "darunter" waehlbar.
+      for (const ort of ["below", "side"]) for (const [w, h] of GROESSEN) {
         await c.ruf("Emulation.setDeviceMetricsOverride",
           { width: w, height: h, deviceScaleFactor: 1, mobile: false });
         await c.navigiere("file://" + datei + "#speaker");
-        await schlaf(1100);
+        await schlaf(900);
         await hellStellen();
+        await c.ev("typstage.pult.notizOrt('" + ort + "')");
+        await schlaf(200);
         const raus = JSON.parse(await c.ev(HINAUS));
         if (raus.length) {
-          sagt("hinaus", bild + " bei " + w + "x" + h + " steht etwas ausserhalb des "
+          sagt("hinaus", bild + ", " + ort + ", bei " + w + "x" + h + " steht etwas ausserhalb des "
             + "Fensters: " + raus.join(", ") + ". `#ts-speaker` schneidet ab, es "
             + "gibt also weder Rollbalken noch Fehler -- nur ein halbes Bild.");
         }
         const ausK = JSON.parse(await c.ev(AUS_KACHEL));
         if (ausK.length) {
-          sagt("kachel", bild + " bei " + w + "x" + h + " ragt etwas aus seiner "
+          sagt("kachel", bild + ", " + ort + ", bei " + w + "x" + h + " ragt etwas aus seiner "
             + "Kachel: " + ausK.join(", ") + ". Die Kachel schneidet es ab; im "
             + "Fenster steht es damit immer noch, zu sehen ist es nicht mehr.");
         }
@@ -247,6 +248,8 @@ const FOKUS = `(() => {
       await schlaf(1400);
       await hellStellen();
       await c.ev(HILFE);
+      // Die vier Zahlen nebeneinander gibt es nur, wo die Notiz unten liegt.
+      await c.ev("typstage.pult.notizOrt('below')"); await schlaf(300);
       for (const [was, vorher] of [["in Ruhe", null], ["mit Zieldauer", "d"]]) {
         if (vorher) {
           await c.taste(vorher); await schlaf(250);
@@ -277,9 +280,11 @@ const FOKUS = `(() => {
             + "Browser stillschweigend wegwirft, sieht im Stilblatt aus wie eine, "
             + "die greift.");
         }
-        if (r.modusGroesse !== "11px" || r.modusGewicht !== "600") {
+        // 14 statt 11 seit 0.6.0: am iPad im Stehen ist 11 nicht zu lesen, und
+        // keine Schrift des Pults steht mehr darunter.
+        if (r.modusGroesse !== "14px" || r.modusGewicht !== "600") {
           sagt("regel", bild + ": der Schalter misst " + r.modusGroesse + "/"
-            + r.modusGewicht + " statt 11px/600.");
+            + r.modusGewicht + " statt 14px/600.");
         }
         const willSchema = licht === "dark" ? "dark" : "light";
         if (r.schema !== willSchema) {
@@ -298,7 +303,7 @@ const FOKUS = `(() => {
           break;
         }
         const g = gewaehlt[0];
-        if (g.ringe < 3 || g.spaltZuRing < 3) {
+        if (g.ringe < 2 || g.spaltZuRing < 3) {
           sagt("auswahl", bild + ": der gewaehlte Stift (" + g.tupf + ") traegt "
             + "keinen erkennbaren Ring -- Spalt gegen Ring " + g.spaltZuRing.toFixed(2)
             + ", verlangt sind 3,0. Die Auswahl haengt sonst daran, dass die "
@@ -306,10 +311,10 @@ const FOKUS = `(() => {
         }
         // Und jeder Tupfen muss ueberhaupt als Scheibe zu sehen sein.
         t.forEach((x, k) => {
-          if (Math.max(x.tupfZuGrund, x.kanteZuTupf) < 3) {
+          if (!x.an && Math.max(x.tupfZuGrund, x.kanteZuGrund) < 3) {
             sagt("auswahl", bild + ": Stift " + (k + 1) + " (" + x.tupf + ") steht mit "
-              + x.tupfZuGrund.toFixed(2) + " auf dem Grund und traegt eine Kante von "
-              + x.kanteZuTupf.toFixed(2) + ". Keins von beidem reicht.");
+              + x.tupfZuGrund.toFixed(2) + " auf dem Grund, seine Kante mit "
+              + x.kanteZuGrund.toFixed(2) + ". Keins von beidem reicht.");
           }
         });
         if (i < 4) { await c.taste("c"); await schlaf(200); }

@@ -1,0 +1,22 @@
+<!doctype html><meta charset="utf-8"><title>Attrappe der Bühne</title><script>
+// Steht für die Bühne, wo nur der Server geprüft wird: nimmt Abgaben wie `slNimm` (Plan 3.3), merkt
+// sie sich über das Neuladen und öffnet eine offene Sammlung danach von selbst wieder.
+var A = JSON.parse(localStorage.getItem("attrappe") || "null"), schreibt = 0, laeuft = null;
+var app = function (o) { o.tu = "sammeln"; return webkit.messageHandlers.typstageApp.postMessage(o) };
+function sichere() { localStorage.setItem("attrappe", JSON.stringify(A)) }
+function oeffne() {
+  var b = []; for (var e in A.e) b.push({ id: A.e[e].ab[0], n: A.e[e].ab[1], ger: A.e[e].ger, g: +e.slice(2) });
+  return app({ was: "oeffne", id: "wurf", k: "7a", seit: A.seit, plan: A.plan, bekannt: b, voll: [] }).then(function (r) {
+    if (r.ok) { A.lauf = laeuft = r.lauf; A.code = r.code; sichere() } return JSON.stringify(r) });
+}
+function beginne(plan, seit) { A = { seit: seit, plan: plan, e: {}, nr: 0, mal: 0 }; return oeffne() }
+var typstage = { current: 3, app: { nimm: function (art, a) {
+  if (art !== "abgabe" || !A) return;
+  if (a.lauf !== A.lauf) return app({ was: "quittung", lauf: a.lauf, id: a.id, n: a.n, grund: "zu" });
+  var e = "g:" + a.g, h = A.e[e];
+  if (h && h.ab[0] === a.id && h.ab[1] >= a.n) A.mal++;
+  else { A.e[e] = { nr: h ? h.nr : ++A.nr, ger: a.ger, ab: [a.id, a.n], roh: a.roh }; sichere() }
+  return app({ was: "quittung", lauf: a.lauf, id: a.id, n: a.n });
+} } };
+if (A) oeffne();
+</script>

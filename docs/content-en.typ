@@ -1,5 +1,15 @@
 #import "@schule/schuldocs:0.2.0": show-example, show-module, show-code, tip, info, warning
 
+// Wie in `content.typ`: ein Verweis auf eine Überschrift. Gesucht ab hier: Im
+// Bündel steht jedes Kapitel mehrmals, in der eigenen Seite, in `alles.html` und
+// im PDF, und die nächste ist jeweils die richtige.
+#let klar(c) = if c.has("text") { c.text } else if c.has("children") { c.children.map(klar).join() } else if c == [ ] { " " } else { "" }
+#let zu(titel) = context {
+  let ziele = query(selector(heading).after(here())).filter(h => klar(h.body) == titel)
+  assert(ziele.len() > 0, message: "kein Abschnitt „" + titel + "“ hinter diesem Verweis")
+  emph(link(ziele.first().location(), titel))
+}
+
 = What this package is
 
 `typstage` turns a single Typst file into an animated presentation for the
@@ -26,8 +36,8 @@ way the talk does.
 / Morph: The same named element twice -- on two adjacent slides, or on two
   steps of one slide. Between them it flies, glyph by glyph where it can.
 / Speaker view: The same file opened a second time with `#speaker` on the
-  address. It carries the note, the clock and the next step, and it draws on
-  the slide the room sees.
+  address. It carries the note, the solution, the clock and the next step,
+  and only you see it.
 
 == Where it sits among the others
 
@@ -40,7 +50,7 @@ renders one SVG per slide and packages the sequence with `impress.js`. `slipst`
 follows slipshow and gives up the fixed-size slide altogether: there "slips"
 scroll from top to bottom. On the PDF side, `mosaic` is worth a look -- it cuts
 its slides from the same headings this package does, `=` for the section and
-`==` for the slide -- and so is `slydekit`. Three of the seventeen example
+`==` for the slide -- and so is `slydekit`. Three of the example
 decks are adaptations of mosaic decks, so that part of the comparison is on the
 screen rather than in my prose.
 
@@ -63,17 +73,28 @@ This manual is ordered by intent rather than by function:
 + *Your first presentation* — from the empty file to a running HTML
 + *One deck, from start to finish* — one talk, built to the end
 + *Revealing a slide step by step* — `pause`, `stagger`, `anim`, `alternatives`
-+ *Showing instead of claiming* — an applet, a video, a flip book
++ *Showing instead of claiming* — an applet, a video, a flip book, a model
 + *GeoGebra* — constructions that follow the steps of the slide
 + *Desmos* — the same road, a different calculator
 + *Developing a calculation* — magic move across several slides
 + *Giving the talk* — keys, touch, the overview, the speaker view
-+ *Three outputs from one source* — talk, slide deck, handout
++ *Working with the class* — choosing a class, writing, board, gaps, values, the
+  lesson as PDF
++ *Three outputs from one source* — slide deck, handout, notes and model
+  solutions
 + *Making it your own* — themes, colours, canvas, building blocks
-+ *Handing it on* — one file, assets, hosting
++ *Handing it on* — what the file gives away, assets, hosting
 + *What it cannot do* — reach, accessibility, size
 + *When nothing happens* — the traps, in the order they are usually hit
 + *API reference* — every function, from the source
+
+If you teach, most of it stands in one chapter: #zu("Working with the class"). A table at
+its beginning leads from what you have in mind to the section about it. What to do for it
+in front of the class is in #zu("The speaker view"), colours of your own for the pen in
+#zu("Pen colours").
+
+Which building block needs a name, and what of it stands in the PDF, is in
+#zu("The building blocks at a glance").
 
 #info[
   The typeset examples here are paper and show the final state, everything at
@@ -134,8 +155,8 @@ A heading written as a function call counts by its level like a typed one:
 subheading that stays in the body and begins no slide goes into a block:
 `#block(heading(level: 3)[…])`.
 
-The five bundled themes draw a deeper level more quietly: the title gets
-smaller, and above it stands what the section hangs under. What the deck knows
+The bundled themes draw a deeper level more quietly: the title gets smaller,
+and in the five general ones what the section hangs under stands above it. What the deck knows
 about its structure is in `info()` -- see "`info()`: what the deck knows about
 itself".
 
@@ -303,7 +324,7 @@ presentation.
 
 // check: dokument
 #show-code[```typ
-#import "@preview/typstage:0.5.1": *
+#import "@preview/typstage:0.6.0": *
 #show: presentation.with(title: [How tall is the tower?])
 ```]
 
@@ -412,7 +433,9 @@ calculation, one slide per line.
 ```]
 
 It appears in the speaker view -- opened in a second window with `n` -- and in
-the handout, beside its slide.
+the handout, beside its slide. It can also follow the steps and carry a table or
+a drawing, and beside it there are model solutions that only you see; see
+"Notes" and "Model solutions".
 
 == A note the room can read
 
@@ -480,7 +503,7 @@ way the talk does.
 
 // check: dokument
 #show-code[```typ
-#import "@preview/typstage:0.5.1": *
+#import "@preview/typstage:0.6.0": *
 #show: presentation.with(
   title: [How tall is the tower?],
   pages: "step",
@@ -529,7 +552,7 @@ the note beside each one, ruled lines beside any slide that has none.
 
 // check: dokument
 #show-code[```typ
-#import "@preview/typstage:0.5.1": *
+#import "@preview/typstage:0.6.0": *
 #show: presentation.with(
   title: [How tall is the tower?],
   handout: 3,
@@ -542,7 +565,7 @@ Nothing in it that was not explained above.
 
 // check: dokument
 #show-code[```typ
-#import "@preview/typstage:0.5.1": *
+#import "@preview/typstage:0.6.0": *
 
 #show: presentation.with(
   title: [How tall is the tower?],
@@ -1481,7 +1504,7 @@ gives nothing to travel to.
 The crop is a function of the step and nothing else:
 
 - *Paging back* runs the way in reverse and lands on the whole slide again.
-- *A jump* -- overview, `#3` in the address, a click in the speaker view -- sets
+- *A jump* -- overview, `#slide-3` in the address, a click in the speaker view -- sets
   the crop instead of travelling to it.
 - *The speaker view* shows the running slide with its camera, and the preview
   beside it carries the crop along: its question is "what stands there after the
@@ -1519,15 +1542,16 @@ Which step shows what is decided in the browser.
 
 *Only reveals count.* The cursor counts `anim`, `stagger`, `alternatives` and
 `#pause` -- everything that makes something appear. An applet, a video or a `morph`
-uses up *no* step and is there from the beginning. That matters in a two-column
-slide: the bullets beside an applet should start at one, not behind its motions.
+uses up *no* step and is there from the beginning, on step 1. So in a two-column
+slide the first bullet beside an applet comes on step 2, as it does on any other
+slide -- and the job that belongs to it carries the same number.
 
 #show-code[```typ
 #side-by-side(
   embed(url: "…", width: 100%, height: 220pt),   // no step
   stagger[
-    - first bullet                               // step 1
-    - second bullet                              // step 2
+    - first bullet                               // step 2
+    - second bullet                              // step 3
   ],
 )
 ```]
@@ -1542,20 +1566,45 @@ follows with `auto` comes after it.
 #anim[What we see]                // step 3
 ```]
 
-*A step is not inherited inwards.* Every tracked element carries its own step, and
-one sitting inside another still follows it:
+*The inner one waits for the outer one.* Every tracked element carries its own
+step. Where one sits inside another, both have to be due: the inner one is seen
+only once the outer one stands there.
 
 #show-code[```typ
-#anim(at: 3)[From step three, #morph(<m>, $x^2$) but from step one.]
+#anim(at: 3)[From step three -- and #anim(at: 1)[this one just the same.]]
 ```]
 
-With `morph` that is right: the *target* of a flight has to be standing when the
-slide is entered, or the flight from the previous slide arrives nowhere. With an
-`anim` inside an `anim` it is usually an oversight, noticed only while paging.
+So an earlier step on the inside has no effect; a later one does.
 
-*A morph stands from the first step.* So a morph does not belong inside something
-that only appears later. Put it in a tile that arrives on step two and it hovers
-alone on step one, where its container will only later turn up.
+*A morph stands from the first step.* That is where the flight from the previous
+slide lands, and since the roles swap when paging back, it holds for both ends of
+a chain. So the *target* of a flight does not belong inside something that only
+appears later. Put it in a tile that arrives on step three and it waits with the
+tile: at the slide change there is nowhere for the flight to go, and the formula
+simply appears with the tile. Leave it standing free instead:
+
+#show-code[```typ
+== In three steps
+#statement[#morph(<thm>, $a^2 + b^2 = c^2$)]   // stands from step one
+#tiles(card[…], card[…], card[…])              // appear one after another
+```]
+
+The *first* link of a chain is free of this: no flight arrives there, since the
+slide before carries no morph of that name. It may appear with its tile, and an
+`at:` naming the tile's step says so out loud:
+
+#show-code[```typ
+== In three steps
+#tiles(
+  card[Name them …],                               // step 2
+  card[#morph(<thm>, $a^2 + b^2 = c^2$, at: 3)],   // step 3
+  card[Take the root …],                           // step 4
+)
+```]
+
+Should the slide before carry a morph of that name after all, the flight would be
+lost. With the `at:` in place the package checks that while compiling; without it
+the build stays silent.
 
 = Showing instead of claiming
 
@@ -1631,8 +1680,22 @@ That is how the `ggb-` commands drive their applets — see the chapter
 *GeoGebra*.
 
 #warning[
-  The document has to announce itself once with
+  The document has to announce itself with
   `postMessage({typstage: 1, ready: 1})`. Until it does, it gets nothing.
+
+  #show-code(```js
+  let n = 0, call = setInterval(() => {
+    if (n++ > 100 || frameElement?.dataset.live === "1") clearInterval(call);
+    else parent.postMessage({ typstage: 1, ready: 1 }, "*");
+  }, 100);
+  ```)
+
+  Repeated, because a small document is often done before a large deck listens,
+  and a single message would then be lost. Once it has arrived the runtime sets
+  `data-live` on the frame. A document from a foreign address cannot see the
+  frame, and in Chrome neither can a file beside the deck. That is what the
+  question mark is for: such a document announces itself for ten seconds
+  after loading.
 
   Paging back replays the whole run with a `reset`, so a job has to be
   repeatable: "set the colour to green" survives that, "make it greener" does
@@ -1679,8 +1742,8 @@ A class timer can play an optional signal on the stage when it reaches zero:
 ```]
 
 `sound` accepts a file or direct URL; `none` keeps the timer silent. Browser
-audio permissions apply. Use `speaker-view: (shortcuts: false)` to start with
-shortcut help hidden; `h` or the `?` button toggles it without reserving space.
+audio permissions apply. `?` in the speaker view shows all keys;
+`speaker-view: (shortcuts: true)` keeps them in a bar along the bottom.
 
 == Video
 
@@ -1750,7 +1813,7 @@ frame sits in the file as SVG. This is the tool for motion Typst can draw and
 CSS cannot: a traced curve, a turning mechanism.
 
 `loop`, `pingpong` and `still` decide how it plays and which frame stands on
-paper. A viewer who has asked for "reduce motion" never sees it play.
+paper; printing from the browser does not know `still` and takes the first. A viewer who has asked for "reduce motion" never sees it play.
 
 The clock starts when the flip book becomes visible: `flipbook(at: "3-")` lies
 on frame 0 until step 3, then plays from zero -- again on every fresh reveal.
@@ -1898,106 +1961,6 @@ the device stands still as well is up to your `step`, which can ask `m.reduced`.
 `examples/energy-converters.typ` is a whole talk built on it: three machines,
 fourteen slides.
 
-== Taking notes: the text box
-
-`textbox` is a box on the slide that is written into during the talk: for a
-brainstorm, the open question at the end, the results of group work. Typst sets
-the box, its size, surface and border come from the source like any other
-content; the writing happens in the browser.
-
-// check: folie
-#show-code[```typ
-#textbox("ideas", height: 1fr, size: 22pt, alt-font: "Courier New")
-#v(14pt) // room for the slide number
-```]
-
-The first argument is the *name* of the text. It is stored under it, and two
-boxes of the same name show the same text.
-
-=== Writing, and getting out
-
-A click opens the box. Without a mouse, reach it with Tab and press Enter.
-While it is open no key goes to the presentation: `o`, `f`, `n`, the space bar
-and the arrows are letters and cursor. It is left by any of these:
-
-#table(
-  columns: (auto, 1fr),
-  [`Esc`], [In full screen the browser leaves full screen on the same key. If
-    that is unwanted, take one of the other ways.],
-  [`Cmd+Enter` or `Ctrl+Enter`], [Leaves the box only.],
-  [A click beside it], [Closes the box and does not page. The next click does.],
-  [The "Done" button], [In the bar above the box.],
-)
-
-A clicker sending Page Up and Page Down pages again once the box is left.
-
-=== The Markdown that counts
-
-Open, the text stands as typed; on leaving, it is set.
-
-#table(
-  columns: (auto, 1fr),
-  [`# `, `## `, `### `], [Three levels of headings.],
-  [`**bold**`, `*italic*`], [Also `__bold__` and `_italic_`; underscores
-    inside a word stay.],
-  [`- ` or `1. `], [Lists. Two spaces in front go one level deeper. Enter
-    carries the list on and ends it on an empty point; Tab and Shift+Tab
-    indent and outdent.],
-  [`\*`], [The asterisk itself.],
-)
-
-Every line stays a line. Everything else is text, HTML included: nothing typed
-is read as markup or script.
-
-=== Size, face, starting text
-
-`size` is the text size and `font` the face (both default to the slide's),
-`alt-font` a second face. Above an open box stands a bar: smaller, larger,
-"Aa" to switch where there are two faces, "Clear" (asks once and restores the
-starting text) and "Done". `default` is the text the box starts from:
-
-// check: folie
-#show-code[````typ
-#textbox("plan", height: 200pt, default: ```md
-## Until Friday
-- Poster
-- Talk
-```)
-````]
-
-The browser sets the text with the fonts *installed* on the computer that shows
-the talk. A face only Typst knows, from `--font-path` for instance, is
-replaced.
-
-`at` and `enter` work as for any element. `fill`, `stroke`, `radius`, `inset`
-and `color` shape the box, `show <ts-textbox>: set block(..)` reaches its
-surface. Text that outgrows the box scrolls.
-
-=== Where the text stays
-
-It survives slide changes and reloads: the browser keeps it (`localStorage`)
-under the path of the HTML file and the name of the box. The file itself does
-not change. Hence:
-
-- On another computer, in another browser, or after renaming or moving the
-  file, the box is empty.
-- The text is still there for the next group that sees the same file. "Clear"
-  resets it.
-- A private window or blocked storage keeps it only until the window closes.
-
-The speaker view writes the same way, and the talk shows the text already set
-while it is typed. The two windows keep each other up to date; while the talk
-is frozen, new text appears on thawing. A press on a box writes there with
-every tool selected; drawing happens beside it.
-
-=== On paper
-
-PDF and handout show the box with the starting text, set by the same rules;
-without `default` it stays empty, to be written on by hand. What was typed in
-the browser is unknown to the PDF. Typst cannot produce fillable PDF form
-fields yet; the name, starting text and size such a field needs are already in
-the call.
-
 = GeoGebra
 
 GeoGebra builds the construction, the slides supply the dramaturgy. A job can
@@ -2010,7 +1973,7 @@ viewport, start a motion.
 the same slide body and produce no output of their own.
 
 #show-code[```typ
-#import "@preview/typstage:0.5.1": *
+#import "@preview/typstage:0.6.0": *
 
 #presentation(
   slide([Remote controlled], {
@@ -2026,7 +1989,7 @@ The parabola is there from the start; on step 2 `a` becomes 3.
 
 Every command takes `at`, the step selector known from `anim`; the default is
 `"1-"`. The applet frame has no step of its own, so bullet points beside it
-still start on step one.
+start on step 2, as they would without it.
 
 #info[
   The applet lives in the HTML export only; for the PDF see _On paper_.
@@ -2346,7 +2309,10 @@ from `codebase`, `https://www.geogebra.org/apps/` by default. Three things
 follow:
 
 + *Without a network the frame stays empty.* Whoever presents offline puts
-  GeoGebra's files beside the deck and points `codebase` at them.
+  GeoGebra's files beside the deck and points `codebase` at them. The folder
+  holds `deployggb.js` and the module under `HTML5/5.0/web3d/`, both from
+  GeoGebra's bundle for self-hosting. `deployggb.js` alone is not enough: the
+  module comes from the same folder and not from the network.
 + *The applet stands under GeoGebra's terms*, not under this package's MIT
   licence, which covers the Typst and runtime code here. For commercial use,
   read GeoGebra's.
@@ -2393,7 +2359,7 @@ not for commercial use.
 
 // check: dokument
 #show-code[```typ
-#import "@preview/typstage:0.5.1": *
+#import "@preview/typstage:0.6.0": *
 
 #presentation(
   slide([A parabola], {
@@ -2648,9 +2614,10 @@ and a single slide may differ:
 == This one differently
 #transition("cover", from: "bottom")
 
-// or, in the argument form:
-#slide([This one differently], transition: (kind: "cover", from: "bottom"))[…]
 ```]
+
+In a deck made of `slide()` the same is an argument of it:
+`transition: (kind: "cover", from: "bottom")`.
 
 #table(
   columns: (auto, auto, 1fr),
@@ -2779,11 +2746,15 @@ the second window.
   [`→` `space` `PageDown`], [one step forward],
   [`←` `PageUp`], [one step back],
   [`Home` `End`], [to the first or the last step],
-  [`o` `Esc`], [the overview, and a click there goes to that slide],
+  [`o`], [the overview, and a click there goes to that slide; `Esc` closes
+    it],
   [`f`], [full screen],
-  [`?`], [a line with the main keys; the deck's sound keys stand in the
-    speaker view's key row],
+  [`b` `.`], [turn the picture black, and back],
+  [`?`], [a line with the main keys; `?` in the speaker view
+    also names the deck's sound keys],
   [`n`], [open the speaker view, or bring the talk forward],
+  [`⇧B`], [lay an empty board over the slide, see "The board"],
+  [`⇧K`], [choose the class, as long as no speaker view is open],
   [`1` to `9`, `0`], [the class clock for that many minutes, `0` ends it; on
     a slide with a `cue` group the digits call its points],
   [the deck's sound keys], [play their sound in the hall, see "A sound on a
@@ -2791,8 +2762,8 @@ the second window.
 )
 
 A click pages forward, a click in the left quarter pages back. The address bar
-carries the running step, `#12` being the twelfth, so a reloaded window stands
-in the same place and a number typed by hand jumps there.
+carries the running step, `#slide-3-2` being the second of slide three, so a
+reloaded window stands in the same place and a number typed by hand jumps there.
 
 In the overview a tile is split. The upper two thirds belong to the slide: a
 click there goes to its *first* step. The lower third holds one field per step
@@ -2814,154 +2785,321 @@ whatever is embedded, and the talk never sees it.
 
 == On a phone or a tablet
 
-A tap pages, in the same two halves as a click. A swipe pages in the natural
+A tap pages like a click: back in the left quarter, forward anywhere else. A
+swipe pages in the natural
 direction: the finger pushes the slide out to the left, so the next one comes.
 Vertical swipes and two fingers are left to the browser: one is scrolling and
 the other is zooming.
 
 == The speaker view
 
-`n` opens the same file a second time, with `#speaker` on the address, in a
-second window: one for the projector, one for the machine in front of you. The
-two talk over `postMessage`, which works between two local files, so no server
-is needed.
+`n` opens the same file a second time, with `#speaker` on the address: one
+window for the projector, one for you. The two talk over `postMessage`, which
+works between two local files, so no server is needed. The class sees only what
+belongs to the slide: strokes, the pointer's dot, written text and the class
+clock.
 
-The view is a lectern made of tiles. The running slide stands on top, across
-the whole width; under it the note, and beside the note the next step; under
-those a row of four small tiles:
+#show-example(rendered: image("bilder/pult-en.png", width: 100%, alt: "The speaker view on an iPad held sideways: the slide on the left, under it the next click and a table, the note on the right with line 2 marked, the bar at the bottom."), width: 15.2cm)
+
+- *On top*: the class, slide and step, what the projector shows, the time.
+- *On the left*: the running slide, which you also write on. Under it the next
+  click and whatever tables and figures the note has.
+- *On the right*: the note, and under it the solution while it is open.
+- *At the bottom*: Back, Pen, Board, Black, More and Next, with the colours and
+  whatever belongs to the slide in between.
+
+In an upright window the slide stands on top, under it the note on the left and,
+on the right, the next click with table and figure. In a deck without notes, or
+with the note hidden, the slide grows and the next click stands beside it.
+
+#warning[
+  *Extend the screen, do not mirror it.* In a browser typstage cannot tell whether
+  your screen is mirrored; the class then reads note and solution too, unless you
+  cover them with the eye button above the note. The Mac and iPad apps notice
+  mirroring and cover both by themselves; "Show anyway" holds for that one mirroring
+  only. The Mac app does not notice screen sharing, for example in a video call.
+]
+
+=== Reading the note
+
+Where the note names steps (see "Notes"), the part for the current step stands
+large and on a panel, the rest smaller. As long as everything fits, nothing is
+shortened. When it does not, the other lines shrink to one line each, and only
+when that is not enough either does the note scroll. A tap on a line enlarges
+it, `↑` and `↓` go line by line, and the next step brings the current part back.
 
 #table(
   columns: (auto, 1fr),
   stroke: 0.5pt + luma(180),
-  table.header([*Tile*], [*What stands in it*]),
-  [elapsed], [the time since the first keypress, and small below it the time
-    of day],
-  [slide], [slide #sym.slash slides, below it step #sym.slash steps, and the
-    progress bar along its foot],
-  [target (min)], [the planned duration -- `d` goes into it --, below it
-    remaining and pace, once one is set],
-  [class clock], [the clock that stands on the wall in the hall; `t` starts it],
-  [next step], [the preview: what the next keypress does],
+  table.header([*Button above the note*], [*What it does*]),
+  [Solution], [opens the model solution; only on slides that have one],
+  [A− and A+], [smaller and larger text, like `-` and `+`],
+  [struck-out eye], [covers note, table, figure and solution at once, for when
+    somebody walks up to the desk],
+  [two arrows], [a large note beside a small slide: for preparing],
 )
 
-The seam between the slide and the note is a handle: drag it down for more
-slide, up for more note. Tab reaches it; the arrow keys then move it by 16
-pixels, by 64 with Shift, `Home` and `End` take it to the stops, and a
-double-click or `Enter` puts it back. The browser remembers the split, see
-"What the browser remembers". A second divider sets the notes/next-slide width
-ratio independently of slide height. `h` or the `?` button toggles the shortcut
-bar; `speaker-view: (shortcuts: false)` hides it initially, as long as the
-browser has not remembered a choice of its own. Presenter media
-controls provide playback buttons and timelines for video and audio. A deck without
-notes has nothing to divide and gets no handle.
+A table or a figure from the note stands in a field of its own under the slide.
+A tap shows it large over the note, another puts it back. An arrow at the edge of
+note, solution or table means that there is more: scroll it.
 
-Under the tiles the tool row -- pen, pointer and eraser, the four colours, undo
-and clear, and on a slide with video or audio the playback controls --, and
-under that the key row with every key of the view, the deck's sound keys at its
-end. The state of the hall -- `black`, `frozen`, `no talk window` -- stands at
-the top right inside the slide tile, and beside it three small buttons that
-concern the view alone: light or dark, `?` for the key row, and the gear that
-customizes the view.
+Links in a note or a solution are plain text at the desk and do nothing when
+tapped. A slip would otherwise leave the talk in the middle of a lesson.
 
-The keys of the view, which `?` also shows inside it:
+With the window held sideways the seam between slide and note is a handle: drag
+it left for more note, right for more slide. Tab reaches it; the arrow keys then
+move it by 16 pixels, by 64 with Shift, `Home` and `End` take it to the stops,
+and a double-click or `Enter` puts it back.
+
+=== The model solution
+
+Where the slide has a solution (see "Model solutions"), the button "Solution"
+stands above the note. A tap opens it, and "Cover" then stands in the same
+place; `⇧S` does the same. Paging on the same slide leaves it open and marks the
+line for the step. It closes by itself as soon as you change the slide, the
+window or the app.
+
+If you first tap into a text box with a solution of its own, that one comes
+first. On a tablet, slide and solution stay above the on-screen keyboard, so
+that you can compare what the class says.
+
+It never reaches the projector. There is no button for that, and the talk window
+throws notes and solutions away before it shows its first picture.
+
+=== What the projector shows
+
+In the middle of the header it says "Projector shows this slide". When that is
+not so, the words become a large button, and a tap on it puts things right:
+
+- *black*, after "Black", `b` or `.`: the projector is dark, and so is the slide
+  at the desk. Many clickers have a key for it.
+- *frozen*, after "More → Freeze" or `e`: the projector keeps its picture while
+  you page ahead on your side.
+- *no talk window*: it is closed or does not answer. A tap opens it.
+
+In the iPad app a broken line reads "No Mac · what you write will follow", on a
+narrow screen "No connection to the projector". Keep writing: the app reconnects by
+itself and sends what was missing, without reloading. Only do not quit the app
+until then.
+
+`b` and `.` work in the talk window as well, without a speaker view.
+
+#info[
+  Black and freeze set from the speaker view lift by themselves shortly after its
+  window is closed. If it stays open but no longer carries a deck, that takes up
+  to a minute.
+]
+
+The speaker view opens on one keypress, and a *real* keypress is the condition:
+`window.open` without a user gesture falls to the popup blocker.
+
+=== Drawing, pointing, writing
+
+You draw on the running slide, and the strokes appear on the projector and stay
+with their slide. The pen is chosen when the view opens, with the colours, the
+eraser and "Undo last stroke" beside it. Pressing "Pen" puts it away, and then
+the hand points (see "The pointer").
+
+- *With a stylus* on a tablet the stylus always writes, even while "Pen" is not
+  chosen. Once it has touched the screen the finger no longer draws but points
+  and operates. "More → Finger draws" changes that.
+- *On a text box or a gap* a tap operates, a stroke writes. The details are under
+  "Stylus, finger, mouse".
+- *Other colours* come from the "+" behind the fixed four, see "Pen colours".
+- *"More → Clear drawing"* or `x` clears the slide. For eight seconds "Bring
+  back" stands at the bottom.
+
+Printing from the browser takes the strokes along, each slide in its last state.
+The PDF from Typst stays the clean slide set as long as it gets no
+`annotations`.
+
+=== Pen colours
+
+Four colours stand beside the pen and follow the slide: black, red, blue and green
+on a light ground, white and three light tones on a dark one. Finished strokes keep
+their colour. `c` steps through them.
+
+*During the lesson* the *"+"* behind the colours brings another one:
+
+#show-example(rendered: image("bilder/farben-en.png", width: 100%, alt: "The speaker view with the colour choice open above the plus: six colours, below them your own colour and the button that removes it. Orange stands in the bar as the fifth colour."), width: 15.2cm)
+
+- Six colours that read well on the slide. They follow a light or dark ground as
+  the fixed four do.
+- *"Own colour …"* opens the colour picker of your device. That colour stays
+  exactly as it is. If it is hard to see on the slide, the speaker view says so.
+
+The one you choose then stands in the bar as the fifth colour, applies at once and
+stays with this deck, the next day too. There is only ever one; the next choice
+replaces it, and "Remove own colour" takes it away.
+
+*In the deck*, `pen` says which colours always stand in the bar:
+
+// check: dokument
+#show-code[```typ
+#show: presentation.with(speaker-view: (
+  pen: (colors: (black, red, rgb("#0b6bcb"), rgb("#b5179e"))),
+))
+```]
+
+They are Typst colours, not strings, and there may be more or fewer than four. They
+hold on every slide and do *not* adapt: black cannot be seen on a dark slide, nor
+white on a light one. The "+" is there all the same.
+
+=== More
+
+"More" or `,` opens what is seldom needed, over the note and, as long as the window
+leaves room, never over the slide:
+
+#table(
+  columns: (auto, 1fr),
+  stroke: 0.5pt + luma(180),
+  table.header([*Group*], [*What stands in it*]),
+  [Projector], [freeze, set class clock; on a slide with video or
+    audio the media as well],
+  [Drawing and class], [clear drawing, change class, lesson as PDF, finger
+    draws; also "Values of the class" when the bar has no button for it],
+  [This view], [overview, light or dark, all keys, customize view],
+)
+
+"Customize view" also holds these two:
+
+*Elapsed time* puts the talk times, that is the elapsed time and the target duration into the header, with
+remaining time and pace. `d` does the same and goes straight into the field for
+the target duration; a second `d` takes them away again.
+
+*Note: below* is offered only while a note is shown. It is the arrangement up to
+0.5.1: the slide across the whole width, under it note and preview, under those the number tiles. There `↑` and
+`↓` scroll the note, and two handles divide the room. In a window less than 700
+pixels wide or 520 pixels high it applies by itself. Below 480 pixels of height the
+number tiles give way, and slide, step and time stand in the header.
+
+Video and audio on the slide have a playback button and a timeline in the bar at
+the bottom, beside "Next".
+
+#tip[
+  The preview shows the next step, not the next slide: what the next keypress
+  does, be it a new slide or one more reveal on the current one. The label above
+  it says which.
+]
+
+=== The keys of the speaker view
+
+`?` shows them all, in groups; the panel stays while you page, until `?`, `Esc`
+or the cross takes it away.
 
 #table(
   columns: (auto, 1fr),
   stroke: 0.5pt + luma(180),
   table.header([*Key*], [*What it does*]),
-  [`←` `→`], [one step; `Home` `End` to the first or the last],
-  [`↑` `↓`], [scroll the note],
+  [`←` `→`], [one step; if the QR code for collecting is up, the first press only takes
+    that away; `Home` `End` to the first or the last],
+  [`↑` `↓`], [enlarge the previous or the next line of the note],
+  [`+` `-`], [the size of the note],
+  [`⇧S`], [open or cover the model solution],
   [`o`], [the overview],
-  [`b`], [black out the hall],
-  [`e`], [freeze the hall on this step],
+  [`b` `.`], [turn the projector black, and back],
+  [`⇧B`], [open or close the board],
+  [`⇧K`], [choose the class, the lesson as PDF],
+  [`e`], [freeze the picture on the projector],
   [`n`], [bring the talk window forward],
-  [`1`…`9`], [that many minutes as a clock on the slide; `0` ends it],
-  [`t`], [the class clock, full screen in the hall],
-  [`⇧t`], [the same clock, but on the slide instead of over it],
+  [`1`…`9`], [that many minutes as a clock on the slide; `0` ends it. On a slide
+    with gaps the digit reveals or covers the gap with that number],
+  [`t`], [the class clock, full screen on the projector],
+  [`⇧T`], [the same clock, but on the slide instead of over it],
   [`⇧←` `⇧→`], [one minute less or more, while a clock runs],
-  [`d`], [the target duration in minutes],
-  [`r`], [set the elapsed time back to zero],
+  [`d`], [show the talk times and enter the target duration],
+  [`r`], [set the elapsed time to zero; can be brought back for eight seconds],
   [`m`], [switch between pen and pointer],
-  [`c`], [the next drawing colour],
-  [`z`], [take back the last stroke],
-  [`x`], [clear the strokes on this slide],
-  [`,`], [customize the view: which tiles are shown],
-  [`⇧L`], [light or dark, for the view alone],
-  [`h`], [toggle the shortcut bar],
+  [`c`], [the next drawing colour, your own included],
+  [`z`], [take back the last stroke, `Cmd+Z` and `Ctrl+Z` as well],
+  [`x`], [clear the strokes on this slide, or on the board while it is open; can
+    be brought back for eight seconds],
   [`k`], [pause or resume video and audio],
   [`j` `l`], [seek ten seconds backward or forward],
-  [`+` `-`], [the size of the note],
+  [`,`], [open or close "More"],
+  [`⇧L`], [light or dark, for this view alone],
   [`f`], [full screen],
-  [`?`], [this table, in the view],
+  [`?`], [all keys, the deck's sound keys included],
+  [`Esc`], [closes what is open: the QR code, a field, the class, the key panel or "More", the
+    colour choice, the enlarged figure, the value sheet, the solution, the board,
+    the overview. Black and freeze stay; only their own key or a tap in the header
+    lifts them],
 )
+
+The slide number in the speaker view counts every slide, title and section openers
+included. The number printed on the slide leaves those out and can be smaller.
+
+While the value sheet is open, digits, `.`, `-`, Enter, `↑` and `↓` belong to it, see
+"Collecting values from the class".
+
+With `speaker-view: (shortcuts: true)` all keys stand in a bar along the bottom the
+whole time.
 
 === What the view should show
 
-`speaker-view` cancels what is not wanted, so an unused tile does not take room
-the note could use:
+`speaker-view` cancels what this deck has no use for:
 
 // check: dokument
 #show-code[```typ
 #show: presentation.with(speaker-view: (
   clock: false,                                  // no class clock
   target: false,                                 // no planned length
-  pen: (colors: (red, green, rgb("#FF99DD"))),   // your own pen colours
+  pen: (colors: (red, green, rgb("#FF99DD"))),   // see "Pen colours"
 ))
 ```]
 
 What is not named is on: a deck that says nothing gets the whole view.
-`tools: false` takes pen, pointer, eraser and colours away; the playback
-controls for video and audio, `?` and light/dark stay.
+`tools: false` takes pen, board, pointer, eraser and colours away; the playback
+controls for video and audio, "Black" and "More" stay.
 
-A tile that is switched off takes its keys with it: with `clock: false`, `t`
-and `⇧t` do nothing and no longer stand in the key bar; with `tools: false`
-neither do `m`, `c`, `z` and `x`.
-
-The colours are Typst colours, not strings, and there may be more or fewer than
-four. `c` steps through them in turn.
+What is switched off takes its keys with it: with `clock: false`, `t` and `⇧T`
+do nothing; with `tools: false` neither do `m`, `c`, `z`, `x` and `⇧B`.
 
 === What of it is shown
 
 What `speaker-view` switches off does not exist in this deck. Which of the rest
-is shown is the speaker's own choice, made at the lectern: `,` or the gear at
-the top of the slide tile opens a small sheet at the top right, where it covers
-as little of the slide as it can. It holds three presets and a checkbox for
-each part of the view, each *module*:
+is shown is your own choice, made at the lectern: "More → Customize view" opens a
+small sheet. It holds three presets, the choice between a note on the right or
+below, and a checkbox for each part of the view, each *module*:
 
 #table(
   columns: (auto, auto, 1fr),
   stroke: 0.5pt + luma(180),
   table.header([*Module*], [*Name*], [*What belongs to it*]),
   [next step], [`next`], [the preview],
-  [note], [`notes`], [the step's note],
-  [elapsed], [`elapsed`], [the elapsed time and the time of day],
-  [progress], [`progress`], [slide, step and the bar],
-  [target], [`target`], [planned length, remaining and pace],
-  [class clock], [`clock`], [the clock for the hall],
-  [drawing], [`tools`], [pen, pointer, eraser, colours, undo and clear],
-  [media], [`media`], [the playback controls; they appear only on slides with
-    video or audio anyway],
+  [note], [`notes`], [the note with its table and figure],
+  [solution button], [`solution`], [the button "Solution"; it stands only in
+    decks that have one],
+  [elapsed time], [`elapsed`], [the time since the first keypress],
+  [slide and step], [`progress`], [the numbers at the top left],
+  [target duration], [`target`], [planned length, remaining and pace],
+  [class clock], [`clock`], [the clock for the class],
+  [drawing tools], [`tools`], [pen, eraser, colours and undo],
+  [media controls], [`media`], [the playback controls; they appear only on
+    slides with video or audio anyway],
+  [values of the class], [`values`], [the bar and the sheet for tables and charts; stands
+    only in decks that have a collection],
 )
+
+With the note on the right the target duration has no checkbox of its own: it appears
+in the header together with the elapsed time, which is off at first.
 
 The running slide (`slide`) is always there. The three presets:
 
-- *Full* (`full`): everything, the default -- the lectern as it always was.
-- *Lesson* (`lesson`): next step, note, class clock, drawing and media. The
-  talk's own clocks stay away, and the class clock fills the tile row alone.
-- *Minimal* (`minimal`): next step and note.
+- *Full* (`full`): everything, the default.
+- *Lesson* (`lesson`): next step, note, solution, class clock, drawing, media and
+  values.
+- *Minimal* (`minimal`): next step, note, solution and values.
 
-Anything else is a *custom* view. Every change takes effect at once, and the
-slide takes the room it frees: without note and preview it stands the full
-height, without tiles the tile row goes along with its gap. `Esc` or another
-`,` closes the sheet. It is not modal: while the focus is in it, space and the
+Anything else is a *custom* view. Every change takes effect at once. Without a
+note the slide grows and the preview stands beside it; the bar at the bottom with Back, Black,
+More and Next always stays. `Esc` closes the sheet. It is not modal: while the focus is in it, space and the
 arrows do not page; click the slide or tab out, and they page as usual.
 "Reset everything" in it forgets what the browser remembered for the lectern.
 
-Hiding is not switching off: the keys stay. `r`, `d`, the digits, `m`, `c`, `z`
-and `x` work while their tile is out of sight. The class clock shows itself
-when needed: `t`, `⇧t` or a digit bring its tile in while the minutes field is
-open or the clock runs in the hall, and take it out again afterwards. Likewise
-`d` brings in the target duration while its field is open.
+Hiding is not switching off: the keys stay. `r`, `d`, the digits, `m`, `c`, `z`,
+`x` and `⇧S` work while their part is out of sight. The class clock shows itself
+while its minutes field is open or while it runs, and not afterwards.
 
 The deck can give the starting value -- for browsers that remember nothing yet,
 such as the machine in the classroom:
@@ -2981,12 +3119,15 @@ list: `("notes",)`.
 
 === What the browser remembers
 
-The choice of modules, the split between slide, note and preview, the note
-size set with `+` and `-`, light or dark and the key row are remembered by the
-browser in `localStorage` -- not per deck but for all of them: a lectern set up
+The choice of modules, note on the right or below, the split between slide and
+note, the size of the note, "Finger draws", the talk times and light or dark
+are remembered by the browser in `localStorage` -- not per deck but for all of them: a lectern set up
 once is there again in the next deck. It is read only when the view opens; a
 change made in another deck does not rebuild an open view in the middle of a
-talk.
+talk. Whether a solution was open is not remembered: after a reload it is closed.
+
+Whoever had moved a divider in an earlier version reads once, on first opening,
+"The note is on the right now", with a button that goes back.
 
 How far "all of them" reaches is the browser's decision:
 
@@ -3004,8 +3145,8 @@ browser -- field by field. Whoever only dragged the split still gets the
 modules from the deck. What the deck switches off stays off, whatever is
 stored.
 
-Per deck the browser remembers only the target duration (`d`); it stays even
-when the deck is compiled again and gains a slide. The elapsed time belongs to
+Per deck the browser remembers only the target duration (`d`) and your own pen
+colour; both stay even when the deck is compiled again and gains a slide. The elapsed time belongs to
 the tab: it survives a reload, and it survives closing the speaker view and
 opening it again with `n` -- the talk window keeps it meanwhile.
 
@@ -3017,27 +3158,12 @@ not reset a second time.
 === Light or dark
 
 The view follows the system setting of the machine it stands on
-(`prefers-color-scheme`), and `⇧L` or the sun button contradicts it when the
+(`prefers-color-scheme`), and `⇧L` or "More → Light / dark" contradicts it when the
 room is not what the operating system thinks. The browser remembers the choice
 for every deck.
 
 It is expressly *not* the deck's palette: the lectern is a tool and should read
 the same whatever the room does.
-
-#tip[
-  The preview shows the next step, not the next slide: what the next keypress
-  does, be it a new slide or one more reveal on the current one. The label above
-  it says which.
-]
-
-=== Drawing
-
-You draw on the running slide in the speaker view and the strokes appear on the
-projected one: the presenter has a trackpad in front of them, and the canvas is
-across the room.
-
-Strokes stick to their slide, so paging away and back brings them with you. `x`
-clears the current slide, `z` takes back the last stroke, `c` changes colour.
 
 === A clock the class can see
 
@@ -3057,17 +3183,18 @@ set up.
   [`→` (or any other paging key)], [ends it and uncovers the slide],
 )
 
-In the speaker view it has a tile of its own, `class clock`, beside the tile
-`target (min)`. The two do not look alike: the target duration is a field of
-whole minutes you set once per talk, the class clock a running `m:ss` with a bar
-that empties. While none runs a dash stands there, and while no talk window
-answers a longer one.
+With a finger it goes through "More → Set class clock": enter the minutes, choose
+full screen or on the slide, tick. A clock that is already running goes on until
+the tick starts the new one. Where the slide has
+planned a time (`class-clock`, see "Two clocks for the class"), "Start 5 min"
+already stands in the header. A running clock shows its remaining time there; a
+tap on it brings "+1 min" and "Stop".
 
 At zero it does not stop but carries on to `+00:01` in the deck's accent colour,
 with the word "over" above it. Nothing blinks and nothing chimes. The overtime
-is capped at the duration itself and at thirty minutes. At the lectern the whole
-tile turns over at the same moment, in the warning colour, so that the teacher
-sees the overtime no later than the class does.
+is capped at the duration itself and at thirty minutes. At the lectern the clock
+in the header changes to the warning colour at the same moment, so that the
+teacher sees the overtime no later than the class does.
 
 #warning[
   `t` when nothing else is on the wall. No clock while you are talking: a clock
@@ -3122,22 +3249,6 @@ stage never sees the movement.
   for input it trusts. Whoever builds for this listens rather than relying on a
   native control.
 ]
-
-=== Blacking out and freezing
-
-`b` blacks the room out, `e` freezes the projected image while you page ahead
-in private. Steering works from either window, and either one may be reloaded:
-they find each other again, and the strokes come back.
-
-#warning[
-  Both lift by themselves shortly after the speaker window is closed. If that
-  window stays open but no longer carries a deck, a one-minute deadline applies
-  instead -- and a stalling talk window on top of that can put it off
-  indefinitely. That is the one known corner in which the room stays dark.
-]
-
-The speaker view opens on one keypress, and a *real* keypress is the condition:
-`window.open` without a user gesture falls to the popup blocker.
 
 == Less motion
 
@@ -3201,6 +3312,826 @@ inside the frame as well, so anyone animating something there writes their own
   never see it run.
 ]
 
+= Working with the class
+
+What a lesson adds: handwriting, answers, results. You operate all of it at the speaker
+view, on the Mac or the iPad. What comes about belongs to the class you choose at the
+beginning, is back next lesson and goes into the PDF of the lesson.
+
+#table(
+  columns: (1.5fr, 1.1fr, 1.5fr),
+  stroke: 0.5pt + luma(180),
+  table.header([*What you want*], [*In the deck*], [*More*]),
+  [keep the writing of every class apart], [nothing], [#zu("Choosing a class")],
+  [write on the slide], [nothing], [#zu("Writing on the slide")],
+  [draw on squares or in axes], [`ink-area`], [#zu("The drawing area")],
+  [take down text], [`textbox`], [#zu("Taking notes: the text box")],
+  [an empty area in between], [nothing], [#zu("The board")],
+  [reveal what the class is to say first], [`gap`], [#zu("The gap")],
+  [the results of the groups as table and chart], [`collection`], [#zu("Collecting values from the class")],
+  [the same, sent from school iPads], [the same],
+    [#zu("Values from student iPads")],
+  [give the class what stood on the wall], [nothing], [#zu("The lesson as PDF")],
+)
+
+== Choosing a class
+
+When you give the same talk to several classes, each gets a state of its own: 7b never
+sees the strokes, texts, gaps, boards and collected values of 7a. The projector never
+shows the name of a class.
+
+At the far left of the header it says "Class". A tap on it, `⇧K` or "More →
+Change class" opens the sheet:
+
+#show-example(rendered: image("bilder/klasse-en.png", width: 100%, alt: "The sheet Class beside the slide: 7a is chosen and saved, next to it 7b, 9c and No class, below them New class and Lesson as PDF."), width: 15.2cm)
+
+The first time, type a name under "New class" and tap "Create". From then on the
+name stands at the top left, and everything is saved by itself. If something
+stands on the slides already, the sheet asks whether it belongs to the new class
+("Keep what is there") or whether you start empty.
+
+Once there is a class, every talk asks "Which class?" once at the beginning. The
+card stands beside the slide, and the class of last time carries the word "last".
+You need not answer at once: paging and writing go on, and what you write until
+then moves into the class you choose. After you have paged, the header only says
+"Class?".
+
+It also asks on the next day, and when the Mac has slept for a while in between,
+since somebody else may be sitting there. After half an hour without paging the
+header says "still 7a?". A tap opens the sheet: confirm 7a or change the class.
+
+Whoever creates no class is never asked.
+
+=== The wrong class
+
+Simply tap the right one. If you have written something since you chose, the
+speaker view asks during the first half hour:
+
+- *"Take new work to 7b"* moves what was added since you chose. 7a then has its
+  former state again.
+- *"Just switch"* leaves it in 7a.
+
+=== When the header says something else
+
+#table(
+  columns: (auto, 1fr),
+  stroke: 0.5pt + luma(180),
+  table.header([*Beside the class*], [*What to do*]),
+  [not saved], [The storage is full or blocked. Everything is still visible. The
+    sheet gives the reason and, in the browser, offers "Save file".],
+  [two versions], [The class was changed on another device as well, and the two
+    could not be merged. Both are saved; "Understood" removes the notice.],
+  [no PDF], [The PDF was not made. The sheet says why.],
+)
+
+=== Under "More" on the sheet
+
+- *Two answers in one gap*: if you typed something without a class into a gap where
+  the class already had an answer, the one of the class counts. Yours stands here.
+- *Unassigned*: strokes or texts whose slide or box is gone after a change to the
+  deck. "To current slide" brings them to where you are. Left alone, they stand at
+  the end of the PDF.
+- *"Clear 7a"* empties this talk for this class, after the question
+  "Really clear 7a?". "Bring back"
+  works until the next clearing or change of class.
+
+What you write without a class is no longer on the slide the next day. It is not
+lost: the sheet offers it as "Last time without a class", with "To 7a" and
+"Discard". Text typed into text boxes stays there without a class.
+
+#info[
+  *Without a speaker view* the talk window asks with a short notice, and `⇧K`
+  opens nothing but the choice of class there.
+]
+
+== Writing on the slide
+
+With the pen of the speaker view you write anywhere on a slide, and the deck needs
+nothing for it. How to choose it and take a stroke back is under "Drawing, pointing,
+writing", colours of your own under "Pen colours". If you need squares or axes, put a
+drawing area into the deck.
+
+=== Stylus, finger, mouse
+
+#table(
+  columns: (1fr, 1fr, 1fr),
+  stroke: 0.5pt + luma(180),
+  table.header([*In the speaker view*], [*Stylus*], [*Finger or mouse*]),
+  [drag], [writes], [writes while "Pen" is chosen; after the first stroke of a
+    stylus the finger points],
+  [tap on an empty gap], [reveals or covers], [reveals or covers],
+  [tap on a gap with something in it], [sets a dot, the answer stays covered],
+    [reveals or covers],
+  [tap on a text box], [opens it if it is empty, otherwise a dot], [opens it],
+  [tap beside them], [sets a dot], [nothing],
+)
+
+The third line has its reason: whoever writes "0.5" into a gap must not reveal the
+answer with the point. Simply remember: *the stylus writes, the finger reveals.*
+On a touch screen in front of the class gaps can be tapped directly as well;
+writing is always done in the speaker view.
+
+`z` and the arrow beside the eraser take back the last stroke, be it on the slide,
+on an area or in a gap. `x` clears them all. What was revealed or typed stays.
+With a board open both work on the board alone.
+
+=== The drawing area
+
+// check: folie
+#show-code[```typ
+#side-by-side(
+  ink-area("graph", grid: (x: (-5, 5), y: (-3, 3)), height: 200pt),
+  ink-area("working", grid: "squares", height: 200pt),
+)
+```]
+
+What is drawn on the area belongs to it and not to the slide: it travels with the
+camera and appears with the area. Put an area of the same name on a second slide
+and the same drawing stands there and keeps growing. Give both the same size,
+since the drawing is not scaled.
+
+#table(
+  columns: (auto, 1fr),
+  stroke: 0.5pt + luma(180),
+  table.header([*`grid`*], [*What stands on it*]),
+  [`none`], [nothing, the default],
+  [`"squares"`], [squares; `cell: 22pt` is the width of one],
+  [`"lines"`], [lines, one and a half `cell` apart],
+  [`"dots"`], [dots],
+  [`(x: (-5, 5), y: (-3, 3))`], [a coordinate system],
+)
+
+A coordinate system also takes `step` (the distance of the numbers, per axis if
+you like: `step: (1, 10)`), `labels: ($t$, $s$)` or `none`, and `equal`. With
+`equal: true`, the default, both units have the same length; the picture shows a
+little more than asked where that needs it. For distance over time `false` is
+usually right:
+
+// check: folie
+#show-code[```typ
+#ink-area(grid: (x: (0, 12), y: (0, 60), step: (1, 10), equal: false,
+                 labels: ($t$, $s$)), height: 1fr)
+```]
+
+`height: 1fr` takes the rest of the slide, after a `#pause` and inside `anim` as
+well. Several blocks with `1fr` share it.
+
+== Taking notes: the text box
+
+`textbox` is a box on the slide that is written into during the talk: for a
+brainstorm, the open question at the end, the results of group work. Typst sets
+the box, its size, surface and border come from the source like any other
+content; the writing happens in the browser.
+
+// check: folie
+#show-code[```typ
+#textbox("ideas", height: 1fr, size: 22pt, alt-font: "Courier New")
+#v(14pt) // room for the slide number
+```]
+
+The first argument is the *name* of the text. It is stored under it, and two
+boxes of the same name show the same text.
+
+=== Writing, and getting out
+
+A click opens the box. Without a mouse, reach it with Tab and press Enter.
+While it is open no key goes to the presentation: `o`, `f`, `n`, the space bar
+and the arrows are letters and cursor. It is left by any of these:
+
+#table(
+  columns: (auto, 1fr),
+  [`Esc`], [In full screen the browser leaves full screen on the same key. If
+    that is unwanted, take one of the other ways.],
+  [`Cmd+Enter` or `Ctrl+Enter`], [Leaves the box only.],
+  [A click beside it], [Closes the box and does not page. The next click does.],
+  [The "Done" button], [In the bar above the box; in the speaker view on the right
+    of the header.],
+)
+
+A clicker sending Page Up and Page Down pages again once the box is left.
+
+=== The Markdown that counts
+
+Open, the text stands as typed; on leaving, it is set.
+
+#table(
+  columns: (auto, 1fr),
+  [`# `, `## `, `### `], [Three levels of headings.],
+  [`**bold**`, `*italic*`], [Also `__bold__` and `_italic_`; underscores
+    inside a word stay.],
+  [`- ` or `1. `], [Lists. Two spaces in front go one level deeper. Enter
+    carries the list on and ends it on an empty point; Tab and Shift+Tab
+    indent and outdent.],
+  [`\*`], [The asterisk itself.],
+)
+
+Every line stays a line. Everything else is text, HTML included: nothing typed
+is read as markup or script.
+
+=== Size, face, starting text
+
+`size` is the text size and `font` the face (both default to the slide's),
+`alt-font` a second face. Above an open box stands a bar: smaller, larger,
+"Aa" to switch where there are two faces, "Clear" (asks once and restores the
+starting text) and "Done". In the speaker view these buttons stand in the header,
+where they do not cover the slide. `default` is the text the box starts from:
+
+// check: folie
+#show-code[````typ
+#textbox("plan", height: 200pt, default: ```md
+## Until Friday
+- Poster
+- Talk
+```)
+````]
+
+The browser sets the text with the fonts *installed* on the computer that shows
+the talk. A face only Typst knows, from `--font-path` for instance, is
+replaced.
+
+`at` and `enter` work as for any element. `fill`, `stroke`, `radius`, `inset`
+and `color` shape the box, `show <ts-textbox>: set block(..)` reaches its
+surface. Text that outgrows the box scrolls.
+
+=== Where the text stays
+
+It survives slide changes and reloads: the browser keeps it (`localStorage`)
+under the path of the HTML file and the name of the box. The file itself does
+not change. Hence:
+
+- On another computer, in another browser, or after renaming or moving the
+  file, the box is empty.
+- With no class chosen the text is there for everybody who sees the same file.
+  "Clear" resets it.
+- A private window or blocked storage keeps it only until the window closes.
+
+With a class chosen in the speaker view the text belongs to that class and lies
+with its strokes, see "Choosing a class".
+
+The speaker view writes the same way, and the talk shows the text already set
+while it is typed. The two windows keep each other up to date; while the talk
+is frozen, new text appears on thawing. A tap on a box opens it, a stroke writes
+over it. Once there is something in the box, a tap with the stylus only sets a
+dot; the finger always opens it.
+
+== The board
+
+"Board" in the bar or `⇧B` lays an empty board over the slide. The deck says
+nothing about it, it is always there.
+
+#show-example(rendered: image("bilder/tafel-en.png", width: 100%, alt: "The speaker view with an open board of squares. At the bottom stand the symbols for squares, lines, dots, axes and blank, beside them New."), width: 15.2cm)
+
+- At the bottom you choose *Squares, Lines, Dots, Axes* or *Blank*, also when
+  something stands on the board already.
+- *"Next" and "Back" only close the board.* You are then on the same slide and the
+  same step as before.
+- *"New"* adds another. `‹` and `›` go through all boards of the class; "for slide
+  4" beside them says that one belongs to another slide.
+- The first time you open it after choosing a class the board is always empty.
+  Those of last lesson are behind `‹`.
+- In the overview the slide says "+ 1 board". In the speaker view a tap on that
+  opens the board.
+
+A board with nothing on it disappears when it is closed.
+
+== The gap
+
+`gap` leaves something out in a sentence, a formula, a list or a table. The
+answer stands in the square brackets:
+
+// check: folie
+#show-code[```typ
+The slope is #gap[2].
+
+$x^2 + 6x + #gap[$9$] = (x + #gap[$3$])^2$
+
+Your own example: #gap("example", width: 12em)
+```]
+
+A tap reveals the answer, another covers it; the talk does not page. With the pen
+you write into the gap what the class says. Reveal it afterwards and the answer
+stands there, while the writing is only covered, not gone.
+
+#show-example(rendered: image("bilder/luecken-en.png", width: 100%, alt: "The speaker view with gaps: the first is revealed, the fourth has been written into with the pen. At the bottom stand the numbers 1, 2, 3 and Reveal gaps."), width: 15.2cm)
+
+In the speaker view every empty gap carries a small number, on the projector it does
+not. Once a gap is revealed or written into, its number goes. The same numbers stand
+in the bar at the bottom, for gaps too small to hit; those revealed are underlined.
+"Reveal gaps" opens them all and wants to be pressed twice. On such a slide a digit
+key reveals or covers the gap with that number. From five gaps on there is a single button
+such as "Reveal gap 2": it names the next one covered and reveals it.
+
+- *Without an answer* a gap needs a name and a width. A tap then opens a line for
+  typing, 200 characters at most. `tap: "type"` does the same for a gap that has
+  an answer; that one is revealed by its number.
+- *`reveal: auto`* gives the answer a step of its own, so that "Next" reveals it.
+  A number names the step. Tapping still works.
+- *The width* follows the answer and leaves room for handwriting. `width` and
+  `height` fix it, `color` is the colour of the answer. What is wider than the
+  column, the table cell or `width` wraps.
+- *In a table* the text beside a gap usually stands at the top, and the gap above
+  it. `table(align: horizon, …)` brings both to one height.
+- *In an exponent or a numerator* the line would look like that of a fraction.
+  `frame: "box"` draws a small box: `$x^#gap(frame: "box")[2]$`.
+- *In a `scene`* neither a gap nor a drawing area can stand, since it would appear
+  once more in every frame. Put it beside the scene; the build says so. Neither
+  stands in a footnote, a note or a model solution either.
+- Where a line of a list is to come later, gap included, animate the whole line
+  and not the gap alone.
+
+`gap("9")` in round brackets is a name and not an answer; the build then stops and
+says how to write it.
+
+== Collecting values from the class
+
+Seven groups throw dice, each calls out its results, and on the slide they become
+a chart. You type the numbers in the speaker view, or the groups send them themselves,
+see #zu("Values from student iPads"). *The class sees them only once
+you press "Show result"*; until then it sees who has finished. That leaves time
+for a guess.
+
+In the deck this takes two things: a *collection*, which says what is counted or
+measured, and below it as many tables and charts of it as you like, on several
+slides if you wish.
+
+#table(
+  columns: (auto, 1fr),
+  stroke: 0.5pt + luma(180),
+  table.header([*Block*], [*What it is for*]),
+  [`collection`], [the collection; it shows nothing itself, so it always stands in a
+    `#let`],
+  [`number-field`], [a measured quantity in it, with unit and limits],
+  [`data-table`], [the table],
+  [`bar-chart`], [bars, one per field, added up over all groups; for counts only,
+    not for measured values],
+  [`scatter-chart`], [a scatter plot of two fields, with a line of best fit if you
+    want one],
+)
+
+=== Example 1: Is the die fair?
+
+Every group throws 80 times and counts how often each number comes up.
+
+// check: folgen
+#show-code[```typ
+#let dice = collection("Dice", fields: range(1, 7), groups: 7, total: 80)
+
+== Is the die fair?
+80 throws per group. How often does each number come up?
+#side-by-side(
+  data-table(dice),
+  bar-chart(dice, percent: true, reference: 1/6, height: 250pt),
+)
+```]
+
+#show-example(rendered: image("bilder/werte-wuerfel-en.png", width: 100%, alt: "The slide in the classroom: on the left the table with six groups and the sum, on the right six bars in per cent with a dashed line at one sixth."), width: 11cm)
+
+- `fields` names what is counted, here the numbers 1 to 6. Plain numbers and words
+  are count fields and take whole numbers from 0.
+- `groups: 7` is the *highest* group number. If only six groups are there today,
+  you set that in the speaker view. A list such as `("red", "blue")` gives the
+  groups names.
+- `total: 80` is the sum that should come out. The speaker view then says
+  "38 of 80, 42 missing". It is a hint, nothing is refused.
+- `reference: 1/6` draws the dashed line, `percent: true` starts with per cent. You
+  can switch in the speaker view.
+
+=== Example 2: A series of measurements
+
+Current and voltage at a resistor, as many measurements as time allows:
+
+// check: folgen
+#show-code[```typ
+#let ohm = collection("Resistor", multiple: true, fields: (
+  number-field("I", label: [$I$], unit: [A], min: 0, axis: (0, 0.6)),
+  number-field("U", label: [$U$], unit: [V], min: 0, axis: (0, 12)),
+))
+
+== Voltage and current at a resistor
+#side-by-side(
+  data-table(ohm, rows: 8, height: 280pt),
+  scatter-chart(ohm, fit: "proportional", height: 280pt),
+)
+```]
+
+#show-example(rendered: image("bilder/werte-kennlinie-en.png", width: 100%, alt: "The slide in the classroom: on the left six measurements, the fourth left out, on the right five points on a line through the origin with its equation."), width: 11cm)
+
+- `multiple: true` takes any number of entries instead of one per group. With
+  `groups` as well, each can say which group it came from.
+- `number-field` is a measured quantity. The speaker view refuses values outside
+  `min` and `max`; `integer: true` takes whole numbers only.
+- `axis: (0, 12)` fixes the axis. That pays off when the class first draws its guess
+  into the empty chart: it still fits when the points arrive. A value outside
+  becomes an arrow at the edge.
+- The name in quotation marks, here `"U"`, stands in the equation when `label` is
+  longer than three characters. Use the symbol for it.
+- `fit: "proportional"` puts the line through the origin, `"linear"` leaves the
+  intercept free. It appears only when you press "Line" in the speaker view.
+
+=== Example 3: A show of hands
+
+Without `groups` and `multiple` there is exactly one row, for counting up:
+
+// check: folgen
+#show-code[```typ
+#let votes = collection("Vote", fields: ("rises", "stays", "falls"))
+
+== What happens to the current?
+The wire becomes twice as long, the voltage stays.
+#bar-chart(votes, height: 1fr)
+#v(14pt) // room for the slide number
+```]
+
+#show-example(rendered: image("bilder/werte-abstimmung-en.png", width: 100%, alt: "The slide in the classroom: three bars, rises 3, stays 8, falls 16."), width: 11cm)
+
+The speaker view has *+1* and *−1* for this. The bar grows on the projector as you
+tap once the result is shown; for an honest vote count while it is covered and
+show it at the end.
+
+=== Typing the values in
+
+On a slide with a table or a chart the bar at the bottom says "Values 5/7", and
+beside it "Show result". "Values" opens the sheet in place of the note:
+
+#show-example(rendered: image("bilder/werte-eingabe-en.png", width: 100%, alt: "The speaker view with the value sheet open: groups 1 to 7 with check marks or an exclamation mark, below them six fields and the line 38 of 80, 42 missing, at the bottom the number pad. The slide shows only check marks."), width: 15.2cm)
+
++ Type a number, *OK*, next number. After the last field it goes on to the next
+  empty group by itself, in a series to the next measurement.
++ A check mark means complete. A *!* means that something is missing or the sum is
+  not right.
++ To correct a value, tap the group, then the field, then type the new number. It
+  is quicker to tap *the cell of the table with your finger*. The stylus goes on
+  writing on the slide there.
++ If the sheet refuses a number, the first tap on the cross at the top leaves
+  it open and says why. The second closes it without that number.
+
+No keyboard folds out on the iPad. On the Mac the keys work too:
+
+#table(
+  columns: (auto, 1fr),
+  stroke: 0.5pt + luma(180),
+  table.header([*Key while the sheet is open*], [*What it does*]),
+  [`0` to `9`, `.`, `-`, Backspace], [type; the digits then set no clock],
+  [`Enter`, `⇧Enter`], [OK, or back one field],
+  [`↑` `↓`], [the previous or the next group],
+  [`←` `→`], [page as always],
+  [`Esc`], [close the sheet],
+)
+
+=== Showing and discussing
+
+"Show result" uncovers the table and the charts of this collection, "Hide result"
+takes them away again. In the *Overview* of the sheet you see the chart
+beforehand, for your eyes only, and all entries, the conspicuous ones first:
+
+#show-example(rendered: image("bilder/werte-uebersicht-en.png", width: 100%, alt: "The speaker view with the overview: scatter plot with line, below it the button for the line and the measurements; measurement 4 is struck through and can be brought back in."), width: 15.2cm)
+
+- *"leave out"* takes an outlier out of the chart, the sum and the line. It stays
+  stored, "bring back in" returns it. Below the chart it says
+  "n = 5", at the top right of a scatter plot "1 left out". A tap on a point leads to its entry.
+- *"Percent"* or *"Count"* for bars, *"Line"* for a scatter plot.
+- *"Groups today"*: set it to 6 when the seventh is missing. It holds for this
+  class.
+- *"show groups 1–3"*: with − and + the sample grows in front of the class, first
+  80 throws, then 240, then all.
+- *"Clear all values"* asks before it does so. "Bring back" works afterwards until
+  you change the class or reload the talk window.
+
+If the slide has gaps as well, or the board is open, their buttons take the bar.
+Then open the sheet with "More → Values of the class" or a tap on the table; "Show
+result" stands in the overview.
+
+=== What stays covered
+
+As long as the result is not shown, the projector carries nothing but check marks,
+one per filled cell, and "5 of 7". A chart with a single row says "entered". The numbers are not hidden somewhere in the talk window either. With
+"show groups 1–3" the same holds for the other groups.
+
+The values belong to the class you have chosen, as strokes and texts do: 7b starts empty, and next lesson everything is
+back. While "Which class?" is open, the sheet waits for the answer, so that no
+number lands in the wrong class. Values are typed in the speaker view alone, not in
+the talk window.
+
+=== Size and looks
+
+#table(
+  columns: (auto, 1fr),
+  stroke: 0.5pt + luma(180),
+  table.header([*Argument*], [*What it does*]),
+  [`height`], [the height, also `1fr` for the rest of the slide. Inside
+    `side-by-side(equal: true)` it takes a fixed height],
+  [`size`, `width`], [text size (0.8 of the slide's by default) and width],
+  [`fill`], [the colour of bars and points],
+  [`rows`], [rows of a series, 8 by default. With more entries they become
+    smaller. Many columns make the numbers smaller too: more than eight need the
+    full width of the slide],
+  [`sum`], [`false` takes away the line with sums that count fields bring by
+    themselves],
+  [`x`, `y`], [the fields a scatter plot shows, by default the first two],
+  [`at`, `enter`], [when and how it appears, as on every element],
+)
+
+The name in quotation marks stands at the top of the sheet, and the values are kept
+under it. Do not change it between two lessons. If a field gets another name later,
+the old value is kept and stands in the overview and in the CSV. Two different collections must not
+share a name; write each once with `#let` and use that name everywhere.
+
+Long bar names wrap onto two lines. Tables and charts do not go into a `scene`. Put
+them beside it.
+
+=== On paper and as CSV
+
+Before the lesson the PDF is a worksheet: an empty table and empty axes to draw in.
+The PDF of the lesson shows exactly what the class saw. *What you never showed stays
+empty in the PDF as well.* If you want the values in it, press "Show result" first.
+
+For Excel, Numbers or GeoGebra there is "Save CSV" at the bottom of the overview on
+the Mac. The Typstage app puts the file beside the talk, "7a – Dice –
+2026-12-23.csv" for instance, a browser into "Downloads". It holds all entries,
+covered and left-out ones too, with a column for their state. The iPad does not
+have the button.
+
+== Values from student iPads
+
+The groups can also send their numbers themselves: a school iPad scans the code on
+the projector, a page with a number pad opens in the browser, and the values land in
+the same collection as the ones you type. The students need no app and no account, and
+the deck stays as it is. It takes the *Typstage app on the Mac* (a browser alone does
+not have the button) and a Wi-Fi network in which the iPads can reach the Mac.
+
+#block(breakable: false)[#warning[
+  *This has not been tried in a school network yet*, nor with real school iPads. So
+  far it has been checked on a single computer only. Try it before the first lesson,
+  see #zu("Trying it beforehand"). You can type values by hand at any time, also while
+  collecting.
+]]
+
+=== How it goes
+
+#show-example(rendered: image("bilder/ipads-karte-en.png", width: 100%, alt: "The slide in the classroom: a white card with a large QR code, beside it Scan, the address for the browser and the code K7M 4QX."), width: 11cm)
+
++ Open "Values", then *"Overview"* at the top, then *"Collect from iPads"*. The code
+  stands large on the projector. If a group is missing today, set "Groups today" first.
++ Each group scans with the camera, taps its number, enters the numbers and presses
+  *"Send"*. *"Received"* means that the value has reached you.
++ *"Next"* only takes the code away, collecting goes on. "Show QR code" brings it back.
++ The speaker view says who is missing: "5 iPads · missing: 2, 6, 7". A group without
+  an iPad calls out its numbers, and you type them under "Entry". A small iPad sign on
+  the button "Values" means that collecting is on; the button then opens the overview.
++ *"Show result"* uncovers and ends the collecting at the same time. After that no
+  iPad changes anything the class sees.
+
+#show-example(rendered: image("bilder/ipads-seite-en.png", width: 100%, alt: "The page on the school iPad: at the top Received, Group 3, below it six filled fields and the button Send change, on the right the number pad."), width: 11cm)
+
+#show-example(rendered: image("bilder/ipads-pult-en.png", width: 100%, alt: "The speaker view while collecting: at the top of the overview 5 iPads, missing 2, 6, 7, below it Show QR code and Stop collecting, then the groups with their numbers, which only you see. The slide shows only check marks."), width: 15.2cm)
+
+- *Latecomers:* "Collect more" covers the result again and only accepts groups that
+  have no value yet. "Start over" asks and then clears everything first.
+- *Fewer iPads than groups:* after sending, the iPad offers "Pass on the iPad: other
+  group". That works for two groups per iPad, with "Allow passing on" for more.
+- *A series of measurements* (`multiple: true`) takes several values from each iPad;
+  "Next value" stands below them.
+- *It ends* with "Show result", "Stop collecting", a change of class, closing the talk,
+  and after two hours at the latest. Only one talk collects at a time: if a second open
+  one starts, it ends in the first.
+
+The button is there for every collection with `groups` or `multiple: true` and at most
+12 fields; more than 30 groups do not work. A show of hands you still count yourself.
+
+=== Whose value counts
+
+What you enter always comes first. The overview says for each group where its value
+comes from:
+
+#table(
+  columns: (auto, 1fr),
+  stroke: 0.5pt + luma(180),
+  table.header([*At the group*], [*What it means*]),
+  [iPad], [The group sent it and can correct it until you show the result.],
+  [by hand], [You entered or changed it. No iPad overwrites it; the iPad then says "Your
+    teacher has taken over your value".],
+  [! wanted to change], [The group sent something else afterwards. Tap the group under
+    "Entry" to read what. You can take it over by hand.],
+  [left out], [If the group corrects its value, the new one stays left out as well until
+    you bring it back in. It then says "new, left out", and the button "Values" shows
+    "!". If you type new numbers yourself, the group counts again.],
+  [button "Release iPad"], [Frees the number, after a wrong choice or with an empty
+    battery. The value stays, and the former iPad does not get this number again.],
+)
+
+=== Trying it beforehand
+
+Whether it works at your school is up to the network. You need five minutes, the room,
+the Mac and a *school iPad with a student profile*; your own is often allowed more.
+
++ Put the Mac on the school network and open a deck with a collection in the Typstage
+  app. Create a class "Test" for it, so that nothing of this stays with 7a.
++ Tap "Collect from iPads". If macOS asks whether Typstage may accept incoming
+  connections, allow it.
++ Scan the code with the camera of the school iPad and open the link.
++ Choose a group, enter numbers, press "Send".
+
+If it says "Received", it works with this iPad. Then scan the code with as many iPads at
+once as you will need in the lesson. Otherwise:
+
+#table(
+  columns: (1fr, 1.7fr),
+  stroke: 0.5pt + luma(180),
+  table.header([*On the school iPad*], [*What it means*]),
+  [The page keeps loading], [The network keeps the devices apart, or the firewall of the
+    Mac does not let them in. Check the firewall under _System Settings → Network →
+    Firewall → Options_: incoming connections must be allowed for Typstage. The network
+    can only be changed by whoever runs it.],
+  [A warning page], [The student profile or a filter blocks the address. Whoever manages
+    the iPads has to allow it; the Mac uses port 8139, or one up to 8149 if that is
+    taken.],
+  [The camera opens no link], [Type the address on the projector into Safari, then the
+    code.],
+)
+
+If it does not work, have the numbers called out. That is no detour: the same slide, the
+same sheet, the same result. The outcome holds for this network; in another building, try
+again. If a lesson depends on it, scan with one iPad shortly before.
+
+=== When something goes wrong in the lesson
+
+#table(
+  columns: (1fr, 1.7fr),
+  stroke: 0.5pt + luma(180),
+  table.header([*What you see*], [*What helps*]),
+  ["No iPad here yet. Call out the values?"], [This appears after 30 seconds without an
+    iPad. If the page loads nowhere, have the numbers called out. If there is a button
+    "other address", the Mac is on two networks; it is worth one try.],
+  ["No network: enter the values by hand"], [The Mac has no connection on
+    which it could reach the iPads. Typing goes on.],
+  ["The address has changed: show the code again"], ["Show QR code", and everybody scans
+    again. Numbers not sent yet stand on the old page, to be copied.],
+  [A group reads "is already taken"], [Somebody took the wrong number and has sent values
+    already: "Release iPad" in the row of that group, then choose again.],
+  [Somebody sends nonsense], ["leave out". If it does not stop: "New code" at the very
+    bottom of the overview. The values stay, everybody scans again.],
+  [Somebody takes every number with one device], [This cannot be prevented, as the page
+    asks for no names. "New code" frees all numbers again; if it does not stop, end the
+    collecting and have the numbers called out.],
+  [On the iPad "No connection – your values are saved"], [Nothing. The iPad sends by
+    itself as soon as it is connected again.],
+  [On the iPad "Please send again"], [You have cleared this value. The group presses
+    "Send" once more.],
+)
+
+If you reload the talk or the app crashes, collecting goes on with the same code as soon
+as the deck and the class are open again. What had not been saved when it crashed, the
+iPads send again by themselves, as long as the page is open there. Only the card stays
+away until you press "Show QR code".
+
+=== What data this creates
+
+- *On the iPad* stand the title of the slide, the names and limits of the fields, the
+  expected sum and the numbers or names of the groups. Notes, solutions, the name of the
+  class and the values of other groups do not get there.
+- *Nobody enters a name*, and the page takes no text, only numbers. It sets no cookies
+  and calls no other address.
+- *The values lie on the Mac* in the file of the class, and in a CSV or PDF you make of
+  them, until you delete them. If that folder is in a cloud, they are there as well.
+- *Each iPad gets a random identifier while you collect.* At the end it is
+  deleted on the Mac and, with the numbers, on every iPad that still has the page open.
+  Where the page is closed already, both stay in Safari until this iPad scans a code with
+  the same address again or somebody clears the website data. The address of your Mac may
+  be a different one in the next lesson.
+- *That is pseudonymous, not anonymous.* Whoever knows who sat in group 3 knows whose
+  values they are.
+- *The transfer is not encrypted.* Collect only measurements and counts this way, no
+  body measurements, grades or opinions.
+- *Whoever is on the network and knows the code can send numbers*, nothing more: slides,
+  notes and the speaker view are out of reach.
+
+Talk to the data protection officer of your school before you use it for the first time.
+Whether and for what you may use it, this manual cannot say.
+
+== The lesson as PDF
+
+"Lesson as PDF" stands on the sheet "Class" (`⇧K`). The PDF holds the slides the class has
+seen, with everything that was added. The line below says how far it goes, "up to
+slide 12" for instance; "only up to here (8)" makes the slide you are on the last
+one. It never contains model solutions or notes.
+
+*In the Typstage app* that one tap is enough, from the iPad too. The PDF then lies
+on the Mac beside the talk and is called something like "7a – Slope –
+2026-12-22.pdf". On the Mac "Show in Finder" and "Share …" appear below. If the
+app does not find Typst or the `.typ` file, it makes the PDF from the picture in
+the browser and says so.
+
+*In the browser* there are two ways:
+
+- *"Print / save as PDF"* opens the print dialog. Choose "Save as PDF" there.
+- *"Save file and copy command"* puts the state of the class into "Downloads" and
+  the matching command on the clipboard. Pasted into the terminal, it has Typst
+  set the PDF. The file is named after deck, class, day and time, so every save
+  makes a new one. This works on macOS and Linux, provided the browser really saves to
+  "Downloads".
+
+If no class is chosen yet, the button first asks which one it is for.
+
+=== Where it is kept, and what differs without the app
+
+#table(
+  columns: (auto, 1fr, 1fr),
+  stroke: 0.5pt + luma(180),
+  table.header([], [*Typstage app*], [*Browser alone*]),
+  [Place], [a folder beside the talk with one file per class:
+    `talk.klassen/7a.json`], [the storage of this browser on this computer],
+  [Moving], [take the folder along; it is named after the HTML file], ["Save
+    file", and "Load file" on the other computer],
+  [Renaming the HTML], [rename the folder the same way], [save before, load
+    after],
+  [Permanent], [yes], [only with "Save file": clearing the browser's data clears
+    the classes too],
+  [Lesson as PDF], [one tap], [print, or a command in the terminal],
+  [After "Clear 7a"], [the old state is in the bin as well], ["Bring back" is
+    the only way],
+)
+
+Where the app may not write beside the talk, it uses a folder of its own and names
+it on the sheet. "Save file" and "Load file" stand on the sheet under "More"; from
+an iPad, do both on the Mac.
+
+== What holds for all building blocks
+
+=== The building blocks at a glance
+
+#table(
+  columns: (1.2fr, 1.2fr, 1fr, 1.6fr, 1.6fr),
+  stroke: 0.5pt + luma(180),
+  table.header([*Block*], [*Name*], [*Height*], [*In the PDF before the lesson*],
+    [*In the HTML for the class*]),
+  [`textbox`], [needed], [160 pt], [the box with its starting text],
+    [a field to write in],
+  [`gap`], [only without an answer], [follows the answer], [an empty line],
+    [the gap; its answer is readable in the source],
+  [`ink-area`], [not needed], [160 pt], [the empty area with its grid],
+    [the same],
+  [`data-table`], [from the collection], [follows the rows], [the empty table],
+    [the same, without numbers],
+  [`bar-chart`, `scatter-chart`], [from the collection], [240 pt], [the empty
+    axes], [the same, without numbers],
+)
+
+What they share: `at` names the step they appear on, `height` also takes `1fr`, and
+`solution` is the solution for you alone in the speaker view. With
+`typstage-audience=students` the file has no `solution`; the answer in the square
+brackets of a gap stays in it.
+
+=== Names
+
+Areas and gaps need no name. Without one they are called after their slide and
+their order on it. Put another gap in front between two lessons, and the writing
+moves into the wrong one. *Name it if you will edit the slide between lessons:*
+
+// check: folie
+#show-code[```typ
+#gap("middle", [twice]) #ink-area("sketch", height: 120pt)
+```]
+
+Two gaps of the same name show the same. Different blocks must not share one, so no
+gap called like a text box or a collection.
+
+=== A solution for you alone
+
+Text box, drawing area, gap, table and chart take `solution`: what could stand there, or
+the value you expect. It is seen in the speaker view only, behind the button "Solution":
+
+// check: folie
+#show-code[```typ
+#textbox("ideas", height: 160pt, solution: [
+  - vertex $S(-3|-4)$
+  - zeros $x_1 = -1$ and $x_2 = -5$
+])
+```]
+
+A gap without it uses its own answer: you see it before you show it to the class. In a
+deck without notes "Solution" stands above the preview. How it is operated, and what the
+HTML file gives away of it, is under #zu("Model solutions").
+
+#warning[
+  The answers of the gaps stand in the HTML file as readable text, also in the
+  version built with `typstage-audience=students`. A tap could not reveal them
+  otherwise. To keep them from the class, hand out the PDF.
+]
+
+=== On paper
+
+Before the lesson the PDF is a worksheet: areas, gaps, tables and axes are empty, a text
+box shows its starting text. Only with `pages: "step"` does the answer of a gap with
+`reveal` stand there from its step on, as in the talk; `typstage-audience=students`
+leaves that out too. In the handout for yourself (`typstage-audience=teacher`) the
+answers stand in the gaps.
+
+The PDF of a lesson shows what the class made of it. A revealed gap carries its answer,
+any other what was written into it. Every board gets a page of its own after its slide,
+with "4 + Board 1" at the foot; the slide numbers stay as they are. How to build it in
+the terminal without the app is under #zu("What a class wrote, on paper"). Typst cannot
+produce fillable PDF form fields yet.
+
 = Three outputs from one source
 
 The talk for the canvas, the deck to read afterwards, and the handout to write
@@ -3250,6 +4181,70 @@ step page as well -- the same name several times, on pages that do not show
 it. A slide without a title stays out of the outline; an empty entry is worse
 than none.
 
+== What a class wrote, on paper
+
+What is drawn and typed during a talk can go into the PDF of that lesson.
+`annotations` takes it as the document the runtime keeps for a class, and most
+of the time it comes in from outside, so that the deck stays as it is:
+
+#show-code(```sh
+typst compile talk.typ "7a.pdf" \
+  --input typstage-annotations="$(cat talk.klassen/7a.json)"
+```)
+
+The Typstage app does exactly this with "Lesson as PDF", see "The lesson
+as PDF". Strokes stand where they were drawn, `textbox` and `gap` carry
+what the class wrote, tables and charts the values it was shown, and every board gets
+a page after its slide.
+
+- The PDF ends with the last slide the class saw. What comes next lesson stays
+  out of it. `--input typstage-annotations-until=all` sets every slide.
+  Numbers, contents and references stay those of the whole deck either way.
+- Nothing is dropped. Text too long for its box is set smaller; what still does
+  not fit, and whatever belongs to no slide or box any more, stands on pages of
+  its own at the end. One exception: a box in an earlier version of
+  `alternatives` is missing along with that version; `pages: "step"` shows it.
+- The HTML ignores it, and without it every output is what it always was.
+
+In the deck, `annotations` takes a dictionary, bytes, `path("7a.json")` or a
+function. The function makes the input accept a file name in place of the
+contents, which a shell with a short limit on arguments may need: a package
+cannot open a file by its name, the deck can.
+
+#show-code[```typ
+#show: presentation.with(annotations: p => json(p))
+```]
+
+#show-code(```sh
+typst compile talk.typ "7a.pdf" \
+  --input typstage-annotations=talk.klassen/7a.json
+```)
+
+=== key: a name that outlives the title
+
+Strokes find their slide again after a new export, also when slides were added
+or moved: they look for the title. Two slides of the same title are counted. A
+title that may still change, or that stands on several slides, needs a name of
+its own. In the heading notation that is a label:
+
+#show-code[```typ
+== Exercise <third>
+```]
+
+In the call it is `key`, for `slide` and `section` alike:
+
+// check: dokument
+#show-code[```typ
+#presentation(
+  section([Practice], key: "practice"),
+  slide(title: [Exercise], key: "third")[Text.],
+)
+```]
+
+A key is a string of 1 to 90 characters or a label, and names one slide. A
+slide that gets one after something was drawn on it loses its old name, and the
+strokes with it: they then stand at the end, as unassigned.
+
 == What the paper leaves out — and what to plan for
 
 #table(
@@ -3272,6 +4267,14 @@ than none.
   [a single picture: `still` or the last stop],
   [`speaker-note`],
   [beside its slide in the handout, nothing in the plain slide deck],
+  [`ink-area`],
+  [the area with its grid, empty],
+  [`gap`],
+  [the empty gap; its answer in the teacher's handout alone],
+  [`data-table`, `bar-chart`, `scatter-chart`],
+  [empty rows and empty axes to fill in],
+  [`solution`, also as an argument of a box],
+  [nothing; beside its slide in the teacher's handout alone],
   [`transition`, `bridge-job`],
   [nothing -- they belong to the motion alone],
 )
@@ -3316,13 +4319,8 @@ could fall back to; a running number therefore belongs in a `counter`. And a
 label stands once in every output: a reference such as `@fig` stops the bundle
 with "label occurs multiple times in the document", even where the deck
 compiles on its own, and an `outline(target: figure)` of the deck's own lists
-the figures of every output.
-
-With `pages: "step"` there is one limit more. Where a reveal then sits in a
-version of `alternatives` or a stage of `build` and another slide follows --
-`#alternatives([A], [#anim[x]])` --, the bundle warns that it does not converge,
-and in `talk.html` the `x` never comes. Such a deck builds its HTML on its own,
-with `html: none` in the bundle.
+the figures of every output. Do not use `#set repeat(gap: ..)` in a bundle either:
+the package tells by it whether it is setting the talk or the paper.
 
 #warning[
   The bundle is experimental on Typst's side and needs `--features bundle,html`.
@@ -3334,21 +4332,109 @@ with `html: none` in the bundle.
 
 == Notes
 
-`speaker-note` files a note with the slide. It stands in the body or as the
-argument `note` on `slide`:
+`speaker-note` files a note with the slide, in the body or as the argument
+`note` on `slide`. It appears in the speaker view and beside its slide in the
+handout, and nowhere else. The slide deck does not carry it.
 
+=== Lines that follow the step
+
+Eight points at once are hard to take in while standing. So you can say what
+belongs where: `/ 3:` at the start of a line belongs to step 3 of the slide. The
+speaker view sets the part for the current step large.
+
+// check: folgen
 #show-code[```typ
-== The Pythagorean Theorem
-#speaker-note[Show the dissection first, then the formula.]
+== Completing the square
+
+#stagger[
+  - $x^2 + 6x + 5$
+  - $= x^2 + 6x + 9 - 9 + 5$
+  - $= (x + 3)^2 - 4$
+]
+
+#speaker-note[
+  / 1: Have them open the book, page 42.
+  / 2: Question: "Which number is missing?"
+  / 3:
+    - Show: circle $+9$ and $-9$ in the same colour.
+    - Mistake: $6$ is squared instead of $3$.
+  / Fast ones: exercise 4 b and c.
+  #table(columns: 6,
+    [$x$], [$-5$], [$-4$], [$-3$], [$-2$], [$-1$],
+    [$y$], [$0$], [$-3$], [$-4$], [$-3$], [$0$])
+]
 ```]
 
-The note appears in the speaker view and on the handout. It produces nothing in
-the deck PDF.
+- *Count as with the arrow key.* Step 1 is the slide as it appears, the first
+  reveal is step 2. The header of the speaker view says which one is running. A
+  whole list can stand under one number.
+- *A number the slide does not have* stops the HTML build with a message. If you
+  put a `#pause` in front later, count again: the package does not notice that a
+  line now comes one step early.
+- *A word instead of the number* (`/ Fast ones:`) stands in bold in front, and so
+  does an opening word with a colon such as "Question:" or "Mistake:". That is
+  how the eye finds the line. Put what matters first, because lines are shortened
+  at the end.
+- *Without steps* all lines are the same size. A note in running text is split
+  into lines at the ends of its sentences; old decks need no change.
+- *A second note* on a slide replaces the first.
 
-A note has to carry text: the speaker view transports it as a string and the
-handout prints it where there is text. A note built purely out of layout -- a
-`fit`, a bare `rect`, an image -- is refused with a message. What is meant to be
-*seen* belongs on the slide.
+=== Table, formula, drawing
+
+Formulas, lists, bold text and tables stay text and grow with `A+`. A picture, a
+CeTZ drawing, a `grid` or a filled `block` arrives as a figure on white ground.
+Tables and figures do not stand in the text but in a field of their own beside
+it; only what sits in a `box` stays in its line.
+
+What needs a place on the slide is refused with a message: footnotes, `bleed`,
+`fit`, `textbox`, and everything that appears on a step (`#pause`, `anim`, `cue`,
+`scene` and the others).
+
+A note does not give itself away by a detour either: a source cited only there
+stays out of the bibliography and appears at the desk as `[key]`, and a counter
+stepped in it changes no number on the slides. The same goes for model solutions.
+Only a `state` of your own that a note updates stays updated; the package cannot
+turn that back.
+
+== Model solutions
+
+What you want in front of you for an exercise, but not in front of the class,
+does not belong in the note but in `solution`. There it lies covered until you
+open it.
+
+#warning[
+  *The HTML file contains notes and solutions as readable text in its source.*
+  Nobody sees them on the projector, but whoever gets the file can read them
+  there. So never pass on the file you present with, but a version built with
+  `--input typstage-audience=students`, see "A version for the class". The same
+  goes for a website you put the deck on.
+]
+
+// check: folgen
+#show-code[```typ
+== The vertex
+
+Find the vertex of $f(x) = x^2 + 6x + 5$.
+
+#textbox("method", height: 120pt, solution: [
+  - complete the square
+  - or: halfway between the zeros
+])
+
+#solution[
+  $f(x) = (x + 3)^2 - 4$, hence $S(-3|-4)$
+]
+```]
+
+`#solution[…]` belongs to the whole slide, `solution:` on `textbox`, `ink-area`,
+`gap`, `data-table`, `bar-chart` and `scatter-chart` to that one.
+Both take what a note takes, `/ 3:` for the line of step 3 included. Several on
+one slide stand below each other, the box tapped last first.
+
+A solution appears neither in the talk window nor in the overview, the preview,
+the slide deck or the ordinary handout. The PDF of a lesson with `annotations`
+does not carry it either, and its handout leaves the notes out as well, because it
+goes to the class. `typstage-audience=teacher` keeps the notes.
 
 == Two clocks for the class
 
@@ -3372,17 +4458,16 @@ What a deck knows about the pinned clock it writes with `class-clock`:
 #show-example(
   rendered: [],
   source: ```typ
-  #slide[
-    = Group work
-    #class-clock(12)
-    Find three examples in pairs.
-  ]
+  == Group work
+  #class-clock(12)
+  Find three examples in pairs.
   ```,
   width: 12cm,
 )
 
-Nothing starts from that: `⇧T` offers the twelve minutes and the speaker
-confirms or changes them. The deck knows how long the task was meant to take,
+Nothing starts from that. The header of the speaker view then says "Start 12
+min", and a tap on it starts the clock on the slide. `⇧T` offers the same twelve
+minutes and lets you change them first. The deck knows how long the task was meant to take,
 the room decides how long it gets.
 
 === The digits set the clock
@@ -3462,15 +4547,14 @@ and only there: the speaker sits
 at the machine, the speakers are in the room, and the sound is never heard
 twice. The key may be pressed in either window.
 
-Free letters are #raw("a g h i j k p q s u v w y") -- the rest belong to the
-runtime, and a taken one is refused at compile time with the free ones listed:
+Free letters are #raw("a g i p q s u v w y") -- the rest belong to the
+runtime or are reserved (`h`), and a taken one is refused at compile time with the free ones listed:
 
 // check: dokument bricht=the_runtime_already_has_that_key
 #show-code[```typ
 #show: presentation.with(room: (sounds: (b: "gong.mp3")))
 ```]
-The chosen keys appear in the speaker view's key bar, since the translated help
-text cannot know them.
+The chosen keys stand in the speaker view under `?`, as the last group.
 
 If the file is missing, the runtime says so at load time rather than when
 somebody presses the key: a missing image leaves an empty rectangle, a missing
@@ -3533,8 +4617,16 @@ The aim: a deck that looks like yours and not like the package.
 
 == Choosing a theme
 
-Five ship with the package, made for different occasions rather than one slide
-in five colours. The title sits in a bar, free, or under a line; the progress
+Fourteen ship with the package: five general ones and nine for the classroom
+(see "Classroom themes"). `theme:` picks one, as an entry of `themes` or by name:
+
+#show-code[```typ
+#show: presentation.with(theme: themes.lesson)
+#show: presentation.with(theme: "lesson")      // the same
+```]
+
+The five general ones are made for different occasions rather than one slide in
+five colours. The title sits in a bar, free, or under a line; the progress
 indicator grows, or is missing.
 
 #table(
@@ -3551,6 +4643,82 @@ indicator grows, or is missing.
    rule.],
 )
 
+== Classroom themes
+
+Nine more are made for the classroom. They share one set of building blocks and
+each draws them in its own way: a subject colour, the line "Mathematik ·
+Klasse 7" above the title of the title slide, the class code as a badge, and the
+slide number in the subject colour.
+
+#show-code[```typ
+#show: presentation.with(theme: "labor", class: "MA-07")
+#show: presentation.with(theme: "riso", class: "PH-9")
+#show: presentation.with(theme: themes.atlas, accent: rgb("#13866f"))
+```]
+
+#table(
+  columns: (auto, 1fr, auto),
+  stroke: 0.5pt + luma(180),
+  table.header([*Theme*], [*Look*], [*Fonts*]),
+  [`klar`], [hairlines instead of surfaces, square markers], [Avenir Next],
+  [`atlas`], [title card in the subject colour, rounded corners], [Myriad Pro],
+  [`skizze`], [handwriting, title on tape, class code on a slanted note],
+    [Playpen Sans, \ SF Pro Rounded],
+  [`labor`], [framed bar with a measuring scale, monospace tags],
+    [Fira Sans, Fira Code],
+  [`kontur`], [thick frames, hard offset shadows, bold capitals],
+    [Futura, \ Helvetica Neue],
+  [`leiste`], [a band at the outer edge carries class code and number],
+    [Montserrat, Lato],
+  [`riso`], [two-colour print, subject colour plus pink, halftone dots],
+    [Rockwell, PT Sans],
+  [`bauhaus`], [circle, square and triangle as signet and numbers],
+    [Gill Sans, Futura],
+  [`siegel`], [parchment and seal red, a cipher disk, wax seals as numbers, the
+    title once more in Caesar],
+    [Big Caslon, \ Iowan Old Style, \ American Typewriter],
+)
+
+Formulas are set in Fira Math in all nine. The fonts are not bundled: where one
+is missing, Typst says so in a warning (`unknown font family`) and takes its own.
+`examples/schul-themes.typ` shows one deck in any of the nine, picked with
+`--input theme=labor --input class=MA-07`.
+
+=== `class:` and the subject colours
+
+`class:` takes a class code such as `MA-07`, `PH-9` or `IF-11`. The letters give
+the colour, the number the year: up to 10 the line above the title reads
+"Klasse 7", from 11 on "Jahrgang 11". The names are German, as the codes are.
+
+#show-example(
+  rendered: {
+    import "../src/lib.typ": subject-accents, subject-names
+    table(
+      columns: (auto, auto, auto),
+      stroke: none, align: horizon, inset: 4pt,
+      ..subject-accents.pairs().map(((k, c)) => (
+        raw(k),
+        block(width: 1.5cm, height: 0.5cm, fill: c, radius: 2pt),
+        subject-names.at(k),
+      )).flatten(),
+    )
+  },
+  source: ```typ
+  #import "@preview/typstage:0.6.0": *
+  #subject-accents.MA       // the subject colour, as a colour
+  #subject-names.MA         // "Mathematik"
+  #subject-line("MA-07")    // "Mathematik · Klasse 7"
+  #class-accent("MA-07")    // the subject colour for a class code
+  ```,
+  width: 12cm,
+)
+
+An unknown subject gets the blue of mathematics and no line above the title.
+`accent:` wins over the subject colour, and a palette over both. `siegel` keeps
+its red under `class:` as well, because it belongs to the picture; `accent:`
+repaints it there too. The five general themes take `accent:` just the same, but
+no colour from `class:`.
+
 == Changing one
 
 A theme is a plain dictionary, so `+` is all it takes:
@@ -3561,7 +4729,7 @@ A theme is a plain dictionary, so `+` is all it takes:
 
 `theme(...)` builds one from scratch. Its eight colour entries are the same
 eight a palette carries, listed in the next section. Four keys take one word
-each:
+each, and the first two take a function as well:
 
 / `header`: `"band"`, `"plain"` or `"run"`
 / `footer`: `"fraction"`, `"number"`, `"center"` or `"none"`
@@ -3572,6 +4740,16 @@ A typo in one of those four is an error, not a silent default: the message
 names the values it accepts. `title-slide` and `section` are functions instead
 -- those two are whole pictures, not variations on one theme. The typographic
 keys and the measures are in the API reference.
+
+Where the ready-made shapes are not enough, a theme draws its own.
+`header: (t, title, geo, slide) => content` draws the whole head of an ordinary
+slide, and `band-height` then says where the body starts. Unlike `"band"` and
+`"plain"` it does not grow with a title that wraps: leave room for two lines in
+`band-height`, or keep the title short.
+`footer: (t, info, geo) => content` draws the number and anything else that stays
+put while slides change. `derive: p => (strong: p.accent)` derives colours from
+the ones in force, so they follow `accent:`, `class:` and a palette, and
+`math-font:` sets the formula font. The nine classroom themes are built this way.
 
 == Colour, separately: palettes
 
@@ -3591,7 +4769,7 @@ signal colour, `muted` the secondary matter, `surface` the ground of a card,
 An entry that does not exist is refused: `palette: (acent: blue)` stops with a
 message.
 
-Five ship with the package, and each composes with each of the five themes:
+Five ship with the package, and each composes with every theme:
 
 #table(
   columns: (auto, 1fr),
@@ -3619,7 +4797,7 @@ the cyan it was designed around.
 
 #warning[
   Two colours of a theme are not palette entries: `title-fill` and
-  `rule-fill`. Whether they follow is up to the theme. All five bundled ones
+  `rule-fill`. Whether they follow is up to the theme. All the bundled ones
   let them follow -- either as a function of the palette,
   `title-fill: p => p.strong`, or as `none`, which means the accent. A theme of
   your own that names a fixed colour there keeps it under every palette: a
@@ -3628,7 +4806,7 @@ the cyan it was designed around.
 
 == The colours of a theme
 
-The five bundled themes fill those eight roles differently:
+The five general themes fill those eight roles differently:
 
 #show-example(
   rendered: {
@@ -3648,7 +4826,7 @@ The five bundled themes fill those eight roles differently:
     )
   },
   source: ```typ
-  #import "@preview/typstage:0.5.1": themes
+  #import "@preview/typstage:0.6.0": themes
   #themes.night.accent      // the theme's signal colour, as a colour
   ```,
   width: 12cm,
@@ -3746,7 +4924,7 @@ number it missed.
   `contrast(a, b)` is the arithmetic itself and takes any two colours.
 ]
 
-*And the five themes do not all pass it.* They were measured before the
+*And the themes do not all pass it.* They were measured before the
 palettes existed, and the result stands here rather than being quietly coloured
 away:
 
@@ -3759,6 +4937,9 @@ away:
   [`themes.night`], [`accent` on `ink`],
   [`themes.plain`], [`muted` on `paper`, and `accent` on `ink`],
   [`themes.editorial`], [`muted` on `paper`, and `accent` on `paper`],
+  [`themes.siegel`], [`accent` on `ink`, and `accent` on black],
+  [the other classroom themes], [nothing, measured with the blue of
+    mathematics],
 )
 
 None of those colours was changed: moving them would have changed every deck
@@ -4045,8 +5226,8 @@ the slide. Give `height:` explicitly inside a card.
 ]
 
 `speaker-note` and `bridge-job` are allowed inside a `fit`. The other direction
-is not: a note made only of a `fit` carries no text, and `speaker-note` refuses
-it with a message.
+is not: a `fit` in a note or a solution stops with a message; the speaker view
+fits their size by itself.
 
 The arithmetic is taken from mosaic, which took it from Touying 0.7.4; Touying
 credits the work on it to Andreas Kröpelin (Polylux PR #91) and to ntjess.
@@ -4064,7 +5245,7 @@ fit.
 
 It is off by default and meant to be switched on for a run, not left on while
 writing. A build script can raise it from the command line instead of editing
-the deck, which is how the seventeen example decks of this package are measured
+the deck, which is how the example decks of this package are measured
 on every push:
 
 #show-code(```sh
@@ -4290,7 +5471,7 @@ callout, the statement, the title and section slides, the box that stands in
 for a video. An ordinary `show` rule reaches it -- no theme key, no fork.
 
 #show-code[```typ
-#import "@preview/typstage:0.5.1": *
+#import "@preview/typstage:0.6.0": *
 
 #show label("ts-slide-header-band"): set rect(fill: rgb("#4c1d95"))
 #show label("ts-slide-title"): set text(fill: rgb("#fde047"), style: "italic")
@@ -4322,7 +5503,7 @@ reaches it there. Under `progress: "tick"` such a rule reaches both outputs.
   one puts it *inside* -- and inside the rectangle there is no second rectangle
   for it to reach.
 
-  For the 19 type labels the two spellings are equivalent: what sits inside the
+  For the 20 type labels the two spellings are equivalent: what sits inside the
   matched element there is the text, and a rule reaches that from within.
 ]
 
@@ -4334,9 +5515,9 @@ and every moving piece.
 
 The `style` hook does *not*. It is wrapped around the slide *body*, and header,
 footer, progress and the two whole-picture slides are built beside it. Measured,
-all 44 rules one by one: from `style` exactly the 15 that stand in the body take
+all 48 rules one by one: from `style` exactly the 18 that stand in the body take
 effect -- `ts-card…`, `ts-callout…`, `ts-statement`, `ts-textbox`,
-`ts-model-still` and the three `ts-media-…` surfaces. The other 29 stay silent, without a warning.
+`ts-ink-area`, `ts-data-table`, `ts-chart`, `ts-model-still` and the three `ts-media-…` surfaces. The other 30 stay silent, without a warning.
 
 #warning[
   A `show` rule written *after* `#show: presentation` does not reach a tracked
@@ -4531,12 +5712,16 @@ A section slide has no subtitle in typstage, so the list names none.
   [`ts-media-poster`], [The grey area of a `video` without a `poster:`],
     [`rect`],
   [`ts-textbox`], [The surface of a `textbox`], [`block`],
+  [`ts-ink-area`], [The surface of an `ink-area`], [`block`],
+  [`ts-data-table`], [The surface of a `data-table`], [`block`],
+  [`ts-chart`], [The surface of `bar-chart` and `scatter-chart`], [`block`],
   [`ts-model-still`], [The still of a `model`, on paper and in the overview],
     [`block`],
   [`ts-handout-frame`], [The framed box of one slide on the handout page],
     [`block`],
   [`ts-handout-lines`], [The writing lines beside or below it], [`line`],
   [`ts-handout-note`], [The speaker note, where there is one], [`text`],
+  [`ts-handout-solution`], [A model solution, in the teacher handout only], [`text`],
   [`ts-canvas-note`], [The margin note under a slide whose canvas is larger
     than the slide itself -- on paper only], [`text`],
 )
@@ -4978,12 +6163,51 @@ A `show` rule on `ts-section-slide-back` has the last word over the parameter.
 
 Getting the talk to where it will be given.
 
+== A version for the class
+
+The HTML you present with carries your notes and model solutions in its source.
+For handing out and uploading, build a second file from the same deck in which
+both are missing:
+
+#show-code[```bash
+typst compile talk.typ talk-class.html \
+  --format html --features html --input typstage-audience=students
+```]
+
+`typstage-audience` says who the build is for. The deck itself stays as it is:
+
+#table(
+  columns: (auto, 1fr, 1fr),
+  stroke: 0.5pt + luma(180),
+  table.header([*Value*], [*HTML*], [*Handout*]),
+  [none given], [with notes and solutions, readable in the source], [with notes],
+  [`students`], [without either], [ruled lines instead of the notes],
+  [`teacher`], [as with none given], [with notes and solutions, and "Teacher"
+    stands in the header],
+)
+
+The handout for yourself, where the deck sets `handout:`:
+
+#show-code[```bash
+typst compile talk.typ teacher.pdf --input typstage-audience=teacher
+```]
+
+#warning[
+  `students` takes out notes and solutions, nothing else. What stands on the
+  slide itself remains in the file, even if it only appears on the last step. A
+  solution that you reveal on the slide can therefore be looked up in the file
+  beforehand, the answer of a `gap` included. In the PDF gaps are empty.
+]
+
+A mistyped value stops with a message, so that nothing is left in the file by
+accident.
+
 == One file
 
 `assets: "inline"` is the default and writes the runtime into the HTML. The
 result is one file that runs from a memory stick, from a download folder, from
 an email attachment. No server, no network, nothing loaded afterwards. The
-runtime adds about 330 KB to every deck.
+runtime adds about 490 KB to every deck.
 
 == Beside the file
 
@@ -5104,8 +6328,8 @@ A slide is typeset once per state, and every tracked element once more, in a
 frame of its own. Compile time therefore grows with steps, not with slides,
 and `flipbook` grows with frames.
 
-The example decks compile in seconds, and as HTML they weigh between 0.70 and
-6.22 MB, the tour with its 48 slides the most. A hundred slides with a flip
+The example decks compile in seconds, and as HTML they weigh from well under one
+to about seven megabytes, the tour the most. A hundred slides with a flip
 book on each is a different matter -- measure it rather than guess.
 
 = When nothing happens
@@ -5137,6 +6361,12 @@ The traps, in roughly the order they are usually hit.
   bridge-targets().len())`. In the tour deck that took two warnings to none.
 / A flying equation has the wrong font: a tracked element is typeset in a frame
   of its own, which `#set` does not reach. `style:` on `presentation` does.
+/ The values are missing in the PDF of the lesson: they were never shown. Press "Show
+  result" in the speaker view and make the PDF again.
+/ "Collect from iPads" is missing on the sheet with the values: it needs the Mac app
+  and a collection with `groups` or `multiple: true` and at most twelve fields.
+/ The page on the school iPad does not load: mostly the network keeps the devices
+  apart, see "Trying it beforehand". You can still type the values by hand.
 / An embedded frame stays empty and gets no jobs: the document has not
   announced itself with `postMessage({typstage: 1, ready: 1})`.
 / An applet frame stays empty: the applet comes from `geogebra.org`. Without a
@@ -5199,9 +6429,20 @@ measurements and colours.
 
 == Themes
 
-// Only the blueprint and the five ready-made ones.
+// Only the blueprint and the ready-made ones. The nine for the classroom live
+// in `looks.typ` and join `themes` there; what `lib.typ` hands out from that
+// file besides them are the subject colours.
 #show-module(read("../src/themes.typ"), name: "typstage",
              only: ("theme", "themes"))
+
+=== Subject colours
+
+Besides the five named here `themes` holds `klar`, `atlas`, `skizze`, `labor`,
+`kontur`, `leiste`, `riso`, `bauhaus` and `siegel`, see "Classroom themes".
+
+#show-module(read("../src/looks.typ"), name: "typstage",
+             only: ("subject-accents", "subject-names", "subject-line",
+                    "class-accent"))
 
 == Palettes
 
@@ -5219,6 +6460,30 @@ measurements and colours.
 
 #show-module(read("../src/textbox.typ"), name: "typstage",
              only: ("textbox",))
+
+== Drawing area and gap
+
+#show-module(read("../src/surface.typ"), name: "typstage",
+             only: ("ink-area",))
+
+#show-module(read("../src/gap.typ"), name: "typstage",
+             only: ("gap",))
+
+== Collection and table
+
+// „- `sum: auto` adds …“ hielte das Handbuchpaket für die Beschreibung des
+// Parameters `sum` und risse den Code auseinander. Ein unsichtbares Zeichen davor
+// lässt den Punkt einen Punkt sein.
+#let als-punkt(quelle) = quelle.replace(regex("(?m)^/// - `([a-z-]+): "),
+  m => "/// - \u{2060}`" + m.captures.at(0) + ": ")
+
+#show-module(als-punkt(read("../src/collect.typ")), name: "typstage",
+             only: ("collection", "number-field", "data-table"))
+
+== Charts
+
+#show-module(als-punkt(read("../src/chart.typ")), name: "typstage",
+             only: ("bar-chart", "scatter-chart"))
 
 == Models
 

@@ -9,12 +9,13 @@
 // hinter `desmos()`, und was nicht gerufen wird, steht nicht in der Ausgabe.
 
 #import "bridge.typ": bridge-job, bridge-targets
+#import "config.typ": ohne-kommentare
 #import "media.typ": embed
 #import "themes.typ": theme-state
 
 /// Das Bootskript, beim Übersetzen gelesen -- wie das der GeoGebra-Seite eine
 /// Laufzeitdatei, die wörtlich im `srcdoc` des Rahmens steht.
-#let boot = read("../assets/desmos-boot.js")
+#let boot = ohne-kommentare(read("../assets/desmos-boot.js"))
 
 /// Der Demo-Schlüssel aus Desmos' eigener Dokumentation.
 ///
@@ -147,7 +148,7 @@
     stuecke.push("try{calc.setExpression({id:" + json.encode(k) + ",latex:"
                  + json.encode(v) + "});}catch(e){}")
   }
-  let bootview = stuecke.join("")
+  let bootview = stuecke.sum(default: "")
 
   let boot-js = boot
     .replace("__PARAMS__", json.encode(params))

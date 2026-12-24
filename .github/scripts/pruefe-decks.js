@@ -6,6 +6,7 @@
 //
 //     node .github/scripts/pruefe-decks.js
 //     node .github/scripts/pruefe-decks.js --tempo 8          (Schnellfassung)
+//     node .github/scripts/pruefe-decks.js --zugleich 5       (fuenf Browser)
 //     node .github/scripts/pruefe-decks.js --browser /pfad/zu/firefox
 //     node .github/scripts/pruefe-decks.js --neu-soll         (Sollstand neu)
 //     node .github/scripts/pruefe-decks.js --bericht b.json   (Bericht als Datei)
@@ -72,7 +73,7 @@
 // `96/328/278/396/224/96`. Zwei Prüfer sind daran gescheitert.
 //
 // Die Zahl wird deshalb nicht mehr am DOM abgelesen, sondern in der Laufzeit
-// gezählt, dort wo die Geister entstehen (`FLUG` in `assets/typstage-0.5.1.js`).
+// gezählt, dort wo die Geister entstehen (`FLUG` in `assets/typstage-0.6.0.js`).
 // Ein laufender Zähler kann nicht zum falschen Zeitpunkt gefragt werden.
 // =============================================================================
 "use strict";
@@ -147,7 +148,11 @@ const sollDatei = path.resolve(opt("--soll", path.join(__dirname, "decklauf", "s
 const bildZiel = opt("--bilder", null) && path.resolve(opt("--bilder"));
 const tempo = Math.max(1, +(opt("--tempo", "1")) || 1);
 const neuSoll = hat("--neu-soll");
-// Der Paketpfad, unter dem die Prüfdecks `@preview/typstage:0.5.1` finden.
+// Wie viele Browser zugleich fahren. Der Lauf rechnet kaum, er wartet auf
+// Bewegungen in Echtzeit; das geht nebeneinander. Jeder Browser hat sein
+// eigenes Profil und seinen eigenen Port, die Messung je Deck bleibt dieselbe.
+const zugleich = Math.max(1, parseInt(opt("--zugleich", "1"), 10) || 1);
+// Der Paketpfad, unter dem die Prüfdecks `@preview/typstage:0.6.0` finden.
 //
 // Ohne Angabe wird er aus dem Arbeitsbaum selbst gebaut, und zwar immer. Das
 // ist nicht Bequemlichkeit: verlässt man sich darauf, dass der Import
@@ -162,12 +167,12 @@ const paketpfad = (function () {
   const wurzel = bauordner("typstage-pp-");
   const ziel = path.join(wurzel, "schule", "typstage");
   fs.mkdirSync(ziel, { recursive: true });
-  fs.symlinkSync(WURZEL, path.join(ziel, "0.5.1"), "dir");
+  fs.symlinkSync(WURZEL, path.join(ziel, "0.6.0"), "dir");
   // Und unter `preview`, wie das Paket nach der Einreichung heisst. Die
   // Pruefdecks nennen es so; ohne diesen zweiten Verweis faenden sie es nicht.
   const ziel2 = path.join(wurzel, "preview", "typstage");
   fs.mkdirSync(ziel2, { recursive: true });
-  fs.symlinkSync(WURZEL, path.join(ziel2, "0.5.1"), "dir");
+  fs.symlinkSync(WURZEL, path.join(ziel2, "0.6.0"), "dir");
   return wurzel;
 })();
 
@@ -189,7 +194,7 @@ const SOLL_HINWEIS = [
   "",
   "flieger und fliegerRueck sind die Zahl der Geister, die die Flüge des",
   "Hin- und des Rückwegs erzeugen, gezählt in der Laufzeit an der Stelle, an",
-  "der sie entstehen (FLUG in assets/typstage-0.5.1.js).",
+  "der sie entstehen (FLUG in assets/typstage-0.6.0.js).",
   "",
   "Das ist NICHT die alte dritte Zahl der Reihe folien/schritte/flieger. Die",
   "wurde am DOM abgelesen, an #ts-fly, und fly() räumt seine Geister per",
@@ -232,7 +237,7 @@ const SOLL_HINWEIS = [
   "",
   "feder und federRueck sind die Zahl der Pfade, die sich auf dem Hin- und auf",
   "dem Rueckweg selbst gezeichnet haben (enter: \"draw\"). Gezaehlt wie flieger:",
-  "in der Laufzeit, dort wo sie entstehen (FEDER in assets/typstage-0.5.1.js),",
+  "in der Laufzeit, dort wo sie entstehen (FEDER in assets/typstage-0.6.0.js),",
   "und nicht am DOM. Sie stehen bei allen Decks; nur das Pruefdeck zeichnet,",
   "bei den anderen sind sie 0 -- und das ist selbst eine Aussage, denn ein Deck,",
   "das ploetzlich zeichnet, hat sich veraendert.",
@@ -543,12 +548,107 @@ const SOLL_HINWEIS = [
   "aufgenommen, zweimal hintereinander gleich gemessen; ohne sie ist der Lauf",
   "dort rot, denn ein fehlender Sollwert ist ein Mangel.",
   "",
+  "Ein langer Titel bricht auf der Titelfolie von `default` jetzt um, statt",
+  "rechts hinauszulaufen. Der Block darum ist im SVG ein `<g>` mehr, und das",
+  "Pult zeigt die erste Folie als Vorschau: theme-default, ziehen, anziehen und",
+  "zeichnen zaehlen in sprecher eins mehr. Das Bild ist Punkt fuer Punkt gleich.",
+  "",
+  "0.6.0: pruefdeck/satz und satzBytes sind von 1374495 auf 1377608 gegangen, 3113",
+  "Bytes, und jedes davon ist gezaehlt: 1927 das Stilblatt (73862 auf 75789), 963",
+  "das Attribut data-schluessel an den 28 Folien, an dem Striche ihre Folie",
+  "wiederfinden, 223 die Umrisse der neuen Versionsnummer. Sonst hat sich in den",
+  "23 Decks nichts bewegt. Die Werte fuer linux stammten von 0.5.1 und sind fort;",
+  "der erste Lauf dort meldet sie als fehlend und nennt die neuen.",
+  "",
+  "Noch einmal 157 Bytes, auf 1377765, allein aus dem Stilblatt: Die Nummer einer",
+  "Liste im Textfeld bricht ab 10. nicht mehr um (.ts-tb-li). Mit dem alten",
+  "Stilblatt an seiner Stelle kommt der alte Fingerabdruck Zeichen fuer Zeichen",
+  "wieder heraus.",
+  "",
+  "0.6.0, Notiz und Loesung: satz und satzBytes von 1377765 auf 1337250, 40515 Bytes",
+  "weniger. Das Stilblatt kommt ohne seine Kommentare ins Deck (75946 auf 35336",
+  "Zeichen, samt den neuen Regeln fuer das Pult), und die eine Notiz des",
+  "Pruefdecks steht mit 95 Bytes als Vorlage hinter ihrer Folie. Ohne die",
+  "Vorlage und mit dem alten Stilblatt kommt 80e998fac6fdfe81 wieder heraus. Wer",
+  "das CSS aendert, bewegt diesen Wert. `sprecher` ist in jedem Deck um genau 3",
+  "gewachsen: der Kopf der Notizkachel und seine zwei Knoepfe fuer die",
+  "Schriftgroesse. Die Werte fuer linux sind darum um dieselben 3 gerechnet und",
+  "nicht gemessen.",
+  "",
+  "Die rechte Notizspalte (P2/P3 der neuen Sprecheransicht) bewegt wieder nur",
+  "`sprecher` und pruefdeck/satz samt satzBytes. `sprecher` ist je Deck um 31",
+  "gewachsen: Loesungsknopf, Auge und Vergroessern im Notizkopf, die Decke mit",
+  "ihrem Knopf, die leere Loesungskarte, die leere Materialkachel und der",
+  "Seitenteiler; um 30 in dreien (geogebra, schul-themes, textfeld). Farben,",
+  "Schriften und die Regeln der Spalte stehen im Stilblatt, das ist `satz`. Was",
+  "die Buehne zeigt, ist in keinem Deck anders. Linux wieder gerechnet.",
+  "",
+  "Kopf, Leiste und \"Mehr\" (P4) heben `sprecher` um 12 je Deck, um 13 in",
+  "mosaic-editorial: die Kopfzeile, Zurueck und Weiter, der Objektplatz und die",
+  "Knoepfe der Uhr kamen dazu, Werkzeuggruppen und Knopfkasten im Folienkopf sind",
+  "fort. satz und satzBytes, 1346151 auf 1349642, sind das Stilblatt. Auch hier",
+  "ist nichts anders, was die Buehne zeigt. Linux gerechnet, nicht gemessen.",
+  "",
+  "Die Folie \"Notes that follow the step\" in tour ersetzt die ueber die zwei",
+  "Griffe, die es so nicht mehr gibt. Ihre drei Zeilen kommen einzeln: schritte",
+  "170 auf 173, elemente 142 auf 145, und in sichtbar stehen drei Eintraege mehr",
+  "an Stelle 112, in sichtbarRueck an 57; alles dahinter ist um genau 3 gehoben,",
+  "sonst gleich. sprecher 446 auf 448 ist die Taste mit ihrem Kasten fuer die",
+  "Loesung, die nur ein Deck mit einer Loesung in der Tastenzeile hat.",
+  "",
+  "Das Nachbessern am Pult bewegt nur satz und satzBytes, 1349642 auf 1350524: 831",
+  "Bytes Stilblatt (Leiste im Kopf, Pfeile, flache Fenster) und 51 Bytes fuer das",
+  "Wort `beamerCut`. Nachgesehen am Vergleich beider Ausgaben, sonst kein Zeichen.",
+  "",
+  "Klasse, Luecken, Flaechen und Tafel (Schritt 1b und 2) heben `sprecher` je Deck",
+  "um 19 bis 22, meist 21. Verglichen Knoten fuer Knoten an theme-plain,",
+  "275 auf 296: 7 das Schild der Klasse, 1 seine Ansage, 1 die Karte der",
+  "Klassenfrage, 6 der Knopf \"Tafel\", 2 der Objektplatz von Tafel und Luecken, 4",
+  "die zwei Tasten Umschalt+B und Umschalt+K. Linux gerechnet, nicht gemessen.",
+  "tour hat zwei Folien mehr, ink-area und gap: folien 55 auf 57, schritte 173 auf",
+  "176, elemente 145 auf 152; grund, sichtbar und sichtbarRueck verschieben sich",
+  "dahinter. pruefdeck/satz und satzBytes: 30594 Bytes die vier Gruende der Tafel,",
+  "rund 4700 die Woerter der Klasse, der Rest ist das Stilblatt.",
+  "",
+  "Werte der Klasse (Schritt 3) bewegen zwei Decks. tour hat zwei Folien mehr,",
+  "Tabelle mit Balken und Tabelle mit Punktwolke: folien 57 auf 59, schritte 176",
+  "auf 178, elemente 152 auf 156, grund zwei Eintraege mehr. In sichtbar sind genau",
+  "die Stellen 92 und 93 neu, in sichtbarRueck 83 und 84; ohne sie bleibt jeder",
+  "andere Eintrag, wie er war, dahinter um 4 gehoben. sprecher 474 auf 476: der",
+  "Platz in der Leiste und das Blatt, nur in Decks mit Sammlung. satz und",
+  "satzBytes, 1394173 auf 1401897: 4,8 KB Stilblatt, der Rest die Woerter fuer",
+  "Werte und Stiftfarben. An der Buehne aelterer Decks ist nichts anders.",
+  "",
+  "Die Tastentafel nennt Esc, und ihre Woerter sind die des Blatts Mehr. Die Leiste",
+  "mit den Tasten traegt darum einen Eintrag mehr: sprecher steigt in allen Decks",
+  "um genau 3 (Paar, Kappe, Text), auf beiden Plattformen.",
+  "",
+  "Nachbessern der Laufzeit: satz und satzBytes, 1401897 auf 1403181. 784 Bytes",
+  "davon sind neue Regeln im Stilblatt (Tafel in einer Zeile, Knopf der Uebersicht,",
+  "Platzhalter fuer Filme); mit dem alten Stilblatt kommt 1be31838f5bb1dc9 heraus,",
+  "der Stand davor, 500 Bytes ueber dem letzten Sollwert. Sonst bewegt sich nichts.",
+  "",
+  "Abnahme: satz und satzBytes, 1403181 auf 1403366: drei Regeln im Stilblatt, damit",
+  "drei Luecken neben der eigenen Farbe in einer Zeile stehen, und die Woerter dazu",
+  "(Luecken auf, die Ziffer als Luecke, Umschalt-T). Sonst bewegt sich nichts.",
+  "",
+  "Werte von Schuelergeraeten: satz und satzBytes, 1403366 auf 1405372, zerlegt:",
+  "1052 Bytes die 29 Woerter dazu, 954 das Stilblatt (Karte mit dem Code, Zeile im",
+  "Werteblatt, ohne die 604 Bytes Einrueckung, die nun wegfallen). Der Rest des",
+  "Decks ist Zeichen fuer Zeichen derselbe.",
+  "",
+  "Dazu nach der Nachbesserung am Pult 327 Bytes, 1405372 auf 1405699: 32 das Wort",
+  "`hidden`, 295 das Stilblatt (Zeichen am Knopf Werte, Gruppen zuerst, stehende",
+  "Statuszeile). Markup ohne style und script Zeichen fuer Zeichen gleich.",
+  "Danach 18 Bytes weniger, 1405681: Der Eintrag zur gestrichenen Taste h.",
+  "Ebenso faellt `sprecher` in jedem Deck um 2: Kasten und Wort dieser Taste in der Leiste.",
+  "",
   "Dieser Absatz stand einmal von Hand in soll.json und war nach dem ersten",
   "--neu-soll fort: was hier nicht steht, ueberlebt keine Neuaufnahme."
 ];
 
 // ── Welche Decks ────────────────────────────────────────────────────────────
-// Die siebzehn Beispiele plus das Prüfdeck. Letzteres steht nicht unter
+// Die Beispiele plus das Prüfdeck. Letzteres steht nicht unter
 // `examples/`, weil es nicht auf die Website gehört; es wird hier übersetzt.
 // Es deckte ab, was die anderen nicht anfassten: als es entstand, standen
 // `after: "dimmed"`, `stagger(dim: true)`, `invert`, `info()` und `fit` in
@@ -569,7 +669,7 @@ const SOLL_HINWEIS = [
 // Rahmen läuft, holt der Browser von `geogebra.org` und meldet sich in seinem
 // eigenen Fenster. Der Lauf ist deshalb nicht vom Netz abhängig: gemessen
 // ergeben beide Decks mit und ohne erreichbares GeoGebra dieselben Zahlen.
-const BEISPIELE = ["0.5.1-ho-unterrichten", "0.5.1-ho-vortragen", "tour", "theme-default", "theme-editorial",
+const BEISPIELE = ["0.6.0-ho-unterrichten", "0.6.0-ho-vortragen", "tour", "theme-default", "theme-editorial",
                    "theme-lesson", "theme-night", "theme-plain", "ziehen",
                    "geogebra", "geogebra-sprecher", "anziehen", "zeichnen",
                    "vortragen", "mosaic-editorial", "mosaic-manifesto",
@@ -637,7 +737,14 @@ function ohneGeoGebra(datei) {
 }
 
 // Die Laufzeit, wie sie im Paket liegt. Jedes Deck muss genau diese tragen.
-const LAUFZEIT = fs.readFileSync(path.join(WURZEL, "assets", "typstage-0.5.1.js"));
+// Ausgeliefert wird sie ohne ihre Kommentare; wie, weiß `src/config.typ`, also
+// sagt es der Übersetzer. Dass dabei nichts anderes verlorengeht als
+// Kommentare, vergleicht `pruefe-kommentare.js` Zeichen für Zeichen.
+const LAUFZEIT = Buffer.from(JSON.parse(execFileSync("typst",
+  ["query", "--root", WURZEL, "-", "<l>", "--field", "value", "--one"], {
+    input: '#import "/src/config.typ": runtime-js\n#metadata(runtime-js) <l>',
+    encoding: "utf8", maxBuffer: 1 << 26, stdio: ["pipe", "pipe", "inherit"],
+  })), "utf8");
 
 // Ein Deck aus `decklauf/` übersetzen. Gibt den Pfad zurück, oder wirft mit
 // der Meldung von typst.
@@ -744,15 +851,12 @@ function gitterProbe() {
 // Gegenprobe zur Sprechernotiz. `notiz.typ` trägt eine Notiz aus zwei
 // Absätzen, und die muss mit der Leerzeile dazwischen ankommen.
 //
-// Zwei Hälften, denn eine allein trägt nichts. Die erste ist der Wortlaut in
+// Zwei Hälften, denn eine allein trägt nichts. Hier steht der Wortlaut in
 // `data-note`: die Notiz ist ein Attribut und kann nur eine Zeichenkette
-// sein, also steht der Absatz dort als Umbruch oder gar nicht. Die zweite ist
-// `white-space: pre-wrap` am Notizfeld -- ohne die faltete der Browser
-// denselben Umbruch zu einem Leerzeichen zurück, und der Absatz wäre wieder
-// fort, obwohl die Zeichenkette stimmt. Genau deshalb ist es eine Leerzeile
-// und kein Leerzeichen geworden: die Blase der `s`-Taste steht auf `normal`
-// und faltet ohnehin, das Notizfeld nicht. Eine Zeichenkette, zwei Leser,
-// jeder bekommt das Seine.
+// sein, also steht der Absatz dort als Umbruch oder gar nicht. Die zweite, dass
+// das Pult daraus zwei Zeilen macht, prüft seit 0.6.0 `pruefe-notiz.js`
+// („spalte: zwei Absätze“): Das Notizfeld faltet nichts mehr und steht darum
+// auch nicht mehr auf `white-space: pre-wrap`, es bekommt jede Zeile einzeln.
 //
 // Der Wortlaut wird verglichen, nicht die Zeilenzahl: wie viele Zeilen daraus
 // werden, hängt am Umbruch und damit an der Schrift des Rechners.
@@ -776,14 +880,6 @@ function notizProbe() {
       + " an, erwartet war " + JSON.stringify(SOLL) + ". Ein Absatz ist auf "
       + "dem Weg ins Attribut verlorengegangen -- kennt `plain-text` den "
       + "`parbreak` nicht, stoßen die Sätze ohne ein Leerzeichen aneinander.";
-  }
-  const css = fs.readFileSync(path.join(WURZEL, "assets",
-                                        "typstage-0.5.1.css"), "utf8");
-  if (!/\.ts-sp-notiz\{[^}]*white-space:\s*pre-wrap/.test(css)) {
-    return "das Notizfeld der Sprecheransicht steht nicht mehr auf "
-      + "white-space: pre-wrap. Der Umbruch im Attribut stimmt dann zwar, "
-      + "aber der Browser faltet ihn zu einem Leerzeichen, und der Absatz "
-      + "ist trotzdem fort.";
   }
   return null;
 }
@@ -1281,7 +1377,7 @@ async function uhrProbe(b, datei) {
 // ── Der Durchlauf, als ein Stück Seitencode ─────────────────────────────────
 const DURCHLAUF = `(async function () {
   var p = typstage.pruef, S = typstage.steps;
-  if (p.fassung !== 6) return JSON.stringify({ fassungFehler: p.fassung });
+  if (p.fassung !== 7) return JSON.stringify({ fassungFehler: p.fassung });
   p.uhr(${UHR});
   var vor = [], zurueck = [], fristen = 0, flyDom = 0, flyDomRueck = 0;
   var FLY = document.getElementById("ts-fly");
@@ -1993,7 +2089,7 @@ const kurz = s => (s == null ? "nichts" : (s.length > 220 ? s.slice(0, 217) + ".
     process.exit(2);
   }
 
-  for (const d of decks) {
+  const fahre = async (b, d) => {
     const z = { deck: d.name, maengel: [] };
     // Jedes Deck bekommt eine frische Seite. Ein Sprung, der nur den Hash
     // ändert, lädt *nicht* neu, und dann ist die Rolle noch die vorige.
@@ -2007,12 +2103,12 @@ const kurz = s => (s == null ? "nichts" : (s.length > 220 ? s.slice(0, 217) + ".
         "JSON.stringify(window.typstageFehler || [])")) || []; } catch (e) {}
       z.maengel.push("keine Messfläche: window.typstage.pruef fehlt"
         + (warum.length ? " (" + warum.join(" | ") + ")" : ""));
-      bericht.push(z); schlecht++; continue;
+      bericht.push(z); schlecht++; return;
     }
     const r = JSON.parse(await b.ev(DURCHLAUF));
     if (r.fassungFehler) {
-      z.maengel.push("Messfläche in Fassung " + r.fassungFehler + ", erwartet 6");
-      bericht.push(z); schlecht++; continue;
+      z.maengel.push("Messfläche in Fassung " + r.fassungFehler + ", erwartet 7");
+      bericht.push(z); schlecht++; return;
     }
 
     Object.assign(z, {
@@ -2285,7 +2381,7 @@ const kurz = s => (s == null ? "nichts" : (s.length > 220 ? s.slice(0, 217) + ".
     const roh = fs.readFileSync(d.datei);
     const stelle = roh.indexOf(LAUFZEIT);
     if (stelle < 0) z.maengel.push("Dieses Deck trägt eine andere Laufzeit als "
-      + "assets/typstage-0.5.1.js. Erst neu bauen, dann prüfen.");
+      + "assets/typstage-0.6.0.js. Erst neu bauen, dann prüfen.");
     // Und der Satz selbst, als Fingerabdruck der HTML-Ausgabe ohne den
     // Laufzeitblock. Nur für das Prüfdeck: das ist die einzige Stelle, an der
     // eine Änderung an `fit`, `info()`, `invert` oder einer Palette sicher
@@ -2318,7 +2414,22 @@ const kurz = s => (s == null ? "nichts" : (s.length > 220 ? s.slice(0, 217) + ".
     process.stderr.write(d.name + ": " + z.folien + "/" + z.schritte + "/" + z.flieger
       + " · " + z.elemente + " Elemente · "
       + (z.maengel.length ? "MÄNGEL " + z.maengel.join("; ") : "ok") + "\n");
-  }
+  };
+  // Die langen Decks zuerst, sonst faehrt am Ende einer allein. Der Bericht
+  // steht danach wieder in der Reihenfolge von BEISPIELE.
+  let lang = {};
+  try { lang = JSON.parse(fs.readFileSync(sollDatei, "utf8")).decks || {}; } catch (e) {}
+  const laenge = d => (lang[d.name] && lang[d.name].schritte) || 0;
+  const reihe = zugleich > 1
+    ? decks.slice().sort((x, y) => laenge(y) - laenge(x)) : decks.slice();
+  const fahrer = [b];
+  while (fahrer.length < Math.min(zugleich, decks.length)) fahrer.push(await starte(binaer));
+  await Promise.all(fahrer.map(async f => {
+    while (reihe.length) await fahre(f, reihe.shift());
+    if (f !== b) await f.ende();
+  }));
+  bericht.sort((x, y) => decks.findIndex(d => d.name === x.deck)
+    - decks.findIndex(d => d.name === y.deck));
   const ohneStrich = await ohneStrichProbe(b);
   if (ohneStrich) console.error("ABWEICHUNG ohne-strich: " + ohneStrich);
   const schmal = await schmalProbe(b);

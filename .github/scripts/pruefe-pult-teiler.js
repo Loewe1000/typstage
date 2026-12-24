@@ -36,7 +36,7 @@ const arg = (n, v) => { const i = process.argv.indexOf(n); return i > 0 ? proces
 const CHROME = arg("--browser",
   require("./decklauf/cdp.js").chromePfad());
 
-const MIT_NOTIZ = `#import "@preview/typstage:0.5.1": *
+const MIT_NOTIZ = `#import "@preview/typstage:0.6.0": *
 #show: presentation.with(theme: themes.lesson, title: [Teiler])
 
 == Erste Folie
@@ -51,7 +51,7 @@ Noch ein Satz.
 #speaker-note[Auch hier steht etwas.]
 `;
 
-const OHNE_NOTIZ = `#import "@preview/typstage:0.5.1": *
+const OHNE_NOTIZ = `#import "@preview/typstage:0.6.0": *
 #show: presentation.with(theme: themes.lesson, title: [Ohne])
 
 == Erste Folie
@@ -108,7 +108,7 @@ function bauen(quelle, name, paket) {
   const paket = fs.mkdtempSync(path.join(os.tmpdir(), "typstage-teiler-pkg-"));
   for (const raum of ["schule", "preview"]) {
     fs.mkdirSync(path.join(paket, raum, "typstage"), { recursive: true });
-    fs.symlinkSync(WURZEL, path.join(paket, raum, "typstage", "0.5.1"));
+    fs.symlinkSync(WURZEL, path.join(paket, raum, "typstage", "0.6.0"));
   }
   let mit, ohne;
   try {
@@ -125,6 +125,13 @@ function bauen(quelle, name, paket) {
   const klagen = [];
   await b.ruf("Emulation.setDeviceMetricsOverride",
     { width: 1400, height: 900, deviceScaleFactor: 1, mobile: false });
+  // Seit 0.6.0 steht die Notiz von selbst rechts und hat dort ihren eigenen
+  // Teiler (`pruefe-notiz.js`). Die Griffe hier gehoeren der waehlbaren
+  // Anordnung "darunter"; ihre Sollwerte sind dieselben wie zuvor.
+  const DARUNTER = "localStorage.setItem('typstage:pult:v1', '{\"v\":1,\"notesAt\":\"below\"}')";
+  await b.navigiere("file://" + mit);
+  await b.ev(DARUNTER);
+  await b.navigiere("about:blank");
   await b.navigiere("file://" + mit + "#speaker");
   await schlaf(2500);
 
@@ -220,7 +227,7 @@ function bauen(quelle, name, paket) {
     await schlaf(2200);
     // Die Aufteilung steht seit dem Pultspeicher global in `localStorage`
     // (`typstage:pult:v1`), nicht mehr im `sessionStorage` des Tabs.
-    await b.ev("sessionStorage.clear(); localStorage.clear()");
+    await b.ev("sessionStorage.clear(); localStorage.clear(); " + DARUNTER);
     await b.ruf("Page.reload", {}); await schlaf(2300);
     const vorgabe = JSON.parse(await b.ev(mass));
     const schritt0 = await b.ev("window.typstage.state()");

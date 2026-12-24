@@ -14,7 +14,7 @@
 // a speaker note on every slide. This deck is written for somebody who holds
 // it.
 
-#import "@preview/typstage:0.5.1": *
+#import "@preview/typstage:0.6.0": *
 
 // The classroom theme, because there really is a classroom here.
 #let t = themes.lesson

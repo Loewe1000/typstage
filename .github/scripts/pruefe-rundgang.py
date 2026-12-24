@@ -101,6 +101,7 @@ ZITAT = {
 SCHLUESSEL = {
     "room": ("presentation", None),
     "section-back": ("presentation", None),
+    "annotations": ("presentation", None),
     "clock": ("room", None),
     "sounds": ("room", None),
     "bell": ("room", None),
@@ -118,6 +119,9 @@ SCHLUESSEL_ZITAT = {
                    "Grund",
     "digits": "`digits: false` nähme dem Rundgang die Zifferntasten, die er "
               "auf seiner Uhrenfolie vorführt; das Listing dort zitiert es",
+    "key": "`key:` gehört zur Aufrufform `slide(…)`; in der Überschriften"
+           "schreibweise dieses Decks ist es das Label, und die Folie „On "
+           "paper\" trägt eines",
     "pages": "`pages: \"step\"` gäbe dem PDF des Rundgangs eine Seite je "
              "Schritt, und er muss eine je Folie liefern; die Folie „On "
              "paper\" zitiert es",

@@ -67,6 +67,27 @@
 /// part of, and they read it from here.
 #let html-output = state("typstage-html", false)
 
+// Dieselbe Auskunft im Stil statt im Zustand. Ein Zustand sagt erst im zweiten
+// Layoutlauf die Wahrheit: Im ersten liest jeder `false`, und die HTML setzte
+// sich dort ganz als Papier. Der Lauf fehlte am Ende. In `bundle(pages: "step")`
+// lasen Elemente in einer Fassung von `alternatives` darum noch im letzten der
+// fünf Läufe den Zeiger eines anderen Dokuments, und eine Lücke mit
+// `reveal: auto` trug im HTML einen falschen Schritt: Die Klasse sah die Lösung
+// von Anfang an. Mit der Marke braucht die HTML jedes Beispieldecks einen Lauf
+// weniger, bei gleicher Ausgabe, und die Bündel melden nichts mehr.
+//
+// Träger ist der Abstand von `repeat`, weil ihn fast niemand setzt; ein
+// Hunderttausendstel Punkt mehr ändert nichts. Setzt ein Deck ihn doch, gilt
+// wieder der Zustand. `target()` taugt nicht: In `html.frame` sagt es „paged“.
+#let marke-html = 0.1em + 0.00001pt
+#let marke-papier = 0.1em + 0.00002pt
+
+/// Wird gerade die HTML gesetzt? Muss in einem `context` stehen.
+#let ist-html() = {
+  let m = repeat.gap
+  if m == marke-html { true } else if m == marke-papier { false } else { html-output.get() }
+}
+
 /// Jobs for bridged elements, collected per slide. Companion packages push
 /// into this; the core only hands the result to the runtime.
 #let bridge-jobs = state("typstage-bridge", ())
@@ -276,8 +297,114 @@
   kurven.at(name)
 }
 
+// Hoch- und tiefgestellte Zeichen, die Unicode selbst hat.
+#let hochzeichen = (
+  "0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴", "5": "⁵", "6": "⁶",
+  "7": "⁷", "8": "⁸", "9": "⁹", "+": "⁺", "-": "⁻", "−": "⁻", "=": "⁼",
+  "(": "⁽", ")": "⁾", "n": "ⁿ", "i": "ⁱ")
+#let tiefzeichen = (
+  "0": "₀", "1": "₁", "2": "₂", "3": "₃", "4": "₄", "5": "₅", "6": "₆",
+  "7": "₇", "8": "₈", "9": "₉", "+": "₊", "-": "₋", "−": "₋", "=": "₌",
+  "(": "₍", ")": "₎", "n": "ₙ", "i": "ᵢ", "k": "ₖ", "x": "ₓ")
+
+/// Muss dieses Stück einer Formel in Klammern, wenn es auf einer Zeile steht?
+/// Nicht, was ein Zeichen, eine Zahl oder ein Wort ist, auch nicht mit
+/// Exponent, und nicht, was seine Klammern schon hat.
+#let mathe-klammern(s) = {
+  let ganz = s.match(regex("^[\\p{L}\\p{N}.,!′⁰¹²³⁴-⁹⁺⁻⁽⁾ⁿⁱ₀-₉₊₋₍₎ₙᵢₖₓ∞°]*$")) != none
+  let umfasst = s.match(regex("^\\([^()]*\\)$")) != none
+  if ganz or umfasst or s.clusters().len() <= 1 { s } else { "(" + s + ")" }
+}
+
+/// Eine Hoch- oder Tiefstellung: als Unicode-Zeichen, wo es sie alle gibt,
+/// sonst mit `^` oder `_` und nötigenfalls Klammern.
+#let mathe-stellung(s, zeichen, marke) = {
+  // Um `+` und `=` steht im Exponenten kein Leerraum.
+  let s = s.trim().replace(" ", "")
+  if s == "" { return "" }
+  let cs = s.clusters()
+  if cs.all(c => c in zeichen) { cs.map(c => zeichen.at(c)).join() }
+  else if s.match(regex("^[′″‴*†∘°]+$")) != none and marke == "^" { s }
+  // `x_(1,2)` und nicht `x_1,2`: ein Komma läse sich als das des Satzes.
+  else if "," in s and s.match(regex("^\\(.*\\)$")) == none { marke + "(" + s + ")" }
+  else { marke + mathe-klammern(s) }
+}
+
+/// Die Teile einer Formel, die ihren Inhalt nicht in `body` oder `children`
+/// tragen, auf einer Zeile: `x²`, `a/b`, `√(x + 1)`, `(1, 2; 3, 4)`.
+///
+/// `none` für alles andere. `lesen` ist `plain-text`; hereingereicht, weil
+/// Typst eine Funktion erst nach ihrer Zeile kennt.
+#let mathe-text(c, lesen) = {
+  let art = repr(c.func())
+  let teil(name) = {
+    let v = c.at(name, default: none)
+    if v == none { "" } else { lesen(v).trim() }
+  }
+  let zeilen(rows) = "(" + rows.map(r => {
+    (if type(r) == array { r } else { (r,) }).map(z => lesen(z).trim()).join(", ")
+  }).join("; ") + ")"
+  if art == "equation" {
+    // Eine Umformung über mehrere Zeilen behält sie. Im übrigen Text bleibt der
+    // `linebreak` draußen, siehe `plain-text`.
+    let ist-umbruch(x) = repr(x.func()) == "linebreak"
+    if not c.body.has("children") or not c.body.children.any(ist-umbruch) {
+      return lesen(c.body)
+    }
+    c.body.children.split(c.body.children.find(ist-umbruch))
+      .map(z => z.map(lesen).sum(default: "").trim()).join("\n")
+  } else if art == "attach" {
+    let vor = (mathe-stellung(teil("tl"), hochzeichen, "^")
+      + mathe-stellung(teil("bl"), tiefzeichen, "_"))
+    let nach = (mathe-stellung(teil("br"), tiefzeichen, "_")
+      + mathe-stellung(teil("b"), tiefzeichen, "_")
+      + mathe-stellung(teil("tr"), hochzeichen, "^")
+      + mathe-stellung(teil("t"), hochzeichen, "^"))
+    let basis = lesen(c.base)
+    // `(a + b)²` hat seine Klammern schon, ein Bruch in der Basis nicht.
+    let bruch = repr(c.base.func()) == "frac"
+    vor + (if bruch { "(" + basis + ")" } else { basis }) + nach
+  } else if art == "frac" {
+    mathe-klammern(teil("num")) + "/" + mathe-klammern(teil("denom"))
+  } else if art == "root" {
+    let grad = teil("index")
+    let kopf = if grad in ("", "2") { "√" } else if grad == "3" { "∛" } else {
+      mathe-stellung(grad, hochzeichen, "^") + "√"
+    }
+    let r = teil("radicand")
+    kopf + if r.clusters().len() <= 1 or r.match(regex("^[0-9.,]+$")) != none { r }
+           else { "(" + r + ")" }
+  } else if art == "primes" { "′" * c.count }
+  else if art == "mat" { zeilen(c.rows) }
+  else if art == "vec" { zeilen(c.children) }
+  else if art == "cases" {
+    "{ " + c.children.map(z => lesen(z).trim()).join("; ")
+  } else if art == "binom" {
+    "(" + teil("upper") + " über " + c.lower.map(z => lesen(z).trim()).join(", ") + ")"
+  } else if art in ("underbrace", "overbrace", "underbracket", "overbracket",
+                    "underparen", "overparen", "undershell", "overshell") {
+    // Die Klammer ist eine Zeichnung, ihre Beschriftung gehört dazu.
+    let dazu = teil("annotation")
+    lesen(c.body) + if dazu != "" { " (" + dazu + ")" }
+  } else if art == "op" { lesen(c.text) }
+  else if art == "accent" {
+    // Ein Akzent ist ein kombinierendes Zeichen und steht hinter seinem
+    // Buchstaben. Über mehreren Zeichen säße er nur auf dem letzten.
+    let b = lesen(c.base)
+    let a = if type(c.accent) == str { c.accent } else { lesen(c.accent) }
+    let kombi = ("→": "\u{20D7}", "^": "\u{302}", "~": "\u{303}", "¯": "\u{304}",
+                 "‾": "\u{304}", "˙": "\u{307}", "¨": "\u{308}").at(a, default: a)
+    if b.clusters().len() == 1 { b + kombi } else { b }
+  }
+}
+
 /// Plain text out of content, for speaker notes. A paragraph break becomes a
 /// blank line.
+///
+/// A formula is written out on one line: `x² + 1`, `a/b`, `√(x + 1)`. The
+/// note is an attribute and carries no typesetting; what used to happen was
+/// that the parts of a formula that are not plain letters fell out, and
+/// "show $x^2 + 1$" reached the speaker as "show + 1".
 ///
 // Warum eine Leerzeile und nicht ein Leerzeichen: die Notiz reist als
 // HTML-Attribut und ist darum nur eine Zeichenkette, aber sie hat zwei Leser.
@@ -297,7 +424,8 @@
 // ist kein Verlust von Text, nur einer von Umbruch, und wer ihn hier
 // mitnähme, nähme die beiden Leerzeichen mit in die neue Zeile.
 #let plain-text(c) = {
-  if type(c) == str { c } else if type(c) != content { "" } else if c.func() == text {
+  let formel = if type(c) == content { mathe-text(c, plain-text) }
+  if formel != none { formel } else if type(c) == str { c } else if type(c) != content { "" } else if c.func() == text {
     c.text
   } else if c.func() == raw { c.text } else if c.has("children") {
     // `.sum(default: "")` und nicht `.join("")`: Typsts `join` gibt auf einer
@@ -321,6 +449,14 @@
   // Zeichenkette in einem Attribut und kein Satzbild.
   else if repr(c.func()) == "symbol" { c.text }
   else if repr(c.func()) == "smartquote" { if c.double { "\"" } else { "'" } }
+  // `text(red)[…]` und ein `#set` mitten in der Notiz: der Text steht im
+  // Kind, das bis hierhin niemand gefragt hat.
+  else if repr(c.func()) == "styled" { plain-text(c.child) }
+  // `/ 3: Text`: eine Zeile je Begriff, mit dem, was davor steht. Der Inhalt
+  // hängt an `term` und `description`, und danach fragte hier niemand.
+  else if c.func() == terms.item {
+    "\n" + plain-text(c.term).trim() + ": " + plain-text(c.description).trim()
+  }
   else { "" }
 }
 
@@ -333,12 +469,12 @@
 /// Folie ohne Titel; ohne sie änderte sich sein HTML.
 ///
 /// Nicht mehr, was keinen Text hat. Bis dahin entschied `plain-text`, und das
-/// gibt für `$a^2$`, ein `box`, ein Bild und ein `context` "" zurück: solche
+/// gab für `$a^2$`, ein `box`, ein Bild und ein `context` "" zurück: solche
 /// Titel verschwanden samt Band ohne ein Wort. Seit eine leere Überschrift
 /// auch die Laufzeile nimmt, verlören sie die noch dazu.
 ///
 /// `data-titel` im HTML bleibt bei `plain-text`: ein Attribut ist eine
-/// Zeichenkette, und eine Formel hat dort keinen Namen.
+/// Zeichenkette.
 #let leerer-titel(t) = {
   if t == none { return true }
   if type(t) == str { return t.trim() == "" }
@@ -362,8 +498,9 @@
 /// mit einem Kasten-, einem Bild- und einem `context`-Titel. Ein leerer Eintrag
 /// im Verzeichnis ist schlechter als keiner.
 ///
-/// `plain-text` genügt hier nicht: es gibt für `$a^2$` "" zurück, während
-/// Typsts eigene Auszeichnung daraus "a2" macht. Gemessen an dreizehn Titeln
+/// `plain-text` genügt hier nicht: es gab für `$a^2$` "" zurück, während
+/// Typsts eigene Auszeichnung daraus "a2" macht, und einen Kasten mit Bild
+/// liest es bis heute anders. Gemessen an dreizehn Titeln
 /// -- Kasten mit Text, Bild mit `alt`, leeres Kästchen, `$a^2$`, `$alpha$`,
 /// `#sym.star`, `raw`, `link`, `strong`, `context`, `figure`, `table`, `v` --
 /// stimmt dieser Gang mit Typsts Lesezeichen in allen dreizehn überein,
@@ -407,31 +544,6 @@
     }
   }
   false
-}
-
-/// A speaker note has to carry text, because nothing else reaches the speaker.
-///
-/// The presenter view transports the note as an HTML attribute, so it can only
-/// ever be a string, and the handout prints the note only where there is text
-/// in it. A note built purely out of layout therefore arrives nowhere -- and
-/// used to do so without a word. Measured: `speaker-note[#fit(table)]` left
-/// the handout with an empty ruled column and the presenter view saying "no
-/// note". The same held for a bare `rect` or a `layout()` long before `fit`
-/// existed; `fit` is only the first documented function that leads there.
-#let notiz-pruefen(body) = {
-  assert(plain-text(body).trim() != "", message:
-    "typstage: a speaker note has to contain text. The presenter view carries "
-    + "the note as plain text, and the handout prints it only where there is "
-    + "text, so a note made purely of layout -- fit(), a bare rect, an image "
-    + "-- would reach neither. Write the note as text. What is meant to be "
-    + "seen belongs on the slide, not in the note.")
-  // Eine Notiz mit Text und `bleed` käme an der Prüfung oben vorbei. Gesetzt
-  // wird eine Notiz nur im Handzettel, und dort meldete sich erst der Wächter
-  // der Marke -- mit einem Satz über den Rumpf der Folie, nicht über die Notiz.
-  assert(not bleed-tief(body), message:
-    "typstage: bleed() cannot stand in a speaker note. The note reaches the "
-    + "presenter view as plain text and has no canvas to lay it over. Put "
-    + "bleed() at the top of the slide body.")
 }
 
 /// Largest step number occurring in a selector.
@@ -546,6 +658,16 @@
 ///
 /// Nur der Papierzweig liest ihn. Im Browser bewegt die Laufzeit die Schritte.
 #let papier-schritt = state("typstage-papier-schritt", none)
+
+/// Was eine Klasse geschrieben hat, auf Papier: `texte` und `luecken`, je Name
+/// ein Eintrag, und `striche`, je Fläche oder Lücke eine Liste. `none` heißt,
+/// es gibt keine Ergänzungen, und dann setzt alles wie ohne diesen Zustand.
+///
+/// Auch leere Wörterbücher zählen: auf Vorgabetext und neben Auftritte kann
+/// gezeichnet worden sein, und die Striche sitzen nur richtig, wenn Papier so
+/// umbricht wie der Browser. Hier und nicht in `annotations.typ`, weil `track`
+/// ihn liest und jene Datei diese.
+#let ergaenzung-stand = state("typstage-ergaenzungen", none)
 
 
 /// Dasselbe für `stagger`, damit `stagger-layer` den Schritt eines Stückes
@@ -1203,6 +1325,70 @@
     or c.func() in (leer, parbreak))
 }
 
+/// Wie viele Anteile der freien Höhe `body` selbst beansprucht: die `1fr` von
+/// Schreibfläche, Textfeld, Tabelle und Diagramm, ein `v(1fr)`, ein Raster mit
+/// `1fr`-Zeilen. 0, wenn er seine Höhe selbst weiß.
+///
+/// Nur, was offen dasteht: In einen Verschluss sieht der Gang nicht hinein.
+/// `card`, `callout`, `side-by-side` und `tiles` sind welche und legen darum
+/// eine Marke daneben (`fr-merken`).
+#let hoehen-fr(body) = {
+  if type(body) != content { return 0 }
+  let f = body.func()
+  let zahl(l) = if type(l) == fraction { l / 1fr } else { 0 }
+  if f == v { return zahl(body.amount) }
+  if f == metadata {
+    return if type(body.value) == dictionary { body.value.at("typstage-fr", default: 0) } else { 0 }
+  }
+  if f == block {
+    let h = body.at("height", default: auto)
+    return if h == auto { hoehen-fr(body.at("body", default: none)) } else { zahl(h) }
+  }
+  if f in (align, pad) { return hoehen-fr(body.body) }
+  if f in (grid, table) {
+    let r = body.at("rows", default: ())
+    let zeilen = (if type(r) == array { r } else { (r,) }).map(zahl).sum(default: 0)
+    // Sonst ist die Zeile so hoch wie ihre höchste Zelle.
+    return if zeilen > 0 { zeilen } else { calc.max(0, ..body.children.map(hoehen-fr)) }
+  }
+  if f in (grid.cell, table.cell) { return hoehen-fr(body.body) }
+  if body.has("child") { return hoehen-fr(body.child) }
+  if repr(f) == "sequence" { return body.children.map(hoehen-fr).sum(default: 0) }
+  0
+}
+
+/// Sagt neben einem Verschluss an, wie viele Anteile seine Teile beanspruchen.
+/// Ohne Anteil bleibt alles, wie es ist, und keine Marke steht im Weg.
+#let fr-merken(teile, inhalt) = {
+  let n = calc.max(0, ..teile.map(hoehen-fr))
+  if n > 0 { metadata(("typstage-fr": n)) }
+  inhalt
+}
+
+/// Gibt einem Rumpf mit `1fr` darin den Platz, der auf der Folie noch frei ist.
+///
+/// `layout` nennt immer die ganze Höhe des Rumpfs und nicht den Rest unter dem,
+/// was schon dasteht. Ein `1fr` hinter `#pause` nahm im Browser darum die ganze
+/// Höhe und lief unten aus der Folie, während Papier den Rest nahm. Den Rest
+/// kennt nur ein Block, der selbst ein `1fr` ist.
+///
+/// Davor steht als Stütze die Höhe, die der Rumpf ohne seine Anteile braucht.
+/// Sonst nähme er beim freien Messen keinen Platz ein, und weder der Melder für
+/// den Überlauf noch die Leinwand sähe einen Text, der zu lang ist.
+///
+/// `bauen` bekommt den Platz als `(width, height)`.
+#let im-rest(anteil, leib, width, bauen) = {
+  let fest(r) = measure(leib, width: if width == auto { r.width } else { width }).height
+  block(..nackt, below: 0pt, layout(r => context block(..nackt, height: fest(r))))
+  block(..nackt, above: 0pt, height: anteil * 1fr, layout(r => context {
+    let davor = fest(r)
+    // Im Fluss steht hier nichts: Die Höhe hat schon der Block.
+    if davor == 0pt { bauen(r) } else {
+      place(top + left, dy: -davor, bauen((width: r.width, height: r.height + davor)))
+    }
+  }))
+}
+
 /// Does the body want to fill the offered width?
 ///
 /// The difference cannot be measured: `measure(align(center, rect(80pt)),
@@ -1706,13 +1892,51 @@
   + "the reveal instead of fitting around it."
 )
 
+/// Ab diesem Stand von `im-fit` wird kein `fit` gesetzt, sondern eine Notiz
+/// oder eine Lösung (`privat` in notes.typ). Ein Wert im selben Zustand statt
+/// eines eigenen: Jeder Baustein liest ihn schon, und eine Lesung mehr je
+/// Element kostete jedes Deck.
+#let privat-ab = 1000
+
+/// What a note or a solution says to a thing that needs the slide.
+#let privat-meldung(was) = (
+  "typstage: " + was + " cannot stand in a speaker note or a solution. Both "
+  + "are set once, beside the slide and only for the speaker: there is no "
+  + "step to appear on and no slide to lay it over. Put the finished thing "
+  + "there, or leave " + was + " on the slide."
+)
+
 /// Refuse a thing that only works because the presentation can walk the slide.
 ///
-/// Placed, not assigned: it is a context and has to reach the document to be
-/// evaluated at all.
-#let fit-verbot(was) = context {
-  assert(im-fit.get() == 0, message: fit-meldung(was))
+/// Must be called in a context.
+#let fit-pruefen(was) = {
+  let stand = im-fit.get()
+  assert(stand < privat-ab, message: privat-meldung(was))
+  assert(stand == 0, message: fit-meldung(was))
 }
+
+/// Steht das hier in einer Szene? Ihre Bilder sind im Browser gemalt und nicht
+/// zu bedienen, eine Lücke darin wäre dort tot und zählte auf Papier anders.
+#let im-szene = state("typstage-in-szene", 0)
+
+/// Steht das hier in einer Fußnote? Ihr Text wird am Fuß der Folie noch einmal
+/// gesetzt, und dort hat die Laufzeit keine Marke, auf die sie das Element
+/// legen könnte: Es lag oben links in der Folienecke.
+#let in-fussnote = state("typstage-in-fussnote", false)
+
+#let szene-pruefen(was) = {
+  assert(not in-fussnote.get(), message:
+  "typstage: " + was + " cannot stand in a footnote. The browser has no place for "
+  + "it at the foot of the slide. Put it into the text.")
+  assert(im-szene.get() == 0, message:
+  "typstage: " + was + " cannot stand in the drawing of a scene. In the browser "
+  + "the frames are pictures, and nothing in a picture can be tapped or written "
+  + "on. Put it beside the scene, or over it with place().")
+}
+
+/// The same, placed: it is a context and has to reach the document to be
+/// evaluated at all.
+#let fit-verbot(was) = context fit-pruefen(was)
 
 // ── The check that a slide fits into its body ───────────────────────────
 //
@@ -2311,7 +2535,10 @@
 
 #let track(kind, body, at: "1-", extra: (:), raw-frames: none, inline: false,
            width: auto, dim-freiwillig: false, boden: 2, offen: true,
-           vorruecken: 1, ersetzt: false, zaehlt: true) = {
+           vorruecken: 1, ersetzt: false, zaehlt: true, wer: auto) = {
+  // Wie der Baustein im Deck heißt, für die Meldungen: `surface` und `data`
+  // schreibt dort niemand.
+  let wer = if wer == auto { kind } else { wer }
   // Der eine Trichter, durch den jeder Auftritt und jeder Abgang muss --
   // `anim`, `stagger`, `alternatives`, `cue`, `build`, `scene`, `flipbook`,
   // `embed`, `video`, `tiles`. Deshalb steht die Prüfung hier und nicht
@@ -2349,7 +2576,7 @@
     let innen = track(kind, body.body, at: at, extra: extra,
                       raw-frames: raw-frames, inline: inline, width: width,
                       dim-freiwillig: dim-freiwillig, boden: boden, offen: offen,
-                      vorruecken: vorruecken, ersetzt: ersetzt, zaehlt: zaehlt)
+                      vorruecken: vorruecken, ersetzt: ersetzt, zaehlt: zaehlt, wer: wer)
     let dx = body.at("dx", default: 0pt)
     let dy = body.at("dy", default: 0pt)
     // Eine nicht genannte Ausrichtung ist nicht dasselbe wie `auto`. Ein
@@ -2371,7 +2598,7 @@
   shell-outer(context {
   // Nothing tracked may sit inside a fit, and this is where all five kinds
   // come through, so it is asked once here rather than five times outside.
-  assert(im-fit.get() == 0, message: fit-meldung(kind))
+  fit-pruefen(wer)
   // A pure `fr` spacer is passed through instead of tracked. Measured it
   // would come out as the full remaining height and push the siblings out
   // of the slide (verified: 86% instead of 76%). Passed through, the parent
@@ -2466,7 +2693,7 @@
   assert(type(at) != function or not zaehlt, message:
     "typstage (intern): ein `at` als Funktion braucht `zaehlt: false`.")
   let erscheint = kind in ("video", "audio", "embed", "flipbook", "morph",
-                           "textbox")
+                           "textbox", "surface", "gap", "data")
   let zaehlen = if zaehlt {
     if at == auto { schritt-vorruecken(boden: boden, um: vorruecken) }
     else if kind == "anim" or (erscheint and max-step(selector(at)) > 1) {
@@ -2490,13 +2717,22 @@
   // would break the line it sits in, and one that was given a width was never
   // asked in the first place. Measured: all seventeen example decks come out
   // of the PDF pixel for pixel as before.
-  if not html-output.get() {
+  let anteil = if inline { 0 } else { hoehen-fr(body) }
+  if not ist-html() {
     // `nackt`: dieser Block ist der Bereich, den im Browser der Sprite
     // bekommt (`region`, siehe unten), und dort trägt er den Stil des Decks
     // ebenso wenig. Mit ihm stand unter `#set block(inset: 8pt)` ein
     // `anim(align(center, …))` auf Papier 8pt tiefer als im Browser.
-    let leib = if not inline and width == auto and will-fuellen(body) {
+    let leib = if anteil > 0 {
+      im-rest(anteil, body, width, r => block(..nackt, width: 100%, height: r.height, body))
+    } else if not inline and width == auto and will-fuellen(body) {
       block(..nackt, width: 100%, body)
+    } else if not inline and ergaenzung-stand.get() != none {
+      // Im Browser ist jeder Auftritt ein Block, auch mitten im Satz; auf
+      // Papier fließt er mit. Ohne Striche ist das gerade recht. Mit ihnen
+      // stünde alles darunter eine Zeile höher als das, was eingekreist wurde:
+      // gemessen an einem solchen Auftritt 47 Prozent der Tinte daneben.
+      block(..nackt, body)
     } else { body }
     // `zaehlen` zuerst, der `context` danach: so liest er den Zeiger, nachdem
     // dieses Element ihn weitergestellt hat. Nachgemessen an einem Deck mit
@@ -2614,7 +2850,10 @@
                       stroke: block.stroke, radius: block.radius, clip: block.clip,
                       width: block.width, height: block.height)
     set block(..nackt)
-    layout(available => context {
+    let platz(bauen) = if anteil == 0 { layout(bauen) } else {
+      im-rest(anteil, { set block(..deck-block); body }, width, bauen)
+    }
+    platz(available => context {
       let leib = { set block(..deck-block); body }
       // Measured under the same width the element has in the background. That
       // measurement travels outward so the sprite gets exactly the same

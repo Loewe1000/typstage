@@ -14,8 +14,9 @@
 // and only learns there under which theme it is set.
 
 #import "elements.typ": anim-kern
-#import "internal.typ": (fit-faktor, fit-mass, fit-meldung, fit-toleranz,
-                        hat-pause, im-fit, kurve, step-cursor,
+#import "internal.typ": (fit-faktor, fit-mass, fit-meldung, fit-pruefen,
+                        fit-toleranz, fr-merken, hat-pause, im-fit, kurve, privat-ab,
+                        privat-meldung, step-cursor,
                         umgebungs-block, unloesbar)
 #import "config.typ": doc-word
 #import "themes.typ": lesbar, theme-state
@@ -52,7 +53,7 @@
   radius: auto,
   inset: (x: 12pt, y: 10pt),
   width: 100%,
-) = context {
+) = fr-merken((body,), context {
   let t = theme-state.get()
   // Two constructions. `"bar"` is the original: white surface, thin
   // border, colored bar with a small-caps label above it. `"label"` comes
@@ -168,7 +169,7 @@
   },
   ) <ts-card>]
   }
-}
+})
 
 /// A highlighted key sentence: Beamer's `alertblock`.
 ///
@@ -185,7 +186,7 @@
   radius: 7pt,
   inset: (x: 14pt, y: 11pt),
   width: 100%,
-) = context {
+) = fr-merken((body,), context {
   let t = theme-state.get()
   // `auto` means "take the document language's default", `none` means "no
   // caption at all". Both must stay distinguishable.
@@ -241,6 +242,36 @@
     },
   ) <ts-callout>]
   }
+})
+
+/// Nimmt der Kasten in dieser Spalte, was neben ihm übrig bleibt?
+///
+/// Für `side-by-side(equal: true)`. Eine Karte, die allein steht, wird so hoch
+/// wie die Zeile. Steht Text daneben, war die Zeile damit um den Text zu hoch,
+/// und die Spalte lief oben ins Titelband. `1fr` gibt ihr dann genau den Rest.
+///
+/// `h` heißt: allein. `1fr`: neben Text, und sie ist das einzige Stück, das
+/// ein Kasten sein kann. `auto`: mehrere solche Stücke, dann behält jedes seine
+/// Höhe -- `1fr` teilte den Platz zu gleichen Teilen und nähme dem längeren
+/// Kasten, was er braucht. Hineinsehen lässt sich nicht: `card` ist ein
+/// `context`, und bis zum Satz verrät er nicht, was er ist.
+#let kasten-hoehe(spalte, h) = {
+  let flach(c) = {
+    if type(c) != content { return (c,) }
+    let art = repr(c.func())
+    if art == "sequence" { c.children.map(flach).join(default: ()) }
+    else if art == "styled" { flach(c.child) }
+    else if art in ("space", "parbreak", "linebreak", "metadata",
+                    "state-update", "counter-update") { () }
+    else { (c,) }
+  }
+  let zeilenstoff = ("text", "strong", "emph", "underline", "highlight", "strike",
+    "smallcaps", "sub", "super", "smartquote", "symbol", "equation", "raw", "link",
+    "ref", "item", "h", "v", "str")
+  let stuecke = flach(spalte)
+  let kaesten = stuecke.filter(c => type(c) == content
+                                    and repr(c.func()) not in zeilenstoff)
+  if stuecke.len() == 1 { h } else if kaesten.len() == 1 { 1fr } else { auto }
 }
 
 /// Two or more columns side by side.
@@ -282,7 +313,7 @@
   // box alone would not do it, since a percentage resolves against the
   // region and would make both slide-height.
   let roh = grid(columns: breiten, column-gutter: gutter, align: align, ..spalten)
-  layout(available => context {
+  fr-merken(spalten, layout(available => context {
     // The row's height is that of the grid as it stands on its own, and
     // that is the height of the tallest column. Asking the grid for it is
     // more accurate than computing it: splitting the column widths from
@@ -301,10 +332,12 @@
     // Dokument, der naechstliegende Treffer wechselt, und Typst gibt nach
     // fuenf Laeufen auf ("a measured element did not stabilize").
     // `roh` traegt nach diesem Umbau gar keine Introspektion mehr.
-    show kasten-marken: set block(height: h)
     grid(columns: breiten, column-gutter: gutter, align: align, rows: (h,),
-      ..spalten)
-  })
+      ..spalten.map(c => {
+        show kasten-marken: set block(height: kasten-hoehe(c, h))
+        c
+      }))
+  }))
 }
 
 /// A tile grid that staggers itself.
@@ -338,10 +371,10 @@
   // The edge the writing begins at; `std.`, because `start` is a step number
   // further down.
   align: top + std.start,
-) = context {
+) = fr-merken(items.pos(), context {
   // Asked here rather than left to the `anim`s below, so the message names the
   // function the deck actually wrote.
-  assert(im-fit.get() == 0, message: fit-meldung("tiles"))
+  fit-pruefen("tiles")
   // `..items` would otherwise swallow any named argument without a word: a
   // typo in `columns:` would lay the tiles out on the default and say nothing.
   assert(items.named().len() == 0,
@@ -402,7 +435,7 @@
       delay: i * stagger,
     )),
   )
-}
+})
 
 /// A large statement in the middle: the formula that matters.
 ///
@@ -485,8 +518,8 @@
 ///
 /// `speaker-note` and `bridge-job` are allowed inside a fit. They settle no
 /// geometry, and a `measure` commits no state, so both were measured to arrive
-/// exactly once. The other direction is the one that does not work: a note
-/// made only of a `fit` carries no text, and `speaker-note` refuses it.
+/// exactly once. The other direction is refused: `fit` measures the slide, and
+/// a note or a solution has none around it.
 ///
 /// The geometry is adapted from mosaic, which adapted Touying 0.7.4, which
 /// credits it to Andreas Kröpelin (Polylux PR #91) and to ntjess.
@@ -503,6 +536,8 @@
   // it is laid out and is caught by `im-fit`.
   assert(not hat-pause(body), message: fit-meldung("pause"))
   im-fit.update(d => d + 1)
+  // In einer Notiz oder Lösung gibt es keinen Raum, in den etwas passen müsste.
+  context assert(im-fit.get() < privat-ab, message: privat-meldung("fit()"))
   let gebaut = layout(reg => context {
     // No room means nothing to solve. That is not an exotic case: under a
     // `measure` the region comes back unbounded, and `alternatives` and

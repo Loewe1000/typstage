@@ -30,7 +30,7 @@
 // white space under it. `#v(1fr)` at both ends centres one; a pure `fr` spacer
 // is passed through untouched even where it stands next to tracked elements.
 
-#import "@preview/typstage:0.5.1": *
+#import "@preview/typstage:0.6.0": *
 
 // Two meaning colours, declared once here and passed in wherever they are
 // needed. This deck's theme keeps none of its own. `live` marks the parts of a
@@ -46,7 +46,11 @@
   subtitle: [Every function once, and what it is for],
   author: [typstage #runtime-version],
   date: [21 September 2026],
-  speaker-view: (shortcuts: false),
+  // Start with less in the speaker view: next step, note, solution, class clock,
+  // pen, media and values. "More -> Customize view" brings the rest back during the talk.
+  // `pen: (colors: (red, blue, ..))` beside `preset` would replace the four pen
+  // colours; the "+" behind them adds one during the talk.
+  speaker-view: (preset: "lesson"),
   transition: "slide",
   // Both in milliseconds: the slide change, and the reveal of one element.
   transition-duration: 420,
@@ -71,6 +75,10 @@
   // because the theme sets it in the accent and this deck's accent is blue on
   // a red section ground; the slide about `section-back` prints both numbers.
   section-back: back => text(fill: white)[#back.word · slide #back.contents.number],
+  // For the PDF of a lesson: with `--input typstage-annotations=7a.json` the
+  // strokes and texts of that class are set into it. Without the input this
+  // line does nothing. The slide "On paper" quotes the call.
+  annotations: p => json(p),
 )
 
 == The route
@@ -941,11 +949,100 @@ and the wrong two find each other), the piece gets a name instead.
 What does the room say? Click into the box and type: headings, *bold*, _italic_
 and lists in plain Markdown. Esc leaves it again.
 
-#textbox("room", height: 1fr, default: ```md
+// What could stand here goes along with the box and is seen in the speaker view
+// only, behind the button "Solution".
+#textbox("room", height: 1fr, solution: [
+  - Everybody has written one line before anybody speaks.
+  - If nothing comes: "What would you try first?"
+], default: ```md
 ## Ideas
 - Click here
 - **Type** along
 ```)
+#v(14pt)
+
+== ink-area: paper on the slide
+
+Draw with the pen of the speaker view. What stands on an area belongs to it: it
+travels with a camera, and an area of the same name shows it again elsewhere.
+
+// Named, so that a class finds its drawing again after this slide was edited.
+#side-by-side(
+  split: (1.4fr, 1fr), align: top,
+  ink-area("parabola", grid: (x: (-4, 4), y: (-2, 3)), height: 190pt,
+    solution: [Vertex $S(1|-2)$, zeros where $(x - 1)^2 = 2$.]),
+  ink-area("working", grid: "squares", height: 190pt),
+)
+
+Sketch $f(x) = (x - 1)^2 - 2$ on the left, work it out on the right. For anything
+else `⇧B` lays an empty board over the slide.
+#v(14pt)
+
+== gap: left open until the class has said it
+
+// The first two are revealed by a tap, on the slide or by their number in the
+// speaker view. The third comes with the arrow key as well, on a step of its own.
+// The last one has no answer: a tap opens it for typing.
+#v(1fr)
+#side-by-side(
+  split: (1.7fr, 1fr), align: horizon,
+  [
+    Half of $6$ is #gap[3], and so
+
+    $ x^2 + 6x + #gap[$9$] = (x + 3)^2 $
+
+    The square is complete with #gap("square", reveal: auto)[$(b\/2)^2$].
+
+    An example of your own: #gap("own", width: 7em)
+  ],
+  align(center, table(
+    columns: 4, inset: 9pt, stroke: 0.6pt + t.border,
+    [$b$], [$2$], [$6$], [$10$],
+    [$(b\/2)^2$], [$1$], [$9$], gap[$25$],
+  )),
+)
+#v(1fr)
+
+The finger reveals, the stylus writes into the gap. On paper it stays empty.
+#v(14pt)
+
+== collection: values the class calls out
+
+// One collection, two views of it. The speaker types the numbers in the speaker
+// view ("Values" in the bar) and shows them with "Show result".
+#speaker-note[
+  Ask for a guess before "Show result". One group alone looks unfair; let the
+  sample grow in the overview.
+]
+
+#let dice = collection("Dice", fields: range(1, 7), groups: 6, total: 80)
+
+80 throws per group. Until the result is shown, the room sees who has finished
+and no number.
+
+#side-by-side(
+  align: top,
+  data-table(dice, height: 250pt),
+  bar-chart(dice, percent: true, reference: 1/6, height: 250pt),
+)
+#v(14pt)
+
+== scatter-chart: a series of measurements
+
+// `multiple: true` takes as many entries as the lesson brings. The fixed `axis`
+// keeps a guess drawn into the empty chart in its place when the points arrive.
+#let ohm = collection("Resistor", multiple: true, fields: (
+  number-field("I", label: [$I$], unit: [A], min: 0, axis: (0, 0.6)),
+  number-field("U", label: [$U$], unit: [V], min: 0, axis: (0, 12)),
+))
+
+Draw a guess first, then measure. "Line" in the overview adds the best fit.
+
+#side-by-side(
+  align: top,
+  data-table(ohm, rows: 6, height: 260pt),
+  scatter-chart(ohm, fit: "proportional", height: 260pt),
+)
 #v(14pt)
 
 == model: a device that keeps running
@@ -1049,7 +1146,11 @@ model on the next slide and it runs on from where it stood.
   + "<div><div id=p></div></div><script>"
   // Without this announcement the frame stays mute: the runtime marks a frame
   // live only once the document has said hello, and sends it nothing until then.
-  + "parent.postMessage({typstage:1,ready:1},'*');"
+  // Said again until the mark is there: a frame this small is done before a deck
+  // this large listens. Measured here, saying it once left the lamp dead.
+  + "var n=0,ruf=setInterval(function(){"
+  + "if(n++>100||frameElement?.dataset.live==='1')clearInterval(ruf);"
+  + "else parent.postMessage({typstage:1,ready:1},'*');},100);"
   + "addEventListener('message',function(e){var d=e.data;"
   + "if(!d||d.typstage!==1||!d.jobs)return;"
   + "d.jobs.forEach(function(j){if(j.color)"
@@ -1069,18 +1170,19 @@ model on the next slide and it runs on from where it stood.
   stagger[
     - `bridge: "lamp"` names the frame, `bridge-job` sends it a dictionary on
       a step. The lamp changes for that reason and no other.
-    - The document announces itself once with
+    - The document announces itself with
       `postMessage({typstage: 1, ready: 1})`, or it gets nothing.
     - Paging back replays the run with a `reset`, so a job has to be
       repeatable.
   ],
 )
 
-// The three jobs sit on the first three steps, next to the first three bullets:
-// the lamp is the proof that the sentence beside it is true.
-#bridge-job("lamp", (color: t.muted.to-hex()), at: 1)
+// The three jobs sit on steps 2 to 4, where the three bullets come: the lamp is
+// the proof that the sentence beside it is true. Step 1 shows it at rest, and
+// the last job puts it back there.
 #bridge-job("lamp", (color: live.to-hex()), at: 2)
 #bridge-job("lamp", (color: done.to-hex()), at: 3)
+#bridge-job("lamp", (color: t.muted.to-hex()), at: 4)
 
 // `bridge-targets()` reports the names on the current slide, which is how a
 // companion package can leave the applet unnamed when there is only one.
@@ -1160,7 +1262,8 @@ model on the next slide and it runs on from where it stood.
   ],
 )
 
-// The construction, and the two legs kept back until step three.
+// The construction, and the two legs kept back until step four. It stands from
+// the start; the first bullet, on step two, names what is already there.
 #ggb-run("k=Circle((0,0),1)", "t=Slider(0,6.2832,0.02)",
          "P=(cos(t),sin(t))", "s=Segment((cos(t),0),P)", "c=Segment((0,0),P)",
          target: "circle", at: "1-")
@@ -1175,17 +1278,18 @@ model on the next slide and it runs on from where it stood.
 #ggb-style("s", "c", target: "circle", at: "1-", thickness: 4, label: false)
 #ggb-hide("s", "c", target: "circle", at: "1-")
 
-// Step two: the point travels a third of the way round, and the value it hangs
-// on is counted up frame by frame in the browser.
-#ggb-tween("t", target: "circle", to: 2.0944, at: 2, duration: 1100)
+// Step three, with the second bullet: the point travels a third of the way
+// round, and the value it hangs on is counted up frame by frame in the browser.
+#ggb-tween("t", target: "circle", to: 2.0944, at: 3, duration: 1100)
 
-// Step three: the radius and the sine, now that there is something to say
-// about them.
-#ggb-show("s", "c", target: "circle", at: 3)
-#ggb-style("s", target: "circle", at: 3, color: live)
+// Step four, with the third bullet: the radius and the sine, now that there is
+// something to say about them.
+#ggb-show("s", "c", target: "circle", at: 4)
+#ggb-style("s", target: "circle", at: 4, color: live)
 
-// Step four: the same kind of value, set instead of travelled. That is the
-// whole difference between `ggb-tween` and `ggb-set`.
+// And the same kind of value, set instead of travelled: the point sits at
+// thirty degrees at once, where the sine is a half. That is the whole
+// difference between `ggb-tween` and `ggb-set`.
 #ggb-set((t: 0.5236), target: "circle", at: 4)
 
 // Step five: GeoGebra's own, which has no end of its own.
@@ -1320,15 +1424,11 @@ model on the next slide and it runs on from where it stood.
   place(center + horizon, circle(radius: d * 0.25, fill: live))
 })
 
-// The seam between slide and note in the speaker view is a handle, new in
-// this release as well. It gets a line under the card, and the note says it
-// again: in the speaker view the note stands right under that seam.
 #speaker-note[
   Open the speaker view with `n`, press `m` there and move the mouse over the
   slide: the dot on the wall follows. Page on and it goes; step on and it
-  stays. In the speaker view the seam above this note is a handle: drag it
-  down for more slide, up for more note. Tab to it and the arrow keys move it;
-  a double-click puts it back.
+  stays. The seam between the slide and this note is a handle: drag it left for
+  more note, right for more slide. A double-click puts it back.
 ]
 
 #v(1fr)
@@ -1348,8 +1448,8 @@ model on the next slide and it runs on from where it stood.
     ]
     v(10pt)
     text(size: 0.72em)[
-      In the speaker view the seam over the note is a handle: drag it for
-      more slide or more note.
+      In the speaker view the seam between slide and note is a handle: drag it
+      for more slide or more note.
     ]
   },
   stagger[
@@ -1364,32 +1464,58 @@ model on the next slide and it runs on from where it stood.
 
 #v(1fr)
 
-== The presenter: make room for your notes
+== Notes that follow the step, and a solution only you see
 
+// `/ 2:` belongs to step 2 of this slide, counted as the arrow key counts: the
+// slide as it appears is step 1, the first line of the calculation is step 2.
+// The table and the drawing do not stand between the lines but beside them.
 #speaker-note[
-  Open with `n`. Drag the horizontal divider above these notes, then the
-  vertical divider between notes and the next preview. Resize the window:
-  the chosen notes/preview ratio stays until space requires a constraint.
-  Press `h` to show or hide the shortcuts. Hidden help leaves no empty strip.
-  Try the colour swatches and `Shift+L` for light/dark.
+  / 1: Let them look at the term for half a minute, no hands yet.
+  / 2: Question: "Which number is missing for a square?"
+  / 3:
+    - Show: circle $+9$ and $-9$ in the same colour, together they are zero.
+    - Mistake: $6$ is squared instead of $3$. Ask back: "What is $2b$ here?"
+  / 4: Point at the lowest point of the curve before you say its name.
+  / Fast ones: the same for $x^2 - 8x + 7$.
+  #table(columns: 6,
+    [$x$], [$-5$], [$-4$], [$-3$], [$-2$], [$-1$],
+    [$y$], [$0$], [$-3$], [$-4$], [$-3$], [$0$])
+  #block(width: 150pt, height: 130pt, {
+    // f(x) = (x + 3)^2 - 4, one unit is 24pt, the origin at (130pt, 28pt).
+    place(line(start: (0pt, 28pt), end: (150pt, 28pt), stroke: 1pt))
+    place(line(start: (130pt, 0pt), end: (130pt, 130pt), stroke: 1pt))
+    let punkt(x) = (130pt + x * 24pt, 28pt - ((x + 3) * (x + 3) - 4) * 24pt)
+    let stellen = range(41).map(i => -5.2 + i * 0.11)
+    place(curve(stroke: 2pt + accent,
+      curve.move(punkt(stellen.first())),
+      ..stellen.slice(1).map(x => curve.line(punkt(x)))))
+    place(dx: 58pt - 3pt, dy: 124pt - 3pt, circle(radius: 3pt, fill: black))
+  })
+]
+
+#solution[
+  / 3: The added $9$ is $(6/2)^2$.
+  / 4: Vertex $S(-3|-4)$, because $(x + 3)^2$ is never negative.
 ]
 
 #v(1fr)
 #side-by-side(
-  split: (1fr, 1fr), align: top,
-  card(title: [Two dividers])[
-    Above the notes: current slide height.
-
-    Beside the notes: notes versus next preview.
-
-    Your chosen proportions survive resizing.
+  split: (1fr, 1.15fr), align: top,
+  stagger[
+    - $x^2 + 6x + 5$
+    - $= x^2 + 6x + 9 - 9 + 5$
+    - $= (x + 3)^2 - 4$
   ],
-  card(title: [Only the controls you need])[
-    `h` toggles the shortcut bar without reserving space when hidden.
+  card(title: [What you see and the class does not])[
+    #text(size: 0.72em, raw(lang: "typ",
+      "#speaker-note[\n  / 2: Which number is missing?\n  / 3: Mistake: 6 is squared.\n]\n#solution[Vertex $S(-3|-4)$]"))
 
-    This deck starts with `speaker-view: (shortcuts: false)`.
+    #text(size: 0.8em)[
+      `n` opens the speaker view, `⇧S` the solution in it. Both are readable in
+      the HTML file. The one to hand out is built with
+    ]
 
-    `Shift+L` switches light/dark; `j` / `k` / `l` control media.
+    #text(size: 0.72em, raw("--input typstage-audience=students"))
   ],
 )
 #v(1fr)
@@ -1932,7 +2058,9 @@ title.
   above did not: it stays put while the lines pass under it.
 ]
 
-== On paper: an outline, and a page per step
+// The label is this slide's name for good: strokes of a class find it by that
+// name, even once the title reads differently. In a call it is `key:`.
+== On paper: an outline, and a page per step <on-paper>
 
 // Two things the PDF of this deck does without a line of its own. It carries
 // an outline, a bookmark for every slide with a title, under its section --
@@ -1951,6 +2079,9 @@ title.
   split: (1fr, 1fr), align: top,
   card(title: [The call])[
     #text(size: 0.72em, raw(lang: "sh", "typst compile tour.typ tour.pdf"))
+
+    #text(size: 0.72em, raw(lang: "sh",
+      "# with what class 7a wrote:\ntypst compile tour.typ 7a.pdf \\\n  --input typstage-annotations=7a.json"))
 
     #text(size: 0.72em, raw(lang: "typ",
       "// a page per step:\n#show: presentation.with(\n  pages: \"step\",\n)"))
@@ -2036,7 +2167,7 @@ title.
   split: (1fr, 1fr), align: top,
   card(title: [The whole file])[
     #text(size: 0.68em, raw(lang: "typ",
-      "#import \"@preview/typstage:0.5.1\": *\n#show: presentation.with(\n  theme: themes.default,\n  title: [My talk],\n  handout: 3,\n)\n\n= First section\n== First slide\nOne point."))
+      "#import \"@preview/typstage:0.6.0\": *\n#show: presentation.with(\n  theme: themes.default,\n  title: [My talk],\n  handout: 3,\n)\n\n= First section\n== First slide\nOne point."))
   ],
   card(title: [The three commands])[
     #text(size: 0.68em, raw(lang: "sh",
@@ -2051,7 +2182,7 @@ title.
 #anim(callout(title: [In the browser])[
   #text(size: 0.85em)[
     `→` `←` one step · `Home` `End` first, last · `o` overview · `f` full
-    screen · `n` speaker view · `1`--`9` class clock, or a `cue` point · `0`
+    screen · `b` black · `n` speaker view · `1`--`9` class clock, or a `cue` point · `0`
     clock off · `a` the horn · `?` key help
   ]
 ], at: 2, enter: "rise")

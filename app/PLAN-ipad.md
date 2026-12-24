@@ -51,7 +51,7 @@ Eine native iPad-App, die
   - **Zeit:** Ziffernblock 1–9 (Pausenuhr in Minuten bzw. cue-Punkt) · Uhr aus (`0`) · Klassenuhr (`t`) ·
     Uhr auf Folie (`⇧T`) · −1/+1 min (`⇧←`/`⇧→`) · Zielzeit (`d`) · Zeit zurücksetzen (`r`)
   - **Medien:** Pause (`k`) · −10 s (`j`) · +10 s (`l`)
-  - **Ansicht:** Notizen −/+ (`-`/`+`) · Hell/Dunkel (`⇧L`) · Ansicht anpassen (`,`) · Tastenleiste (`h`) · Hilfe (`?`)
+  - **Ansicht:** Notizen −/+ (`-`/`+`) · Hell/Dunkel (`⇧L`) · Ansicht anpassen (`,`) · Hilfe (`?`)
   - Stift/Zeiger/Radierer, Farben, Rückgängig, Leeren hat die Sprecheransicht schon als Knöpfe – nicht doppeln.
   - Rechts: Verbindungsstatus + Menü (Neu laden, Mac wechseln/koppeln).
 - **Pencil:** Script im Pult: Sobald ein `pointerType == "pen"` gesehen wurde, werden `pointerdown/move/up`

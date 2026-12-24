@@ -170,6 +170,23 @@
   if s.date != none [ · #datum(s.date) ]
 } <ts-title-slide-byline>])
 
+/// Der Titelblock einer Titelfolie, so groß er hineinpasst.
+///
+/// `bau(f)` setzt den ganzen Block, mit dem Titel in f-facher Größe; genommen
+/// wird das größte f, bei dem er in `hoehe` passt. Verkleinert wird nur der
+/// Titel. Ein Titel, der Platz hat, wird mit f = 1 gesetzt, wie immer. Unter
+/// der Hälfte ist Schluss: dann ist der Titel zu lang, nicht die Schrift zu
+/// groß.
+#let eingepasst(hoehe, breite, bau) = context {
+  let f = 1.0
+  while f > 0.5 and measure(bau(f), width: breite).height > hoehe { f -= 0.04 }
+  bau(f)
+}
+
+/// Was unter dem Titelblock frei bleibt: Rand, Zeile mit Autor und Datum und
+/// etwas Luft darüber.
+#let titel-fuss(geo) = margins(geo).bottom + 26pt * geo.scale
+
 // ── default ────────────────────────────────────────────────────────────────
 
 /// Title at the start edge at half height, with a short accent stroke below
@@ -182,9 +199,13 @@
   let k = geo.scale
   let m = margins(geo)
   grund(t.paper, "title")
-  am-anfang(top, m, dy: geo.height * 0.32, {
+  // Mit Breitengrenze wie in den vier anderen Themes: ohne sie bekommt ein
+  // langer Titel die volle Seitenbreite, um den Rand versetzt, und läuft über
+  // die Kante.
+  am-anfang(top, m, dy: geo.height * 0.32, block(width: geo.width - m.left - m.right, eingepasst(
+    geo.height - geo.height * 0.32 - titel-fuss(geo), geo.width - m.left - m.right, f => {
     stapel(
-      text(..font-args(t.title-font), size: 34pt * k, weight: "bold",
+      text(..font-args(t.title-font), size: 34pt * k * f, weight: "bold",
            fill: lesbar(t.paper, t.strong, t.ink),
            [#s.title <ts-title-slide-title>]),
       6pt * k,
@@ -192,7 +213,7 @@
       8pt * k,
       text(size: 17pt * k, fill: t.muted, [#s.subtitle <ts-title-slide-subtitle>]),
     )
-  })
+  })))
   am-anfang(bottom, m, dy: -m.bottom, by-line(t, s, k))
 }
 
@@ -208,14 +229,9 @@
   // und ragt über die rechte Kante; gemessen lief die Elternzeile mitten im
   // Wort aus der Folie, und `overflow` sieht Abschnittsfolien nicht an.
   //
-  // Aber nur, wo es Eltern gibt. Der Kasten unbedingt zu setzen legt auch bei
-  // Tiefe 1 zwei Gruppen mehr ins SVG, und `theme-default` war danach nicht
-  // mehr bytegleich -- dieselbe Falle, an der schon der Entwurf hing. Eine
-  // Abschnittsfolie ohne Eltern ist genau die von vorher und bleibt es.
-  let rahmen = if eltern.len() > 0 {
-    it => block(width: geo.width - m.left - m.right, it)
-  } else { it => it }
-  am-anfang(horizon, m, rahmen({
+  // Auch ohne Eltern: ein langer Abschnittstitel lief genauso hinaus. Das legt
+  // zwei Gruppen mehr ins SVG, das Bild eines kurzen Titels bleibt gleich.
+  am-anfang(horizon, m, block(width: geo.width - m.left - m.right, {
     // Built as a list rather than written out, so that at depth 1 exactly the
     // three pieces of before go into `stapel` and the slide is unchanged.
     let teile = (
@@ -244,10 +260,11 @@
     set rect(fill: t.accent, stroke: none)
     [#rect(width: 100%, height: 12pt * k) <ts-title-slide-band>]
   })
-  place(center + horizon, dy: -10pt * k, block(width: geo.width - 2 * m.left, {
+  place(center + horizon, dy: -10pt * k, block(width: geo.width - 2 * m.left, eingepasst(
+    geo.height - 2 * titel-fuss(geo), geo.width - 2 * m.left, f => {
     set align(center)
     stapel(
-      text(..font-args(t.title-font), size: 38pt * k, weight: "bold",
+      text(..font-args(t.title-font), size: 38pt * k * f, weight: "bold",
            fill: lesbar(t.paper, t.strong, t.ink),
            [#s.title <ts-title-slide-title>]),
       14pt * k,
@@ -255,7 +272,7 @@
       14pt * k,
       text(size: 18pt * k, fill: t.muted, [#s.subtitle <ts-title-slide-subtitle>]),
     )
-  }))
+  })))
   place(bottom + center, dy: -m.bottom, by-line(t, s, k))
 }
 
@@ -301,17 +318,18 @@
   let k = geo.scale
   let m = margins(geo)
   grund(t.paper, "title")
-  place(center + horizon, block(width: geo.width * 0.74, {
+  place(center + horizon, block(width: geo.width * 0.74, eingepasst(
+    geo.height - 2 * titel-fuss(geo), geo.width * 0.74, f => {
     set align(center)
     stapel(
-      text(..font-args(t.title-font), size: 40pt * k, weight: "bold",
+      text(..font-args(t.title-font), size: 40pt * k * f, weight: "bold",
            fill: t.ink, [#s.title <ts-title-slide-title>]),
       16pt * k,
       zierlinie(90pt * k, 2pt * k, t.accent, "title"),
       16pt * k,
       text(size: 17pt * k, fill: t.muted, [#s.subtitle <ts-title-slide-subtitle>]),
     )
-  }))
+  })))
   place(bottom + center, dy: -m.bottom, by-line(t, s, k))
 }
 
@@ -345,15 +363,16 @@
   let k = geo.scale
   let m = margins(geo)
   grund(t.paper, "title")
-  am-anfang(top, m, dy: geo.height * 0.42, block(width: geo.width * 0.7, {
+  am-anfang(top, m, dy: geo.height * 0.42, block(width: geo.width * 0.7, eingepasst(
+    geo.height - geo.height * 0.42 - titel-fuss(geo), geo.width * 0.7, f => {
     stapel(
-      text(..font-args(t.title-font), size: 30pt * k,
+      text(..font-args(t.title-font), size: 30pt * k * f,
            fill: lesbar(t.paper, t.strong, t.ink),
            tracking: 0.3pt * k, [#s.title <ts-title-slide-title>]),
       12pt * k,
       text(size: 15pt * k, fill: t.muted, [#s.subtitle <ts-title-slide-subtitle>]),
     )
-  }))
+  })))
   am-anfang(bottom, m, dy: -m.bottom,
     text(size: 10pt * k, fill: t.muted, [#{
       s.author
@@ -392,12 +411,13 @@
   let k = geo.scale
   let m = margins(geo)
   grund(t.paper, "title")
-  place(center + horizon, dy: -8pt * k, block(width: geo.width * 0.68, {
+  place(center + horizon, dy: -8pt * k, block(width: geo.width * 0.68, eingepasst(
+    geo.height - 2 * titel-fuss(geo), geo.width * 0.68, f => {
     set align(center)
     stapel(
       zierlinie(64pt * k, 0.9pt * k, t.accent, "title"),
       18pt * k,
-      text(..font-args(t.title-font), size: 34pt * k,
+      text(..font-args(t.title-font), size: 34pt * k * f,
            fill: lesbar(t.paper, t.strong, t.ink),
            tracking: 0.5pt * k, [#s.title <ts-title-slide-title>]),
       12pt * k,
@@ -406,7 +426,7 @@
       20pt * k,
       zierlinie(64pt * k, 0.9pt * k, t.accent, "title"),
     )
-  }))
+  })))
   place(bottom + center, dy: -m.bottom,
     text(size: 11pt * k, fill: t.muted, tracking: 1.4pt * k, [#upper({
       s.author

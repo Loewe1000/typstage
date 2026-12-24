@@ -5,7 +5,7 @@
 // `elapsed`, `progress`, `target`, `clock`, `tools`, `media`). Was es davon
 // gibt, entscheidet das Deck hart (`speaker-view: (clock: false, ...)`); was
 // davon zu sehen ist, entscheidet die Lehrkraft am Pult -- ueber drei
-// Voreinstellungen, das Blatt hinter `,` oder `typstage.pult` --, und der
+// Voreinstellungen, das Blatt hinter "Mehr" (`,`) oder `typstage.pult` --, und der
 // Browser merkt es sich global in `localStorage` (`typstage:pult:v1`).
 //
 //   node .github/scripts/pruefe-pult-module.js [--browser /pfad]
@@ -23,9 +23,9 @@
 //      mit allen Modulen, und nichts steht im Speicher.
 //   2. Jede Voreinstellung zeigt genau ihre Module -- nachgesehen am DOM,
 //      nicht an `stand()`, denn `stand()` liest dieselbe Auswahl, die es
-//      pruefen soll. `lesson` ueber das Blatt (`,`, Leertaste): die Taste
+//      pruefen soll. `lesson` ueber das Blatt ("Mehr", Leertaste): die Taste
 //      blaettert dabei nicht, und Escape schliesst es wieder.
-//   3. `minimal`: Kachelzeile und Werkzeugleiste sind fort, ohne Phantom-
+//   3. `minimal`: Kachelzeile und Zeichenwerkzeuge sind fort, ohne Phantom-
 //      abstand -- Folie und Notiz reichen bis an den Boden, die Folie ist
 //      groesser als bei `full`, und die Buehne passt mit ihrem Seitenmass in
 //      ihre Kachel. Dazu die beiden Faelle der zweiten Zeile: nur die Notiz
@@ -50,8 +50,7 @@
 //      gespeichert ist, gewinnt feldweise -- steht nur `split` im Speicher,
 //      kommen die Module weiter aus Typst.
 //   9. `tools: false` nimmt nur die Zeichenwerkzeuge: Medienzeile, `?` und
-//      hell/dunkel bleiben stehen. Ist auch die Medienzeile ausgeblendet,
-//      verschwindet die Leiste ganz. Im Blatt ist `tools` grau.
+//      hell/dunkel bleiben stehen. Die Leiste selbst bleibt immer. Im Blatt ist `tools` grau.
 //  10. Das Pult schliessen und mit `n` neu oeffnen behaelt den Stunden-
 //      zaehler (Rueckweg ueber die Buehne), `r` setzt ihn auch dort zurueck
 //      -- auch im sessionStorage des Pults, das eine mit `n` geoeffnete
@@ -67,7 +66,7 @@ const arg = (n, v) => { const i = process.argv.indexOf(n); return i > 0 ? proces
 const CHROME = arg("--browser", process.env.CHROME || (process.platform === "darwin"
   ? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" : "google-chrome"));
 
-const KOPF = `#import "@preview/typstage:0.5.1": *
+const KOPF = `#import "@preview/typstage:0.6.0": *
 `;
 const FOLIEN = `
 == Erste Folie
@@ -147,7 +146,7 @@ const MESS = `(function(){
   }
   var out = { modul: {} };
   ${JSON.stringify(MODULE)}.forEach(function (m) {
-    out.modul[m] = sicht(L.querySelector('[data-modul="' + m + '"]'));
+    out.modul[m] = [].some.call(document.querySelectorAll('#ts-speaker [data-modul="' + m + '"]'), sicht);
   });
   var lr = rect(L);
   out.leib = lr;
@@ -163,6 +162,7 @@ const MESS = `(function(){
   var u = L.querySelector('.ts-sp-uhren');
   out.uhren = sicht(u);
   out.leiste = sicht(L.querySelector('.ts-sp-werkzeugleiste'));
+  out.leistenhoehe = Math.round(L.querySelector('.ts-sp-werkzeugleiste').getBoundingClientRect().height);
   var uk = L.querySelector('[data-modul="clock"]');
   out.uhrAnteil = (sicht(u) && sicht(uk))
     ? +(uk.getBoundingClientRect().width / u.getBoundingClientRect().width).toFixed(3) : 0;
@@ -197,7 +197,7 @@ function bauen(quelle, datei, paket, wurzel) {
   const paket = path.join(tmp, "pkg");
   for (const raum of ["schule", "preview"]) {
     fs.mkdirSync(path.join(paket, raum, "typstage"), { recursive: true });
-    fs.symlinkSync(WURZEL, path.join(paket, raum, "typstage", "0.5.1"));
+    fs.symlinkSync(WURZEL, path.join(paket, raum, "typstage", "0.6.0"));
   }
   const decks = path.join(tmp, "decks");
   fs.mkdirSync(path.join(decks, "medien"), { recursive: true });
@@ -238,7 +238,13 @@ function bauen(quelle, datei, paket, wurzel) {
   const b = await starte(CHROME);
   const masse = (w, h) => b.ruf("Emulation.setDeviceMetricsOverride",
     { width: w, height: h, deviceScaleFactor: 1, mobile: false });
-  const mess = async () => JSON.parse(await b.ev(MESS));
+  // Kachelzeile, Zeilen- und Spaltenteiler gehoeren seit 0.6.0 der waehlbaren
+  // Anordnung "Notiz darunter", also misst dieser Lauf dort. Rechts daneben zeigt
+  // der Kopf dieselben Module anders (`pruefe-pult-bedienung.js`).
+  const mess = async () => {
+    await b.ev("typstage.pult.notizOrt('below')"); await schlaf(250);
+    return JSON.parse(await b.ev(MESS));
+  };
   const stand = async () => JSON.parse(await b.ev(STAND));
   const oeffne = async (u, warte) => {
     await b.navigiere("about:blank"); await schlaf(200);
@@ -284,16 +290,22 @@ function bauen(quelle, datei, paket, wurzel) {
     }
 
     // ── 2 Voreinstellungen ───────────────────────────────────────────────
-    // `lesson` wie ein Mensch: `,`, Fokus auf den Knopf, Leertaste.
+    // `lesson` wie ein Mensch: `,` oeffnet "Mehr", dessen letzter Eintrag das
+    // Blatt, dort Fokus auf den Knopf, Leertaste.
     const schritt0 = await b.ev("typstage.state()");
     await b.taste(","); await schlaf(300);
+    if (!(await b.ev("!!document.activeElement.closest('.ts-sp-mehr')"))) {
+      klage("`,` öffnet „Mehr“ nicht mit dem Fokus darin.");
+    }
+    await b.ev("[].slice.call(document.querySelectorAll('.ts-sp-mehr button')).pop().focus()");
+    await b.taste(" "); await schlaf(300);
     const blatt = JSON.parse(await b.ev(`JSON.stringify((function(){
       var bl = document.querySelector('.ts-sp-blatt');
       return { da: !!bl, auf: !!bl && !bl.hidden,
                fokus: !!bl && bl.contains(document.activeElement) };
     })())`));
     if (!blatt.auf || !blatt.fokus) {
-      klage("`,` öffnet das Blatt nicht" + (blatt.auf ? " mit dem Fokus darin" : "")
+      klage("„Ansicht anpassen“ öffnet das Blatt nicht" + (blatt.auf ? " mit dem Fokus darin" : "")
         + ". Ohne Fokus im Blatt gehen Tab und Leertaste an die Folie.");
     } else {
       await b.ev("document.querySelector('.ts-sp-blatt-knopf[data-preset=lesson]').focus()");
@@ -318,16 +330,23 @@ function bauen(quelle, datei, paket, wurzel) {
     }
 
     // ── 3 minimal: die Folie bekommt den Platz ──────────────────────────
+    // Die Rechnung mit Zahlenzeile und zweiter Zeile gehoert seit 0.6.0 der
+    // waehlbaren Anordnung "Notiz darunter"; rechts steht die Folie fest und die
+    // freie Hoehe geht an Notiz und Vorschau (`pruefe-notiz.js`).
+    await b.ev("typstage.pult.notizOrt('below')"); await schlaf(400);
+    const vollUnten = await mess();
+    passt(vollUnten, "full, Notiz darunter", SEITE);
     await b.ev("typstage.pult.voreinstellung('minimal')"); await schlaf(400);
     let m = await mess();
     if (m.uhren) klage("bei `minimal` steht die Kachelzeile noch da, ohne eine sichtbare Kachel.");
-    if (m.leiste) klage("bei `minimal` steht die Werkzeugleiste noch da, ohne Werkzeuge und ohne Medien.");
+    // Die Leiste bleibt seit 0.6.0 immer: sie traegt Zurueck, Schwarz, Mehr und Weiter.
+    if (!m.leiste || m.modul.tools) klage("bei `minimal` fehlt die Leiste, oder sie zeigt noch Zeichenwerkzeuge.");
     if (m.luft > 4) {
       klage("bei `minimal` bleiben unter der Notiz " + m.luft + " Pixel leer. Eine "
         + "ausgeblendete Zeile darf keinen Abstand und keine Höhe behalten.");
     }
-    if (m.buehne <= voll.buehne + 20) {
-      klage("bei `minimal` ist die Folie nicht größer als bei `full` (" + voll.buehne
+    if (m.buehne <= vollUnten.buehne + 20) {
+      klage("bei `minimal` ist die Folie nicht größer als bei `full` (" + vollUnten.buehne
         + " -> " + m.buehne + "). Was Kachelzeile und Werkzeuge freigeben, soll sie bekommen.");
     }
     passt(m, "minimal", SEITE);
@@ -341,13 +360,14 @@ function bauen(quelle, datei, paket, wurzel) {
     if (!m.teiler) klage("mit Notiz unter der Folie fehlt der Griff dazwischen.");
     s = await stand();
     if (s.preset !== "custom") klage("eine Auswahl abseits der drei heißt " + s.preset + " statt custom.");
-    // Gar keine zweite Zeile: die Folie nimmt die ganze Hoehe.
+    // Weder Notiz noch Vorschau: die Folie nimmt die ganze Hoehe zwischen Kopf (68)
+    // und Leiste. Seit 0.6.0 behaelt das Pult dabei seinen Kopf mit Klasse und Uhr.
     await b.ev("typstage.pult.modul('notes', false)"); await schlaf(400);
     m = await mess();
     if (m.teiler) klage("ohne Notiz und Vorschau steht der Griff unter der Folie noch da.");
-    if (Math.abs(m.buehne - m.leib.h) > 4) {
+    if (Math.abs(m.buehne - m.leib.h + m.leistenhoehe + 68 + 22) > 14) {
       klage("ohne Notiz und Vorschau ist die Folienkachel " + m.buehne + " Pixel hoch, "
-        + "der Leib " + Math.round(m.leib.h) + ". Sie soll den ganzen Platz bekommen.");
+        + "der Leib " + Math.round(m.leib.h) + ", die Leiste " + m.leistenhoehe + ". Sie soll den ganzen Platz bekommen.");
     }
     passt(m, "nur die Folie", SEITE);
 
@@ -452,7 +472,7 @@ function bauen(quelle, datei, paket, wurzel) {
 
     // Escape schliesst das Blatt auch, wenn der Fokus nicht mehr darin liegt
     // (es ist nicht modal); die Uebersicht geht dabei nicht auf.
-    await b.taste(","); await schlaf(300);
+    await b.ev("typstage.pult.blatt(true)"); await schlaf(300);
     await b.ev("document.activeElement && document.activeElement.blur()");
     await b.taste("Escape"); await schlaf(300);
     const esc = JSON.parse(await b.ev(`JSON.stringify({
@@ -490,6 +510,7 @@ function bauen(quelle, datei, paket, wurzel) {
       klage("`speaker-view: (preset: \"lesson\")` startet als " + s.preset + " (gespeichert: " + s.stored + ").");
     }
     moduleSind(await mess(), VOR.lesson, "Typst preset lesson");
+    await b.ev("localStorage.clear()");
     await oeffne(url.module + "#speaker");
     s = await stand();
     const vis = (s.visible || []).slice().sort().join(",");
@@ -526,17 +547,20 @@ function bauen(quelle, datei, paket, wurzel) {
     await oeffne(url.medien + "#speaker");
     m = await mess();
     const kopf = JSON.parse(await b.ev(`JSON.stringify((function(){
-      var ks = [].slice.call(document.querySelectorAll('.ts-sp-kopfknopf'));
-      var da = function (k) { if (!k) return false; var r = k.getBoundingClientRect();
-        return r.width > 0 && r.height > 0 && getComputedStyle(k).visibility !== 'hidden'; };
-      return { zeichen: !!document.querySelector('.ts-sp-zeichenwz'),
-               hilfe: da(ks.filter(function (k) { return k.textContent.trim() === '?'; })[0]),
-               licht: da(document.querySelector('.ts-sp-licht')) };
+      typstage.pult.mehrUm(true);
+      var ks = [].slice.call(document.querySelectorAll('.ts-sp-mehr button')).filter(function (k) {
+        return k.getBoundingClientRect().height > 40; });
+      var da = function (t) { return ks.some(function (k) {
+        var d = k.querySelector('kbd'); return !!d && d.textContent === t; }); };
+      var aus = { zeichen: !!document.querySelector('.ts-sp-palette,.ts-sp-wz[data-wz="stift"]') || da('x'),
+                  hilfe: da('?'), licht: da('\u21e7L') };
+      typstage.pult.mehrUm(false);
+      return aus;
     })())`));
     if (kopf.zeichen) klage("`tools: false` lässt die Zeichenwerkzeuge im Dokument stehen.");
-    if (!kopf.hilfe) klage("bei `tools: false` fehlt der Knopf `?` -- ohne ihn findet niemand die Tastenleiste.");
-    if (!kopf.licht) klage("bei `tools: false` fehlt der Knopf für hell/dunkel.");
-    if (m.leiste) klage("bei `tools: false` steht auf einer Folie ohne Medien eine leere Werkzeugleiste.");
+    if (!kopf.hilfe) klage("bei `tools: false` fehlt in „Mehr“ der Eintrag für alle Tasten -- ohne ihn findet niemand die Tasten.");
+    if (!kopf.licht) klage("bei `tools: false` fehlt in „Mehr“ der Eintrag für hell/dunkel.");
+    if (m.modul.media) klage("bei `tools: false` steht auf einer Folie ohne Medien eine Medienzeile.");
     s = await stand();
     if (s.available.includes("tools")) klage("bei `tools: false` meldet stand() die Werkzeuge als verfügbar.");
     await b.ev("typstage.pult.blatt(true)"); await schlaf(200);
@@ -553,7 +577,6 @@ function bauen(quelle, datei, paket, wurzel) {
     await b.ev("typstage.pult.modul('media', false)"); await schlaf(400);
     m = await mess();
     if (m.modul.media) klage("ausgeblendet steht die Medienzeile weiter da.");
-    if (m.leiste) klage("ohne Werkzeuge und ohne Medienzeile steht die Werkzeugleiste noch da.");
     passt(m, "Medienfolie ohne Medienzeile", SEITE);
     await b.ev("typstage.pult.modul('media', true)"); await schlaf(400);
     if (!(await mess()).modul.media) klage("wieder eingeblendet kommt die Medienzeile nicht zurück.");

@@ -4,6 +4,405 @@ All notable changes to this package are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the numbering
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.0] — unreleased
+
+### In short
+
+- The speaker view is new: the note beside the slide, everything else in one bar.
+- Model solutions (`solution`) and notes that follow the step, for you alone.
+- Gaps that a tap reveals (`gap`), areas to draw on (`ink-area`), an empty board.
+- Values from the class as a table or a chart (`collection`, `data-table`,
+  `bar-chart`, `scatter-chart`), covered until you show them. With the Mac app the
+  groups can send them from school iPads.
+- Each class keeps its own drawings, texts and values; the lesson becomes a PDF.
+- `typstage-audience=students` builds a file without notes and solutions.
+- Strokes without a shadow, a pen colour of your own.
+
+### When you upgrade
+
+- A deck needs no change. Build it again to get the new speaker view.
+- The build stops where a mistake used to pass in silence; the message says what to
+  write instead. Most likely to turn up: something that appears on a step inside a
+  `speaker-note`, text beside the list in `stagger`, and `#slide(..)` in a deck
+  made of headings.
+- A slide that was full to the brim under a title of two lines can overflow now.
+  Build once with `overflow: "error"`.
+- **In the PDF the slide number and the progress bar lie above the body now,** as
+  they do in the browser. A picture that is placed over the whole slide no longer
+  hides them; put it into `bleed`, which leaves them off.
+- `Esc` no longer opens the overview, `o` does. In the speaker view it only closes
+  what is open and never lifts black or freeze.
+
+### Changed
+
+- **The speaker view is laid out anew.** The note stands beside the slide over the
+  full height instead of below it, the preview and what the note carries in
+  tables and figures under the slide, the clocks in the header, and one bar with
+  Back, Pen, Board, Black, More and Next at the bottom. "Note: below" in
+  "Customize view" brings the old arrangement back, and a small window uses it by itself. A deck needs no
+  change.
+- A deck without notes, or with the note hidden, uses the same arrangement with a
+  larger slide and the preview beside it.
+- **The pen colours follow the ground of the slide:** black, red, blue and green on
+  a light one, white and three light tones on a dark one. Strokes keep the colour
+  they were drawn in, and `speaker-view: (pen: (colors: ..))` wins as before.
+- **Strokes carry no shadow any more.** What is drawn is its colour and nothing
+  else, on the projector, at the desk, in print and in the PDF. A white pen set in
+  the deck is therefore invisible on a white slide.
+- The buttons for an open `textbox` stand in the header of the speaker view instead
+  of over the slide.
+- Links in a note are plain text in the speaker view.
+- `,` opens "More"; the sheet with the modules is one tap further. The gear, `?`
+  and the sun have moved there. `?` opens a table of all keys, the deck's
+  sound keys included. The row with the keys at the bottom stands only with
+  `shortcuts: true`; the key `h`, which toggled it, is gone and stays reserved.
+- `Esc` only closes. In the talk window it used to open the overview, in front of
+  the class, and in the speaker view it lifted black and freeze.
+- On a slide with gaps the digits reveal and cover the gap with that number instead
+  of starting a clock.
+- `↑` and `↓` in the speaker view enlarge a line of the note instead of
+  scrolling it.
+- **A note that needs a place on the slide stops the build:** `footnote`, `bleed`,
+  `fit`, `textbox` and everything that appears on a step (`#pause`, `anim`, `cue`,
+  ..), each with a message. So does a step number the slide does not have, in the
+  HTML.
+- **Four mistakes that used to pass in silence now stop with a message:** text
+  beside the list in `stagger` or `cue`, a third piece of content in `slide()`,
+  an unknown side in `margin`, and `slide(..)`, `section(..)` or `title-slide(..)`
+  in the text of a deck made of headings. The last printed its source on the slide
+  before, the speaker note included.
+- A title of several lines pushes the body down. A slide that was full to the
+  brim can overflow now; `overflow` reports it.
+- A flight on a step with a camera or canvas move takes at least as long as the
+  move (700 ms by default).
+
+### Added
+
+- **`gap[..]`, something left open until the class has said it,** in a sentence, a
+  formula, a list or a table. A tap reveals the answer and covers it again without
+  paging, the pen writes into the gap, numbered buttons in the speaker view reach
+  the small ones. `reveal: auto` gives the answer a step, a gap without an answer
+  opens for typing. `frame: "box"` suits exponents and numerators. On paper it is empty, in the teacher's handout it is filled.
+  The answers are readable in the HTML source, `typstage-audience=students`
+  included.
+- **`ink-area(..)`, an area to draw on:** blank, squares, lines, dots or a coordinate
+  system. The drawing belongs to the area: it follows the camera and stands again
+  on every area of the same name.
+- **An empty board over the slide**, with "Board" in the speaker view or `⇧B`: on
+  squares, lines, dots, axes or blank, as many as you like. "Next" closes it and
+  stays on the step. In the PDF of a lesson each board follows its slide.
+- **Values from the class, collected in the speaker view.** `collection` says what
+  is counted or measured, by group, as a series or as a show of hands;
+  `data-table`, `bar-chart` and `scatter-chart` set it, with a comparison line or a
+  line of best fit. You type into a sheet beside the slide that has its own number
+  pad, and the class sees only who has finished until you press "Show result". An
+  outlier can be left out, the number of groups fits the day, the sample grows in
+  front of the class. A field that is called something else later keeps its values
+  in the overview and in the CSV.
+- **Covered values stay covered:** they are not in the talk window, not even
+  hidden, and not in the PDF of the lesson. Without a lesson the PDF is a worksheet
+  with empty rows and axes. "Save CSV" writes all values for a spreadsheet; the Mac
+  app puts the file beside the deck.
+- **Collect values from student iPads (Mac app).** "Collect from iPads" in the overview of
+  the value sheet puts a QR code on the projector; a page in the browser takes the
+  numbers of each group, without an app, an account or names. The values stay covered,
+  "Show result" ends the collecting, and what you type yourself is never overwritten.
+  The server for it is separate from the remote control: it has a port and a code of its
+  own, runs only while you collect, and knows neither the deck nor the notes nor the key
+  of the speaker view. Reloading the talk or a crash of the app keeps the code, and what the
+  crash lost the iPads send again. **Not
+  tried in a school network yet;** the manual says how to test yours beforehand.
+- **The manual has a chapter "Working with the class"** that gathers what a teacher needs
+  in a lesson: choosing a class, writing, board, gaps, values, the lesson as PDF.
+- **A pen colour of your own.** "+" beside the four colours offers six more and the
+  colour picker. The choice applies at once, stands in the bar as a fifth button
+  and is remembered per deck.
+- **Classes at the speaker view.** "Class" in the header or `⇧K` keeps strokes,
+  texts, gaps, boards and values of each class apart. Once there is a class, every deck
+  asks which one it is, at the start and on a new day, and paging does not wait
+  for the answer. After a wrong choice the new work can move along. Whoever creates
+  no class is never asked.
+- **"Lesson as PDF" in the speaker view**, up to the last slide shown or the current
+  one. In the browser it prints, or saves the class and copies the command for
+  Typst; in the Mac app one tap makes the file, from the iPad too.
+- **Notes that follow the step.** `/ 3: ..` in `speaker-note` belongs to step 3;
+  the speaker view sets that part large and the rest smaller, shortens lines
+  before it scrolls, and enlarges the line you tap. `/ Fast ones: ..` puts a word
+  in front. Old notes in running text are split at the ends of their sentences.
+- **Notes carry content.** Lists, bold text, formulas and tables stay text in the
+  size you set, drawings and pictures arrive as figures; both open large with a
+  tap. In the handout a note made only of a drawing no longer counts as empty. A
+  source cited or a counter stepped in a note changes nothing on the slides.
+- **`solution[..]` and `textbox(.., solution: ..)`: model solutions for the speaker
+  view.** A button above the note, or `⇧S`, opens them; a change of slide or of
+  window closes them. They never reach the talk window, the overview, the
+  preview, stored states or a PDF other than the teacher's handout.
+- **`--input typstage-audience=students`** builds an HTML and a handout without
+  notes and solutions. Without it the HTML contains both as readable text, so
+  this is the version to hand out. `teacher` sets a handout with solutions.
+- **At the speaker view:** the header says what the projector shows, and a tap
+  puts it right; `b` and `.` work in the talk window too; an eye covers note and
+  solution, two arrows enlarge the note; the class clock a slide has planned
+  starts with one tap; what `x` and `r` removed can be brought back for eight
+  seconds.
+- **A stylus always writes, the finger points and operates** as soon as the stylus
+  has touched the screen. A stylus tap opens an empty `textbox` or gap; where
+  something is written it sets a dot, so that a decimal point reveals nothing. A
+  finger always operates.
+- **What a class wrote goes into the PDF.** `annotations:` on `presentation`, or
+  `--input typstage-annotations="$(cat 7a.json)"` without touching the deck, sets
+  the strokes and `textbox` texts of a class where they were made. The PDF ends
+  with the last slide the class saw (`--input typstage-annotations-until=all`
+  sets them all); what belongs to no slide or box any more stands at the end.
+  Without it every output is what it was. The handout of such a lesson carries no
+  notes unless it is built with `typstage-audience=teacher`.
+- **`key:` on `slide` and `section`** names a slide for good, as a label on the
+  heading does. Strokes find their slide by its title, or by that name where the
+  title may change or stands on several slides.
+- **Drawings are kept.** They are tied to their slide instead of its number,
+  survive a reload of the talk window on the same day and a new export, and
+  reach every speaker view. `window.typstage.klasse` keeps them apart by class,
+  together with the texts.
+- **Printing the talk from the browser** gives one page per slide, in the size of
+  the slide, each in its last state, with drawings and texts.
+- **Mac app: "Stunde als PDF".** Sets the lesson with Typst and puts the PDF beside
+  the deck. Without Typst or the source it prints what the browser shows and says
+  so.
+- **Mac app: classes are files beside the deck**, `talk.klassen/7a.json`, and
+  outlast moving to another Mac or a shared folder. Two states of one class are
+  merged, one that does not fit is put aside, and nothing the app has not read is
+  overwritten. Closing and quitting save first.
+- **Mac app: "Neuen Schlüssel erzeugen …"** in the iPad menu locks out every iPad
+  paired so far.
+- **Mac app: "Präsentation neu laden" (Cmd+R).** Brings talk, speaker view and
+  iPads to a freshly exported file together and stays on the slide. The status
+  line says when the file has changed. Drawings stay; only a deck built with an
+  earlier version loses them with a new export, and then the app asks first.
+
+### Fixed: typesetting
+
+- **`height: 1fr` takes the rest of the slide after a `#pause`, inside `anim`, in a
+  card and in a column.** In the browser it took the height of the whole slide
+  and ran over the lower edge. Two of them share the room; before, the first
+  collapsed.
+- **A slide title of two or more lines has room.** The themes counted on one
+  line, so the second stood under the body or outside the bar, in all of them
+  but `plain`, and `overflow` said nothing. The extra height is measured and
+  added; a title of one line stands exactly where it stood. A deck with a
+  header function of its own is left alone.
+- **Formulas survive in speaker notes.** `Show $x^2 + 1$` reached the speaker
+  as "Show  + 1"; now it reads `x²+1`, with `(a+b)/(2 c)`, `√(x+1)`, `x₁`, sums,
+  matrices and cases on one line. A note that is only a formula builds. A slide
+  title with a formula names itself the same way in the overview.
+- `kontur` keeps formulas, quotation marks and line breaks in the title of the
+  talk and of a section.
+- A long title on the title and section slides of `default` and `riso` wraps
+  instead of running off the right edge.
+- **A long title of the talk makes itself smaller.** It ran into the authors or
+  off the slide in most themes; now its size is reduced, down to about half,
+  until title and subtitle fit above the authors. A title that had room stands
+  exactly where it stood.
+- `skizze` lays its tape under every line of a title, and no wider than the
+  slide.
+- `room: (clock: (step: duration(seconds: 5)))` is accepted, as the message
+  that refused it advised.
+- `model(width: 50%)` is half as wide in the browser, not a quarter; so is
+  `textbox(width: 50%, height: 1fr)`, in the browser and on paper.
+- **A text written into a `textbox` reads on paper as it does in the talk:** long
+  words in headings and lists wrap instead of being cut off, a hyphen breaks
+  first, and items from 10 on have room for their number, in the talk too. A line
+  with sixty words in bold no longer stops the build.
+- Printed from a narrow browser window, a `model` no longer lies over its still
+  image.
+- `side-by-side(equal: true)` no longer pushes text above a card up into the
+  title bar. The card takes the height that is left.
+- `stagger` and `cue` dropped text that stood beside the list items. They now
+  stop and say so. Items from a `#for` between other items count as items.
+- `geogebra(codebase: ..)` fetches GeoGebra's module from there too, not only
+  `deployggb.js`. The copy is laid out as `deployggb.js` and
+  `HTML5/5.0/web3d/`; a copy of `deployggb.js` alone used to load the rest from
+  the network and now stays empty.
+- A `model` in small units (metres of a circuit board, say) keeps its points:
+  coordinates are rounded relative to the camera, not to three places.
+- Numbered lists keep their start value and their `numbering` in `stagger` and
+  `cue`, `reversed` included; `cue` had turned them into bullets.
+- `cue`, `cue-layer` and `scene-layer` take a label as a name, like `scene` and
+  `stagger-layer`.
+- `slide()` refuses a third piece of content instead of dropping it.
+- A leading slash stays in `assets: (cdn: "/static")` and in `codebase`.
+- `embed(html: ..)` and `model` build under a font list with `covers`.
+- **`bundle` with `pages: "step"` holds with reveals and gaps in `alternatives` and
+  `build`.** It warned that it did not converge, and the element never appeared in
+  the HTML. That HTML is now the one a build of its own gives.
+- `speaker-view: (modules: ..)` accepts `solution`.
+- `margin: (.., rest: ..)` works, and an unknown side is named.
+- `video(radius: 1em)` builds, and a radius that is no length is named.
+
+### Fixed: talk and speaker view
+
+- The note keeps its scroll position on a step and with `A+`, and no longer cuts
+  words in half.
+- **Freeze, page on, page back, thaw: the hall lands where the speaker view
+  stands.** It went to the last step that differed from its own and could show
+  a solution early. A speaker view reloaded while frozen now returns to the
+  step it had prepared instead of the one in the hall, and a frozen talk window
+  that pages itself no longer jumps away on thawing.
+- **Named `cue()` points survive a reload of either window.** The talk window
+  keeps what it shows, also without a speaker view, and a speaker view gets the
+  order back; before, the points were gone and the next digit pulled the hall
+  back. Work done across two cue slides while frozen arrives complete.
+- **A video starts by itself once, when it comes into view.** Every further
+  step restarted one that had ended or had been stopped with `k`, and one with
+  a later `at` was already running, unseen. Covered up again it stops. A start
+  the browser refuses, as with sound right after loading, is tried again on the
+  next key.
+- **A black hall is a silent hall.** Paging behind the black started the next
+  slide's video with its sound, going light again resumed the video of the
+  slide left behind, and autoplay audio or YouTube never started. All of them
+  now wait for the light, videos with `ends-at` included. A video no longer
+  stays stopped after the black because a clock was set or the hall was frozen
+  meanwhile.
+- **The class clock.** Pinned, it comes back pinned, in its place and size,
+  after a reload of the talk window, instead of covering the hall; moved or
+  resized, it stays there when a speaker view reloads or a second one sends
+  something; lengthened after it ran out, it rings again. A cue digit, a swipe
+  or the overview end the full-screen clock and start the elapsed time as the
+  arrow keys do: every change of step from the speaker view counts.
+- **A second speaker view, such as an iPad beside the Mac, gets the drawings and
+  text boxes that are already there.** The answer to the other view's greeting
+  reached it first, and it never asked for them.
+- **Digits and sound keys work after a click into an embedded frame**, and so
+  do `⇧T`, `D` and `,` in the speaker view. A key held down there is passed on
+  as held down.
+- **Overview and preview show an oversized slide as the hall does**, with its
+  title band and moved to what the step reveals.
+- A frozen talk window keeps the old text of a `textbox` across a reload.
+- Safari: an arrow key held down for a hundred steps no longer breaks off with
+  a SecurityError; the address catches up a moment later.
+- **Links open.** In anything a step had revealed, a click on a link turned the
+  slide instead of following it, and on a touch screen a tap did so on every
+  link. In the overview a click still jumps to the slide.
+- **A `morph` lands on its target while the camera or the canvas moves.** It
+  flew to where the target stood before the move, up to 250 pixels off, and
+  jumped. The flight now takes at least as long as the move, and a flight paged
+  back halfway brings the camera back with it.
+- **Zoomed in, an element beside a flying `morph` keeps its size and place.**
+  It shrank to a third for the length of the flight.
+- **An embedded frame keeps its size on a slide with a `camera()`**, instead of
+  growing by the zoom a second time when the window is measured again, and is no
+  longer cut off on an oversized slide.
+- **`flip` and `cube` paged back quickly no longer leave the elements at the
+  edge of the slide.** Positions were read off the turning slide; the camera
+  entering such a slide aimed beside its `pin` for the same reason.
+- A slide change paged back halfway lets the slide being left run back instead
+  of dropping it at once, and of two quick changes the first no longer takes
+  the stacking order and the perspective away from the second.
+- **A jump ahead on one slide sends GeoGebra, Desmos and `model()` every job in
+  between**, as paging there does, not only the last. The movements of the steps
+  skipped are over by then and stand at their end.
+- **Shortcuts with Cmd, Ctrl or Alt belong to the browser.** Cmd+R set the
+  elapsed time to zero, Cmd+B blacked out the hall, and Cmd+C in an embedded
+  frame did not copy. The one exception is Cmd+Z or Ctrl+Z in the speaker view,
+  which takes back a stroke like `z`.
+- An embedded page can no longer change another applet in the hall by reporting
+  under its name.
+- **Drawing in the speaker view.** A palm beside the pen no longer zigzags into
+  the stroke, and the pen takes over from a finger; the eraser hits a quickly
+  drawn line between its points; after `x` and a reload of either window `z`
+  brings the drawing back in both; after a click on pen, pointer or eraser the
+  arrow keys page again; the pointer dot no longer stays in the hall when `m`
+  is pressed while the mouse moves.
+- The overview shows the points of a `cue()` that have not been named yet.
+
+### Fixed: embeds and examples
+
+- **A value set on a step holds, even while the tween of the step before still
+  runs.** Paging on during a `ggb-tween` or `dsm-tween` let the next frame of
+  the movement write over what the new step had just set: `a` stood at 3, the
+  end of step 2, instead of at the 0 of step 3, until one more keypress. The new
+  value now takes over, whether it comes from `ggb-set`, `ggb-run`, `dsm-set` or
+  `dsm-expr`, and an expression taken away with `dsm-remove` no longer comes
+  back. A tween the new step does not touch still runs to its end.
+- **`m.time` of a `model` starts over when the slide is entered again**, together
+  with `m.run`. It used to carry on from where it had been left.
+- **Applet and bullets on the same step in the example decks.** In `geogebra` and
+  on the two bridged slides of `tour` the jobs came one step before the bullet
+  that names them, since automatic reveals start on step 2; in "Drawing instead
+  of jumping" the first stroke was never seen at all.
+- **The lamp in the `tour` deck answers again.** The frame said hello once, before
+  a deck of that size was listening, and got no jobs for the rest of the talk. It
+  now repeats the call until the runtime has marked the frame `data-live`; the
+  board in `theme-night` does the same, and both manuals show that pattern for
+  documents of your own.
+
+### Fixed: Mac and iPad app
+
+- **Mac app: an embedded web page could run script in the talk** and read files
+  next to the deck through it. The bridge now listens to the deck's own main
+  frame only and serialises every message anew. The iPad app checks the sender
+  too.
+- **Mac app: embedded pages opened other programs and web pages without a
+  click.** Windows need a click or a key now, and only `http`, `https` and
+  `mailto` addresses leave the app.
+- **Mac and iPad app: a link to a file next to the deck replaced the speaker
+  view**, with no way back. It opens in its own program (in Safari on the iPad);
+  scripts, configuration profiles and unknown files are shown in the Finder
+  instead of being run. `mailto:` links work.
+- **iPad: after a new export the iPad showed a different deck than the hall** and
+  steered nothing. It gets what the talk shows, reloads itself once when the
+  counts differ, and says so if that does not help.
+- **iPad: what was written while the connection was down is sent afterwards**
+  instead of being lost, without reloading the page, even after the Mac app was
+  restarted: it then waits until its class is chosen. The speaker view stays on
+  screen meanwhile.
+- **Mac app: opening a file twice** brings its window to the front.
+- **Mac app: the server for the iPad gives out only what a slide can embed.** A
+  `json` or `pdf` beside the deck needs to be named in it, `csv` and the files of
+  the classes are never given out, and without the key there is nothing at all.
+- **iPad: a connection that hung while opening was never reported or retried.**
+  The notice appears after two seconds, a new attempt starts after about four.
+- **iPad: a large video held up the Mac app and stayed in its memory.** Files
+  are sent in pieces off the main thread.
+- **Mac app: a hidden presentation came back on its own** when the screens
+  changed. It stays hidden until a screen is picked.
+- **Mac app: a file that is not a typstage deck covered the projector** without a
+  way to close it. It opens as an ordinary window on the Mac.
+- **Mac app: the hidden talk stayed dead after its web process crashed.** It
+  reloads on the same slide.
+- **Mac app: a deck in a hidden folder or behind a symbolic link** reaches the
+  iPad, and the latter opens at all.
+- **Mac app: a `Range` request with an enormous start crashed the app.**
+- The app's README no longer links to a download that does not exist yet.
+
+### Documentation
+
+- Both manuals describe the nine classroom themes, `class:` and the subject
+  colours, and `subject-accents`, `subject-names`, `subject-line` and
+  `class-accent` are in the API reference. `header` and `footer` as functions,
+  `derive` and `math-font` are described where a theme is changed.
+- Step numbers put right: bullets beside an applet start on step 2, the first
+  GeoGebra example of the German manual has its tweens on steps 3 to 5, and an
+  element inside another waits for the outer one, a `morph` included.
+- The address of a step is `#slide-3-2` everywhere, a tap pages back in the left
+  quarter only, and the English manual links to the English example page.
+- The README names every export and carries no counts that go stale.
+
+- Both manuals have chapters on writing on slides and on classes and the lesson as
+  PDF, and show the speaker view in pictures.
+- Both manuals have a chapter on collecting values, with three lessons as examples,
+  and a section on pen colours.
+- Both manuals describe the new speaker view, writing notes, model solutions, and
+  which file to hand out.
+
+### Internal
+
+- The HTML carries the runtime without its comments, about 500 KB instead of 850.
+- New checks for typesetting, the speaker view, classes, areas, gaps,
+  values and paper; `CONTRIBUTING.md` lists them all. The manuals are held against
+  the package, and `app/pruefe.sh` drives the Mac app without a visible window
+  before every release.
+- The checks run in two jobs side by side, and with Typst 0.15.1 everywhere.
+
 ## [0.5.1] — unreleased
 
 ### Added

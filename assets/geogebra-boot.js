@@ -1,9 +1,10 @@
 
 (function(){
-var api=null,base=null,live=false,q=[],busy=false,pending=null,running={};
+var api=null,base=null,live=false,q=[],busy=false,pending=null,running={},ziele={};
 function tween(w){
  var from0=w.from==null?api.getValue(w.name):w.from,dur=w.duration||600,t0=null;
  if(running[w.name])cancelAnimationFrame(running[w.name]);
+ ziele[w.name]=w.to;
  if(w.from!=null)api.setValue(w.name,w.from);
  function frame(now){
   if(t0===null)t0=now;
@@ -15,6 +16,7 @@ function tween(w){
  running[w.name]=requestAnimationFrame(frame);
 }
 function stopTweens(){for(var n in running)cancelAnimationFrame(running[n]);running={};}
+function lasse(n){if(running[n])cancelAnimationFrame(running[n]);delete running[n];}
 function apply(j,sofort){
  var bad=[];
  if(j.set)for(var k in j.set)api.setValue(k,j.set[k]);
@@ -40,6 +42,7 @@ function apply(j,sofort){
    if(t.coords)api.setCoords(o,t.coords[0],t.coords[1]);}}
  if(j.anim){var a=j.anim,i;
   for(i=0;i<a.objects.length;i++){
+   if(a.playing!==false)lasse(a.objects[i]);
    if(a.speed!=null)api.setAnimationSpeed(a.objects[i],a.speed);
    api.setAnimating(a.objects[i],a.playing!==false);}
   for(i=0;i<(a.trace||[]).length;i++)api.setTrace(a.trace[i],true);
@@ -47,7 +50,30 @@ function apply(j,sofort){
  if(j.tween){if(sofort)api.setValue(j.tween.name,j.tween.to);else tween(j.tween);}
  if(bad.length)try{parent.postMessage({typstage:1,failed:bad,who:__ID__},"*");}catch(e){}
 }
-function play(jobs,sofort){for(var i=0;i<(jobs||[]).length;i++)apply(jobs[i],sofort);}
+// Setzt ein Schritt einen Wert, den der Tween des vorigen noch fährt, dann gilt
+// der neue: sonst schrieb das nächste Bild ihn wieder über, und `a` stand auf
+// Schritt 3 beim Ziel von Schritt 2 statt bei der dort gesetzten 0. Verglichen
+// wird erst nach allen Aufträgen, denn offene Aufträge kommen auf jedem Schritt
+// wieder, auch der Endwert des Tweens selbst -- steht am Ende der, läuft die
+// Bewegung weiter, statt mitten auf dem Weg ans Ziel zu springen.
+function play(jobs,sofort){
+ var vor={};
+ for(var n in running)vor[n]={lauf:running[n],wert:api.getValue(n)};
+ for(var i=0;i<(jobs||[]).length;i++)apply(jobs[i],sofort);
+ for(var n in vor){
+  if(running[n]!==vor[n].lauf)continue;
+  var v=api.getValue(n);
+  if(v!==vor[n].wert&&v!==ziele[n])lasse(n);
+ }
+}
+// Die ersten `vorab` Aufträge gehören übersprungenen Schritten. Deren Tweens
+// sind vorbei, bevor der letzte Schritt beginnt, und gehen deshalb gleich ans
+// Ziel; in einem Zug gestartet, überschrieben sie sonst, was er setzt.
+function spiele(m){
+ var n=m.vorab||0,j=m.jobs||[];
+ if(n)play(j.slice(0,n),true);
+ play(j.slice(n),false);
+}
 // ── Mirroring, the second route from the speaker view ─────────────────────
 //
 // In pointer mode the speaker operates the applet in front of them, not the
@@ -188,7 +214,7 @@ function run(m){
    try{api.setRepaintingActive(true);}catch(e){}
    busy=false;var n=pending;pending=null;if(n)run(n);});
   return;}
- play(m.jobs,false);
+ spiele(m);
 }
 addEventListener("message",function(e){run(e.data);});
 
