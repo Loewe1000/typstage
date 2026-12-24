@@ -6163,6 +6163,7 @@
     }
     if (ST.k && ST.k !== "?") KL.letzte = ST.k;
     if (SL && SL.st !== st) slBeenden();
+    if (CSV && CSV.st !== st) csvBeenden();
     ST = st;
     // Was dort nach dem Sichern noch fertig wurde.
     if (vorher.neu && vorher.k !== st.k) dokSchreiben(vorher);
@@ -6329,7 +6330,7 @@
     if (Date.now() - PUNKT_ZULETZT < 2000
         && ST.liste.some(function (s) { return !s.fertig; })) return;
     var war = KL.z;
-    slBeenden();
+    saEnde();
     KL.z = "laedt";
     dokSchreiben(ST).then(function (f) {
       // Nicht gesichert: lieber stehen lassen als verlieren. Die naechste
@@ -6441,7 +6442,7 @@
     if (k === ST.k) { klBestaetigen(); return Promise.resolve({ ok: true }); }
     var war = KL.z, alt = ST;
     zugAus();
-    slBeenden();
+    saEnde();
     KL.z = "laedt";
     function zurueck(f) { KL.z = war; klassenstandSenden(); return { fehler: f }; }
     return dokSchreiben(alt).then(function (f) {
@@ -6539,7 +6540,7 @@
     var war = KL.z, alt = ST, dok = dokLeer(alt.k, KL.name);
     dok.rev = 1;
     zugAus();
-    slBeenden();
+    saEnde();
     KL.z = "laedt";
     return dokSchreiben(alt).then(function () {
       if (war === "fest") return ablage("leere", alt.k, dok);
@@ -6560,7 +6561,7 @@
   // Bis zum naechsten Leeren oder Wechsel. Was seither dazukam, bleibt.
   function klZurueck() {
     if (!RUECK || KL.z === "laedt") return Promise.resolve({ fehler: "nichts" });
-    slBeenden();
+    saEnde();
     var st = RUECK.st, jetzig = dokAbschrift(ST, 1), ersetzt = RUECK.ersetzt;
     zugAus();
     RUECK = null;
@@ -6630,7 +6631,7 @@
                       striche: a.doc ? a.doc.striche.length : 0 });
       }
       // Erst jetzt steht fest, dass geladen wird: Bis hierher wurde weiter gesammelt.
-      return (slBeenden() ? dokSchreiben(alt) : Promise.resolve()).then(function (f) { return f && k !== alt.k ? { fehler: f } : k ? ablage(a.doc || a.fehler ? "leere" : "schreib", k, d) : { ok: 1 }; }).then(function (b) {
+      return (saEnde() ? dokSchreiben(alt) : Promise.resolve()).then(function (f) { return f && k !== alt.k ? { fehler: f } : k ? ablage(a.doc || a.fehler ? "leere" : "schreib", k, d) : { ok: 1 }; }).then(function (b) {
         if (!b.ok) { ablageMelden(b.fehler || "rechte"); return halt({ fehler: b.fehler || "rechte" }); }
         delete KL.fehler[k];
         if (k) klListeMerken(k, n.name);
@@ -7135,6 +7136,7 @@
   function appNimm(art, daten) {
     if (art === "abgabe") return slNimm(daten);
     if (art === "lage") return slLage(daten);
+    if (art === "datei") return csvNimm(daten);
     if (art !== "druck") throw new Error("unknown: " + art);
     if (!NUR_DRUCK) throw new Error("only with #druck");
     var p = dokLesen((daten || {}).doc);
@@ -9559,7 +9561,7 @@
   // Frist: links Abbrechen, rechts die Tat beim Namen.
   // Sie gilt der Klasse und der Tafel, fuer die gefragt wurde (`blattMalen`).
   function frageOrt() { return [ST.k, KL.nr, TAFEL].join(); }
-  function frage(satz, ja, tun) {
+  function frage(satz, ja, tun, nein, sonst) {
     var f = { ja: ja, ort: frageOrt() };
     FRAGE = f;
     if (!BLATT_NAME) { blattOeffnen("frage"); FRAGE = f; blattTitel(); }
@@ -9567,7 +9569,7 @@
     o.textContent = "";
     bau("p", "", o).textContent = satz;
     var r = bau("div", "", o);
-    blattTaste(r, pw("cancel"), frageZu).dataset.rahmen = "1";
+    blattTaste(r, nein || pw("cancel"), function () { frageZu(); if (sonst) sonst(); }).dataset.rahmen = "1";
     blattTaste(r, gross(ja), function () { frageZu(); tun(); }).dataset.t = "ja";
     o.hidden = false; BLATT.tsLeib.hidden = true;
     RUHE = Date.now() + 400;
@@ -13460,7 +13462,7 @@
   // `sammlungen`, das letzte Wort hat die Buehne:
   //
   //   {r, von, gezeigt, heute, ansicht: {prozent, gerade, bis}, phase,
-  //    eintraege: {<Kennung>: {r, von, nr, g, q, ger, ab, roh, w, st, weg}}}
+  //    eintraege: {<Kennung>: {r, von, nr, g, q, zn, ger, ab, roh, w, st, weg}}}
   //
   // `roh` ist, was getippt wurde, `w` die Zahl dazu; die rechnet immer der aus,
   // der sie bekommt. Ein Pult schickt nur, was sich aendert, und malt erst, wenn
@@ -13752,7 +13754,8 @@
     e.nr = e.nr > 0 && isFinite(e.nr) ? Math.round(e.nr) : 1;
     if (!nameGut(e.g)) delete e.g;
     // Was fehlt, bleibt weg: Lesen allein soll an einer Datei nichts aendern.
-    if (e.q !== undefined && e.q !== "app") e.q = "hand";
+    if (e.q !== undefined && e.q !== "app" && e.q !== "csv") e.q = "hand";
+    if (!/^[a-z0-9]{6}-[0-9]{1,9}$/.test(e.zn)) delete e.zn;
     if (e.st !== undefined && e.st !== "aus") e.st = "ok";
     if (e.weg !== true) delete e.weg;
     if (typeof e.ger !== "string") delete e.ger;
@@ -13773,8 +13776,11 @@
     if (typeof s.seit !== "string") delete s.seit;
     s.eintraege = verzeichnis(s.eintraege);
     for (var n in s.eintraege) daEintragPruefen(s.eintraege[n]);
-    // Geleertes bleibt als Kennung stehen, damit ein altes iPad es nicht
-    // zurueckbringt; die aeltesten davon gehen, wenn es zu viele werden.
+    return daStutzen(s);
+  }
+  // Geleertes bleibt als Kennung stehen, damit ein altes iPad es nicht
+  // zurueckbringt; die aeltesten davon gehen, wenn es zu viele werden.
+  function daStutzen(s) {
     var alle = Object.keys(s.eintraege);
     if (alle.length > 2 * DA_MAX) alle.filter(function (n) { return s.eintraege[n].weg; })
       .sort(function (a, b) { return s.eintraege[a].nr - s.eintraege[b].nr; })
@@ -13819,6 +13825,7 @@
     var def = DA_DEF[name], alle = st.dok.sammlungen, s = alle[name], neu;
     if (!def || !w || typeof w !== "object") return null;
     m = m || {};
+    csvStill(name);
     // Zeigen beendet das Sammeln, auch fuer das, was gerade unterwegs ist.
     // Auch eines, auf dessen Oeffnen die App noch nicht geantwortet hat.
     if (e == null && w.gezeigt === true) {
@@ -13834,10 +13841,14 @@
         for (var n in s.eintraege) {
           var x = s.eintraege[n];
           neu.eintraege[n] = x.weg ? x : Object.assign({}, x, { roh: {}, w: {}, st: "ok", weg: true, r: (+x.r || 0) + 1, von: FENSTER });
+          // Auch von Hand Geloeschtes liest eine Datei danach wieder ein.
+          delete neu.eintraege[n].zn;
           slLeer(neu.eintraege[n], s);
         }
+        daStutzen(neu);
         neu.gezeigt = false;
         if (neu.ansicht) neu.ansicht = daAnsicht(neu.ansicht, { bis: null });
+        if (CSV && CSV.st === st && CSV.id === name) csvBeenden(dw("csvCleared"));
       } else if (w.zurueck) {
         var sack = (st.sack || {})[name];
         if (!sack) return null;
@@ -14270,17 +14281,17 @@
   }
 
   // Die Sammlung, um die es geht: die der Folie, sonst die, fuer die gerade
-  // iPads eingeladen sind.
-  function saDran() { return saName() || (slDa() || {}).id || ""; }
+  // iPads eingeladen sind oder eine Datei gelesen wird.
+  function saDran() { var c = csvLage(); return saName() || (slDa() || {}).id || c.lauf && DA_DEF[c.id] && c.id || ""; }
   // "Werte" und "Ergebnis" in der Leiste. Der Stand bleibt auch auf anderen Folien
   // und an der Tafel stehen, solange gesammelt wird.
   function werteStand() {
     if (!DA.length) { knopfStand("werte", { aus: 1 }); knopfStand("ergebnis", { aus: 1 }); return; }
-    var name = saDran(), L = name ? saLage(name) : null, S = slDa(name || null), hier = saName(), def = L && L.def;
+    var name = saDran(), L = name ? saLage(name) : null, S = slDa(name || null), C = csvDa(name), hier = saName(), def = L && L.def;
     var auf = L && (L.auffall || !!S && Object.keys(S.neu).concat(Object.keys(S.nein)).length > 0);
     var gruppen = def && def.g && !def.m, voll = L && daVoll(L.s);
-    knopfStand("werte", { aus: !L, an: SA_AUF, zeichen: S ? "tablet" : "tab",
-      zahl: L && (L.zahl || S) ? (gruppen ? L.fertig + "/" + L.heute : L.zahl || "0") + (auf ? " !" : "") : "" });
+    knopfStand("werte", { aus: !L, an: SA_AUF, zeichen: S ? "tablet" : C ? C.stoer ? "warn" : "pdf" : "tab",
+      zahl: L && (L.zahl || S || C) ? (gruppen ? L.fertig + "/" + L.heute : L.zahl || "0") + (auf ? " !" : "") : "" });
     ELN.k.werte.toggleAttribute("data-ipads", !!S);
     knopfStand("ergebnis", { aus: !hier || saOhneLeitung() || !voll && !L.gezeigt, an: !!hier && L.gezeigt,
       saal: !!hier && saImSaal(hier) && !SCHWARZ,
@@ -14335,6 +14346,8 @@
   function saWeg() {
     if (!saFertig()) hint(dw("refused", SA.t, SA.fehler));
     SA_AUF = false; SA.t = null; SA.fehler = ""; SA_SATZ = "";
+    // Bei zwei Sammlungen stand dort die Wahl; das naechste Blatt braucht ihn wieder.
+    BLATT.tsTitel.hidden = false;
     if (SA_T) SA_T.kopf.remove();
     SA_T = null;
     ELN.werte.textContent = "";
@@ -14483,7 +14496,8 @@
       else los();
     }
     // Es laeuft immer nur eine Sammlung, vielleicht die andere dieser Folie.
-    if (S) frage(dw("askEnd"), dw("end"), S.id === name ? function () { slWunsch("beende", { id: name }); } : auf); else auf();
+    if (S) frage(dw("askEnd"), dw("end"), S.id === name ? function () { slWunsch("beende", { id: name }); } : auf);
+    else if (csvDa(name)) frage(dw("csvAsk"), dw("end"), auf); else auf();
   }
   function saDetails() { if (saFertig()) { SA.det = SA.det ? 0 : 1; saMalen(); } }
 
@@ -14594,7 +14608,8 @@
       if (n < L.heute && weg.length) frage(dw("askFewer", daGruppe(def, weg[weg.length - 1].name)), dw("exclude"), function () { saBitte(name, { heute: n }); });
       else saBitte(name, { heute: n });
     });
-    function zeile(t, zeichen, text, tun, o) { blattZeile(b, zeichen, text, tun, o).dataset.t = t; }
+    function zeile(t, zeichen, text, tun, o) { var k = blattZeile(b, zeichen, text, tun, o); k.dataset.t = t; return k; }
+    csvBauen(b, name, zeile);
     if (gerade) {
       var ger = function () { return (lage().s.ansicht || {}).gerade === true; };
       zeile("gerade", "regler", dw("line"), ansicht(function () { return { gerade: !ger() }; }), { an: ger, da: frei });
@@ -14675,10 +14690,11 @@
   }
   // Der eine Satz: erst, was nicht stimmt, sonst, wo die Klasse gerade steht.
   function saSatz(L, S, F) {
-    var def = L.def, x = SA_T.jetzt, geht = slGeht(def) && !!KL.app && F !== "alt", n = L.l.filter(function (y) { return !y.leer; }).length, fehlt, nein;
+    var def = L.def, x = SA_T.jetzt, C = csvSagt(SA.name), geht = slGeht(def) && !!KL.app && F !== "alt", n = L.l.filter(function (y) { return !y.leer; }).length, fehlt, nein;
     if (SA.fehler) return "! " + SA.fehler;
     if (SA_SATZ) return SA_SATZ;
     if (saOhneLeitung()) return "! " + gross(dw("lost"));
+    if (C && C.stoer) return "! " + C.satz;
     if (F === "netz" || S && /^(netz|port)$/.test(S.warnung)) return "! " + dw("noNet");
     if (S && S.warnung === "umzug") return "! " + dw("moved");
     if (S && S.karte && SCHWARZ) return dw("black");
@@ -14689,6 +14705,7 @@
       if (nein || x.notiz && (x.fremd || x.rest || x.voll && (def.s == null || saSumme(def, x.z) === def.s)))
         return "! " + saWer(def, x) + ": " + (nein || x.notiz);
     }
+    if (C && C.satz) return C.satz + (C.voll ? "" : " " + dw(L.gezeigt ? "sShown" : "sHidden"));
     if (SA_T.zaehlen) {
       fehlt = saSumme(def, L.l[0].z);
       return (fehlt === 1 ? dw("sVoteOne") : dw("sVotes", daText(fehlt, def.k))) + " " + dw(L.gezeigt ? "sShown" : "sHidden");
@@ -14719,6 +14736,9 @@
     T.zeile = T.feld = null;
     var reihen = T.f ? def.f.map(function (f, j) { T.z.e = T["r" + j]; return T["r" + j] = saZeile(T, def, S, l[0], j); })
       : l.concat(neu || []).map(function (x, j) { return saZeile(T, def, S, x, j); });
+    // Wer unten steht, sieht auch die naechste Zeile der Datei.
+    var o = T.liste, mit = !SA.tipp && !SA.det && csvDa(SA.name) && T.leib.children.length && reihen.length > T.leib.children.length
+      && o.scrollTop + o.clientHeight > o.scrollHeight - 4;
     for (i = 0; i < reihen.length; i++) if (T.leib.children[i] !== reihen[i]) T.leib.insertBefore(reihen[i], T.leib.children[i] || null);
     while (T.leib.children.length > reihen.length) { delete T.z[T.leib.lastChild.dataset.id]; T.leib.lastChild.remove(); }
     // Kopf und Satz
@@ -14755,6 +14775,7 @@
     knopfStand("w-qr", { an: !!S && !!S.karte && !!S.qr, saal: !!S && !!S.karte && !!S.qr && !SCHWARZ, aus: !S || !S.qr || saOhneLeitung() });
     knopfStand("w-details", { an: SA.det });
     saRollen(T);
+    if (mit) o.scrollTop = o.scrollHeight;
   }
   function saPadMalen(T, def, S, zu) {
     var x = T.jetzt, f = def.f[SA.j], fremd = x && x.fremd, z = def.f.map(function (y, j) {
@@ -14903,7 +14924,7 @@
   function saNachSchritt(neueFolie) {
     if (!SA_AUF || !neueFolie) return;
     var l = saHier();
-    if (l.indexOf(SA.name) < 0 && (l.length || !slDa(SA.name))) blattZu(); else { saFertig(); saMalen(); }
+    if (l.indexOf(SA.name) < 0 && (l.length || !slDa(SA.name) && !csvDa(SA.name))) blattZu(); else { saFertig(); saMalen(); }
   }
   KLASSE.horch(function () {
     if (ROLLE !== "speaker" || !gebaut || !DA.length) return;
@@ -15053,6 +15074,8 @@
     if (ROLLE === "speaker" || !APP || !slGeht(def) || KL.z !== "fest" && KL.z !== "ohne") return false;
     if (SL && SL.id === name && SL.st === ST && !neu) { slKarte(true); return true; }
     slBeenden();
+    if (CSV && CSV.id === name) csvBeenden();
+    csvStill(name);
     var S = SL = { id: name, k: ST.k, st: ST, lauf: "", seit: seit || zeitStempel(), nein: {}, neu: {},
       da: 0, belegt: [], adressen: [], i: 0, qr: null, code: "", warnung: "", weitergeben: 0, karte: 0, stufe: 0, voll: [], gemeldet: {} };
     SL_FEHLT = null;
@@ -15261,6 +15284,7 @@
     return slTun(tu, d);
   }
   function slTun(tu, d) {
+    if (/^csv:/.test(tu)) return csvTun(tu.slice(4), d);
     if (tu === "oeffne") return slOeffnen(d.id, !!d.neu);
     if (!SL || !SL.lauf || d.id != null && d.id !== SL.id) return false;
     var S = SL;
@@ -15308,6 +15332,7 @@
       da: S.da, belegt: S.belegt, weitergeben: S.weitergeben, seit: S.seit, warnung: S.warnung, nein: S.nein, neu: S.neu, stufe: S.stufe }
       : { id: null, oeffnet: S ? S.id : null, fehlt: SL_FEHLT };
     o.k = ST.k;
+    o.csv = csvDraht();
     var t = JSON.stringify(o);
     if (t === SL_GESENDET && !immer) return;
     SL_LAGE = kopie(o);
@@ -15325,6 +15350,7 @@
     // Zwei Sammlungen auf einer Folie: Gemeint ist die, fuer die jetzt gesammelt wird.
     if (d.id && d.id !== war && !SA_AUF) SA_LETZT = d.id;
     slNeu();
+    csvFragen();
   });
   function slNeu() {
     if (!FROST || ROLLE === "speaker") slMalen();
@@ -15399,6 +15425,444 @@
   function slNein(def, id) {
     var S = slDa(SA.name), l = S && S.nein[id];
     return l ? dw("wanted") + " " + l.map(function (r) { return String(r).replace(/[.,]/, def.k); }).join(" \u00b7 ") : "";
+  }
+
+  // ── Werte aus einer CSV-Datei ──────────────────────────────────────────────
+  //
+  // Nur mit der Mac-App: Dort waehlt man die Datei, die App sieht im Takt nach und
+  // reicht ihren Text ueber `typstage.app.nimm`. Was darin zu welchem Feld gehoert
+  // und was eine Zahl ist, entscheidet die Buehne; geraten wird nie still. Fuer die
+  // Eintraege, die aus ihr kamen, ist die Datei die Wahrheit. Was von Hand oder vom
+  // iPad kam, bleibt.
+  //
+  //   CSV        was hier gerade gelesen wird, nur auf der Buehne, sonst null
+  //   CSV_ENDE   was danach noch zu sagen ist: {id, k, satz, stoer}
+  //
+  // An die Pulte geht beides mit der `sammellage` (`csvDraht`). Ein Eintrag aus einer
+  // Datei traegt `q: "csv"` und `zn`: aus welcher Datei und Zeile.
+  var CSV = null, CSV_ENDE = null, CSV_TAKT = 5;
+  var CSV_FRUEH = null;        // eine Antwort steht aus: Text, der schon vor ihr kam
+
+  function csvRuf(was, o) {
+    try {
+      return Promise.resolve(APP.postMessage(Object.assign({ tu: "datei", was: was }, o)))
+        .then(function (a) { return a || {}; }, function () { return { fehler: "alt" }; });
+    } catch (x) { return Promise.resolve({ fehler: "alt" }); }
+  }
+  // Die gemerkten Dateien je Sammlung; eine aeltere App nennt keine.
+  function csvDateien() { return APP_START && APP_START.dateien; }
+  // Alles Einsammeln zu Ende: Die Klasse wechselt.
+  function saEnde() { var a = slBeenden(), b = csvBeenden(); return a || b; }
+
+  // ── Lesen ──
+  function csvKlar(t, genau) { t = t.trim().replace(/^'(?=[=+\-@])/, "").normalize("NFKC").replace(/\s+/g, ""); return genau ? t : t.toLowerCase(); }
+  // Der Text einer Zahl, wie ihn `daZahl` nimmt, sonst null. Feiner als sechs
+  // Stellen geht nicht; was dabei sichtlich anders wuerde, gilt als unlesbar.
+  function csvZahl(t) {
+    t = t.trim();
+    if (daZahl(t) !== null) return t;
+    if (!/^[+\-\u2212]?(\d+([.,]\d*)?|[.,]\d+)(e[+\-\u2212]?\d+)?$/i.test(t)) return null;
+    var x = Number(t.replace(",", ".").replace(/\u2212/g, "-")), y = Math.abs(x) < 1e9 ? x.toFixed(6).replace(/\.?0+$/, "") : "";
+    return daZahl(y) === null || Math.abs(y - x) > Math.abs(x) / 1000 ? null : y;
+  }
+  // Womit die Zahl ihr Dezimalzeichen verraet, sonst "". "1.234" kann beides sein.
+  function csvBeleg(t) {
+    var m = /^[+\-\u2212]?(\d*)([.,])(\d*)(e.*)?$/i.exec(t = t.trim());
+    if (m) return !m[4] && /^[1-9]\d{0,2}$/.test(m[1]) && m[3].length === 3 ? "" : m[2];
+    m = /^[+\-\u2212]?\d{1,3}(?:([.,])\d{3})+([.,])\d+$/.exec(t);
+    return !m ? "" : m[1] !== m[2] ? m[2] : m[2] === "." ? "," : ".";
+  }
+  function csvTrenner(zeile) {
+    zeile = zeile.replace(/"[^"]*"/g, "");
+    return ["\t", ";", ","].filter(function (t) { return zeile.indexOf(t) >= 0; })[0] || null;
+  }
+  // Zeilen aus Zellen, mit der Zeilennummer der Datei. Ein Anfuehrungszeichen zaehlt nur
+  // am Anfang einer Zelle; geht eines nie zu, war es keines.
+  function csvTeilen(text, t, von, ohne) {
+    var aus = [], zeile = [], zelle = "", nr = von, ab = von, in_ = false;
+    function zelleZu() { zeile.push(zelle); zelle = ""; }
+    function zeileZu() { zelleZu(); aus.push({ nr: ab, z: zeile, leer: zeile.length < 2 && !zeile[0].trim() }); zeile = []; }
+    for (var i = 0; i < text.length; i++) {
+      var c = text[i];
+      if (in_) {
+        if (c === '"') { if (text[i + 1] === '"') { zelle += c; i++; } else in_ = false; }
+        else { zelle += c; if (c === "\n") nr++; }
+      } else if (c === '"' && !ohne && !zelle.trim()) { in_ = true; zelle = ""; }
+      else if (c === t) zelleZu();
+      else if (c === "\n") { zeileZu(); ab = ++nr; }
+      else zelle += c;
+    }
+    if (in_) return csvTeilen(text, t, von, true);
+    zeileZu();
+    return aus;
+  }
+  function csvEinheit(e) { return String(e || "").normalize("NFKC").replace(/\s+/g, ""); }
+  // Eine Ueberschrift, zerlegt: {n: Name, e: Einheit}, ohne Einheit null.
+  function csvTeil(t) {
+    var m = /^(.+?)\s*(?:\((.*)\)|\[(.*)\]|\/(.+)|\sin\s+(\S+))$/i.exec(t.trim());
+    return m && { n: m[1], e: csvEinheit(m[2] || m[3] || m[4] || m[5]) };
+  }
+  // Zu jedem Feld seine Spalte: erst genau so geschrieben (t ist nicht T), dann ohne Gross
+  // und Klein, wenn es eindeutig bleibt. Jeweils erst der ganze Name, dann ohne die
+  // Einheit dahinter, zuerst mit der richtigen.
+  function csvFelder(def, kopf, R) {
+    var sp = def.f.map(function () { return -1; }), teile = kopf.map(csvTeil);
+    function gleich(f, t, k) { return [f.n, f.l, daFeld(f)].some(function (x) { return csvKlar(String(x), k) === csvKlar(t, k); }); }
+    function passt(f, i, k) { return gleich(f, kopf[i], k) || !!teile[i] && gleich(f, teile[i].n, k); }
+    [0, 1, 2, 3, 4, 5].forEach(function (lauf) {
+      var genau = lauf < 3;
+      def.f.forEach(function (f, j) {
+        if (sp[j] >= 0) return;
+        var i = kopf.findIndex(function (t, i) {
+          var u = teile[i];
+          if (sp.indexOf(i) >= 0) return false;
+          return lauf % 3 ? !!u && gleich(f, u.n, genau) && (lauf % 3 > 1 || !f.e || u.e === csvEinheit(f.e)) : gleich(f, t, genau);
+        });
+        if (i < 0) return;
+        if (!genau) {
+          if (kopf.filter(function (t, n) { return passt(f, n); }).length > 1 || def.f.filter(function (g) { return passt(g, i); }).length > 1) return;
+          // Ein einzelner Buchstabe in falscher Groesse ist oft etwas anderes: Das wird gesagt.
+          var b = csvKlar(teile[i] && lauf > 3 ? teile[i].n : kopf[i]);
+          if (b.length < 2) { if (lauf > 4) return; R.klein = R.klein || [kopf[i].trim(), csvKlar(f.n) === b ? f.n : f.l]; }
+        }
+        sp[j] = i;
+        if (lauf % 3 > 1 && !R.einheit) R.einheit = [kopf[i].trim(), f.e];
+      });
+    });
+    return sp;
+  }
+  // Wo die Ueberschriften stehen. Davor duerfen Titel und Angaben des Messprogramms stehen.
+  // Gesucht wird nur bis zur ersten Zeile, die schon Messwerte sein koennen.
+  function csvKopf(def, text) {
+    var best = null, erste = null, breit = 0;
+    for (var i = 0, ab = 0, e; i < 40 && ab < text.length; i++, ab = e + 1) {
+      e = text.indexOf("\n", ab); if (e < 0) e = text.length;
+      var z = text.slice(ab, e), t = csvTrenner(z), l = csvTeilen(z, t, 1)[0].z.filter(function (x) { return x.trim(); });
+      if (!l.length) continue;
+      var zahlen = l.filter(function (x) { return csvZahl(x) !== null; }).length, da = csvFelder(def, l, {}).filter(function (x) { return x >= 0; }).length;
+      var hier = { ab: ab, nr: i + 1, t: t, da: da };
+      // Heissen die Felder wie Zahlen, sieht auch eine Datenzeile wie ein Kopf aus.
+      if (da && !/=$/.test(l[0].trim()) && (!erste || !zahlen || da === def.f.length && l.length > breit) && (!best || da > best.da)) best = hier;
+      erste = erste || hier;
+      breit = Math.max(breit, l.length);
+      if (best ? best !== hier && zahlen : zahlen === l.length) break;
+    }
+    return best || erste;
+  }
+  // Passt keine Ueberschrift: nach der Einheit, wo sie eindeutig ist, der Rest der Reihe nach.
+  function csvReihe(def, kopf, frei, R) {
+    var u = kopf.map(function (t) { return (csvTeil(t) || {}).e || ""; }), rest = frei.slice();
+    var sp = def.f.map(function (f) {
+      var e = csvEinheit(f.e), l = rest.filter(function (i) { return e && u[i] === e; });
+      return l.length === 1 && def.f.filter(function (g) { return csvEinheit(g.e) === e; }).length === 1 ? l[0] : -1;
+    });
+    rest = rest.filter(function (i) { return sp.indexOf(i) < 0; });
+    sp = sp.map(function (i) { return i < 0 ? rest.shift() : i; });
+    R.reihe = sp.some(function (i, j) { return i !== frei[j]; }) ? "csvByUnit" : "csvOrder";
+    def.f.forEach(function (f, j) { if (!R.einheit && f.e && u[sp[j]] && u[sp[j]] !== csvEinheit(f.e)) R.einheit = [kopf[sp[j]].trim(), f.e]; });
+    return sp;
+  }
+  // Steht in jeder Zelle nur eine Einheit?
+  var CSV_EINHEIT = /^(?:(?:[pn\u03bcmcdhkMG]?(?:mol|min|bar|rad|Ohm|Pa|Hz|cd|lx|dB|Wh|VA|eV|[msgAVWJNKCFTHlLh\u03a9])|\u00b0C?|\u00b0F|%)\^?-?\d?(?:[\u00b7*\/](?=.)|$))+$/;
+  function csvEinheiten(def, l) {
+    l = l.map(function (x) { return x.trim(); }).filter(Boolean);
+    return l.length > 0 && l.every(function (x) {
+      return /^(\(.*\)|\[.*\])$/.test(x) || CSV_EINHEIT.test(csvEinheit(x)) || def.f.some(function (f) { return f.e && csvEinheit(f.e) === csvEinheit(x); });
+    });
+  }
+  function csvGruppe(def, t) {
+    var k = csvKlar(t);
+    return def.g.filter(function (g) {
+      var a = csvKlar(String(g));
+      return a === k || csvKlar(daGruppe(def, g)) === k || a === k.replace(/^(gruppe|groupe|group)?0*(?=.)/, "");
+    })[0];
+  }
+  // Was in der Datei steht: {e: [{i, g, roh, aus}], n: Zeilen} und, was daran auffaellt,
+  // oder {fehler}. `platz` ist, wie viele Eintraege noch hineinpassen.
+  function csvLies(name, text, fest, platz) {
+    var def = DA_DEF[name], R = { e: [], n: 0, schlecht: 0, aussen: 0 }, felder = def.f.length, jeEine = !!def.g && !def.m;
+    text = text.replace(/^\ufeff/, "").replace(/\r+\n|\r/g, "\n");
+    // Vielleicht wird die letzte Zeile gerade noch geschrieben.
+    if (!fest) text = text.slice(0, text.lastIndexOf("\n") + 1);
+    text = text.replace(/^[^\S\n]*"?sep=.?"?[^\S\n]*(?=\n)/i, "");
+    var K = csvKopf(def, text);
+    if (!K) return { fehler: "csvEmpty" };
+    var t = K.t, zeilen = csvTeilen(text.slice(K.ab), t, K.nr), roh = zeilen[0].z, kopf = roh.slice();
+    function voll(z) { var n = z.length; while (n > 1 && !z[n - 1].trim()) n--; return n; }
+    kopf.length = voll(kopf);
+    var sp = csvFelder(def, kopf, R), da = sp.filter(function (i) { return i >= 0; }).length;
+    var zahlen = kopf.filter(function (z) { return csvZahl(z) !== null; }).length;
+    // Lauter Zahlen, und sie sind nicht die Felder: Die Ueberschrift fehlt.
+    var ohne = da < felder && zahlen > 0 && kopf.every(function (z) { return !z.trim() || csvZahl(z) !== null; });
+    if (ohne) {
+      da = 0; sp = sp.map(function () { return -1; });
+      for (var b = zeilen.reduce(function (n, z) { return Math.max(n, voll(z.z)); }, 0); kopf.length < b;) kopf.push("");
+    } else {
+      zeilen.shift();
+      // Manche Programme schreiben die Ueberschriften bei jedem Start noch einmal.
+      zeilen = zeilen.filter(function (z) { return z.leer || z.z.length !== roh.length || z.z.some(function (x, i) { return x !== roh[i]; }); });
+    }
+    function wo(i) { return i >= 0; }
+    var breit = kopf.length, erste = zeilen.findIndex(function (z) { return !z.leer; }), eh = !ohne && erste >= 0 && zeilen[erste].z;
+    if (eh && csvEinheiten(def, da ? sp.filter(wo).map(function (i) { return eh[i] || ""; }) : eh)) zeilen.splice(0, erste + 1); else eh = null;
+    // Eine leere Zeile zwischen den Daten ist der Platz einer Gruppe, die nichts hat.
+    erste = zeilen.findIndex(function (z) { return !z.leer; });
+    zeilen = zeilen.filter(function (z, i) { return !z.leer || jeEine && (breit < 2 || i > erste); });
+    var daten = zeilen.filter(function (z) { return !z.leer; });
+    function finde(l) { l = l.map(function (x) { return csvKlar(x); }); return ohne ? -1 : kopf.findIndex(function (z, i) { return sp.indexOf(i) < 0 && l.indexOf(csvKlar(z)) >= 0; }); }
+    var gs = def.g ? finde([dw("group"), "Gruppe", "Group", "Groupe"]) : -1, st = finde([dw("state"), "Status"]), nr = finde([dw("nr"), "Nr", "Nr."]);
+    var frei = kopf.map(function (z, i) { return i; }).filter(function (i) { return i !== gs && i !== st && i !== nr; });
+    // Ohne Ueberschrift dafuer: die erste freie Spalte, wenn darin lauter Gruppen stehen.
+    if (def.g && gs < 0 && daten.length && !(!da && frei.length === felder)) {
+      var g0 = frei.filter(function (i) { return sp.indexOf(i) < 0; })[0];
+      if (g0 != null && daten.every(function (z) { return csvGruppe(def, z.z[g0] || "") != null; })) { gs = g0; R.nach = kopf[g0].trim(); frei.splice(frei.indexOf(g0), 1); }
+    }
+    // Sonst sagt die Nummer, welche Gruppe es ist.
+    var nummer = jeEine && gs < 0 && nr >= 0;
+    if (nummer) gs = nr;
+    // Trennt das Komma, verraet auch eine leere Zelle zu viel ein Dezimalkomma.
+    var zuBreit = daten.filter(function (z) {
+      z.breit = z.z.slice(breit).some(function (x) { return x.trim(); }) || t === "," && !ohne && z.z.length > roh.length && z.z.join("").indexOf(".") < 0;
+      return z.breit;
+    });
+    if (t === "," && (zuBreit.length || !da && frei.length > felder)) return { fehler: "csvComma" };
+    if (!da) {
+      if (frei.length !== felder || zahlen && !ohne || daten.length && frei.some(function (i) { var x = (daten[0].z[i] || "").trim(); return x && csvZahl(x) === null && csvBeleg(x) === ""; }))
+        return { fehler: "csvNone" };
+      R.einheit = null;
+      sp = csvReihe(def, kopf, frei, R);
+    }
+    if (eh) def.f.forEach(function (f, j) {
+      var x = csvEinheit(eh[sp[j]]).replace(/^[(\[]|[)\]]$/g, "");
+      if (f.e && x && x !== csvEinheit(f.e) && !R.einheit) R.einheit = [kopf[sp[j]].trim() + " (" + x + ")", f.e];
+    });
+    R.fehlt = def.f.filter(function (f, j) { return sp[j] < 0; }).map(daFeld);
+    if (zuBreit.length) R.breit = zuBreit[0].nr;
+    // Zeigt die Datei ihr Dezimalzeichen, ist "1.234" neben "0,5" keine 1,234.
+    var beleg = {};
+    zeilen.forEach(function (z) {
+      z.da = false;
+      if (!z.breit) sp.forEach(function (i) { var x = i >= 0 && z.z[i] || ""; if (x.trim()) { z.da = true; beleg[csvBeleg(x)] = 1; } });
+    });
+    if (!jeEine) zeilen = zeilen.filter(function (z) { return z.da; });
+    R.n = zeilen.filter(function (z) { return z.da; }).length;
+    if (def.m && R.n > platz) R.neueste = platz;
+    var gruppen = Object.create(null);
+    zeilen.forEach(function (z, i) {
+      if (def.m && i < R.n - platz || !z.da) return;
+      var e = { i: i + 1, roh: {}, g: null, aus: st >= 0 && csvKlar(z.z[st] || "") === csvKlar(dw("excluded")) }, gt = gs >= 0 ? (z.z[gs] || "").trim() : "";
+      if (gt || gs >= 0 && !def.m) e.g = csvGruppe(def, gt);
+      else if (jeEine) e.g = def.g[i];
+      if (nummer && e.g === undefined && def.gz == null && /^\d+$/.test(gt)) e.g = def.g[gt - 1];
+      if (e.g === undefined) { if (!R.fremd) R.fremd = gs >= 0 ? [z.nr, csvKurz(gt, 18)] : []; return; }
+      sp.forEach(function (s, j) {
+        var f = def.f[j], x = s < 0 ? "" : (z.z[s] || "").trim(), v = x && csvZahl(x), w = {}, m = /^\D?\d+([.,])/.exec(x), p;
+        if (!x) return;
+        if (m && csvBeleg(x) === "" && beleg[m[1] === "." ? "," : "."]) v = null;
+        w[f.n] = v;
+        p = v === null ? null : saPruefe(name, w);
+        if (p && p.ok) e.roh[f.n] = v;
+        else if (p) { if (!R.aussen++) R.grenze = [z.nr, f.l + " " + p.satz]; }
+        else if (!R.schlecht++) R.zuerst = z.nr;
+      });
+      e.voll = Object.keys(e.roh).length === felder;
+      if (jeEine) { if (gruppen[e.g] && !R.doppelt) R.doppelt = daGruppe(def, e.g); gruppen[e.g] = e; }
+      else R.e.push(e);
+    });
+    if (jeEine) R.e = def.g.map(function (g) { return gruppen[g]; }).filter(Boolean);
+    // Ein Handzeichen hat nur eine Zeile, die letzte vollstaendige.
+    if (!def.g && !def.m) R.e = (R.e.filter(function (e) { return e.voll; }).length ? R.e.filter(function (e) { return e.voll; }) : R.e).slice(-1);
+    return R;
+  }
+
+  // ── In den Stand ──
+  //
+  // Feste Kennungen: die Gruppe, bei `multiple` die Datei und einer von so vielen
+  // Plaetzen, wie es Eintraege geben darf. Waechst die Datei darueber hinaus, uebernimmt
+  // die neue Zeile den Platz der aeltesten, und Geloeschtes wird nicht mehr.
+  function csvIhrer(C, e) { return e.q === "csv" && !!e.zn && e.zn.slice(0, 7) === C.vor; }
+  // Was aus einer anderen Datei kam und noch dasteht.
+  function csvAlte(C) {
+    var l = (C.st.dok.sammlungen[C.id] || {}).eintraege || {};
+    return Object.keys(l).filter(function (n) { return !l[n].weg && l[n].q === "csv" && !csvIhrer(C, l[n]); });
+  }
+  function csvSchreib(C, tun) {
+    var name = C.id, alle = C.st.dok.sammlungen, s = alle[name] || { r: 0, von: "", gezeigt: false, eintraege: Object.create(null) }, l = s.eintraege, neu = [];
+    function setze(id, e) { l[id] = daZahlen(Object.assign(e, { r: (+(l[id] || {}).r || 0) + 1, von: FENSTER })); neu.push(id); }
+    tun(s, l, setze, function (id) { setze(id, Object.assign({}, l[id], { roh: {}, st: "ok", weg: true })); });
+    if (!neu.length) return;
+    var ganz = neu.length > 8;
+    if (ganz) { s.r = (+s.r || 0) + 1; s.von = FENSTER; daStutzen(s); }
+    alle[name] = s;
+    dokAnders(C.st);
+    if (ganz) saEcho(name, null, "ganz", {}); else neu.forEach(function (id) { saEcho(name, id, "eintrag", {}); });
+    eintragDa("sammlungen", name);
+  }
+  // Die ganzen Zeilen eines Textes.
+  function csvGanz(t) { return t.slice(0, Math.max(t.lastIndexOf("\n"), t.lastIndexOf("\r")) + 1); }
+  function csvNimmText(C, d) {
+    csvSchreib(C, function (s, l, setze, weg) {
+      var name = C.id, def = DA_DEF[name], da = Object.create(null), naechste = daNummer(s), fehlte = C.fehlte || {};
+      var platz = DA_MAX - Object.keys(l).filter(function (n) { return !l[n].weg && !csvIhrer(C, l[n]); }).length;
+      var R = csvLies(name, d.text, d.fest === true, platz);
+      if (R.fehler && C.r && !C.r.fehler) R.n = C.r.n;
+      // Hat die Datei neu begonnen? Ist sie nur kuerzer, wird sie vielleicht gerade neu geschrieben.
+      var alt = C.text === null ? "" : csvGanz(C.text), jetzt_ = csvGanz(d.text), kurz = !d.fest && alt.length > jetzt_.length && !alt.indexOf(jetzt_);
+      var anders = !kurz && jetzt_.slice(0, alt.length) !== alt;
+      if (!kurz) C.text = d.text;
+      C.r = R; C.d = d; C.zeit = csvZeit(d.zeit);
+      if (R.fehler) return;
+      R.hand = 0;
+      // Die Zeilen stehen wie in der Datei, auch wenn eine spaeter lesbar wird.
+      var eine = Object.keys(l).filter(function (id) { return csvIhrer(C, l[id]); })[0], vor = eine ? l[eine].nr - l[eine].zn.slice(7) : naechste - 1;
+      // Eine neue Messung in derselben Datei: Keine Zeile ist, wie sie war. Dann gilt auch
+      // nicht mehr, welche ausgeblendet war.
+      var war = Object.create(null), frisch = !!def.m && (anders || !alt);
+      if (frisch) {
+        Object.keys(l).forEach(function (id) { if (csvIhrer(C, l[id]) && !l[id].weg) war[l[id].zn] = JSON.stringify(l[id].roh); });
+        frisch = !R.e.some(function (e) { return war[C.vor + e.i] === JSON.stringify(e.roh); });
+      }
+      R.e.forEach(function (e) {
+        var zn = C.vor + (def.m ? e.i : 0), k = (e.i - 1) % DA_MAX + 1, id = def.m ? C.vor + k : def.g ? "g:" + e.g : "e", w = l[id];
+        function fremd() { return !!w && w.q !== "csv" && (w.zn === zn || daHatRoh(w)); }
+        // Den Platz haelt eine aeltere Zeile, die jemand geaendert hat.
+        while (def.m && fremd() && w.zn !== zn) { k += DA_MAX; id = C.vor + k; w = l[id]; }
+        if (fremd()) { if (daHatRoh(w)) R.hand++; return; }
+        if (!Object.keys(e.roh).length) return;
+        da[id] = 1;
+        var selbe = !!w && !w.weg && w.zn === zn;
+        var x = { nr: def.m ? vor + e.i : selbe ? w.nr : naechste++, roh: e.roh, st: selbe && !frisch ? w.st : e.aus ? "aus" : "ok", q: "csv", zn: zn };
+        if (e.g !== null) x.g = e.g;
+        if (selbe && x.g === w.g && x.st === w.st && JSON.stringify(x.roh) === JSON.stringify(w.roh)) return;
+        setze(id, x);
+      });
+      // Was nicht mehr dasteht, geht. Fehlt es nur in einem Text, an dem gerade geschrieben
+      // wird, wartet es auf den naechsten.
+      C.fehlte = Object.create(null);
+      Object.keys(l).forEach(function (id) {
+        if (da[id] || l[id].weg || !csvIhrer(C, l[id])) return;
+        if (d.fest || anders || fehlte[id]) weg(id); else C.fehlte[id] = 1;
+      });
+    });
+  }
+  // Wann die Datei zuletzt geschrieben wurde, an einem anderen Tag das Datum.
+  function csvZeit(sek) {
+    var d = new Date(sek > 0 ? sek * 1000 : jetzt()), t = [d.getHours(), d.getMinutes(), d.getSeconds()].map(function (x) { return ("0" + x).slice(-2); });
+    return d.toDateString() === new Date(jetzt()).toDateString() ? t.join(":")
+      : dw("csvDay", d.toLocaleDateString(document.documentElement.lang || "en", { day: "numeric", month: "short" }).replace(/\.$/, ""));
+  }
+  // Was die App bringt: Text, eine Stoerung, oder dass sie vorbei ist.
+  function csvNimm(d) {
+    if (!d || !CSV || d.lauf !== CSV.lauf) { if (d && CSV_FRUEH) CSV_FRUEH.push(d); return; }
+    CSV.stoer = d.fehler || "";
+    if (typeof d.text === "string") csvNimmText(CSV, d);
+    slSenden();
+  }
+
+  // ── Auf und zu, auf der Buehne ──
+  function csvTun(was, d) {
+    var name = d.id;
+    if (!APP || !csvDateien() || !DA_DEF[name] || CSV_FRUEH) return false;
+    if (was === "waehle" || was === "weiter") {
+      if (KL.z !== "fest" && KL.z !== "ohne") return false;
+      var st = ST;
+      CSV_FRUEH = []; CSV_ENDE = null;
+      csvRuf(was, { id: name, takt: CSV_TAKT }).then(function (a) {
+        var frueh = CSV_FRUEH, gut = !!a.ok && typeof a.lauf === "string" && /^[a-z0-9]{6}$/.test(a.ort);
+        CSV_FRUEH = null;
+        // Mit der neuen Datei endet in der App die vorige.
+        if (gut) CSV = null;
+        if (ST !== st || KL.z === "laedt") { if (gut) csvRuf("beende", { lauf: a.lauf }); return; }
+        if (!gut) { if (!a.ab) CSV_ENDE = { id: name, k: ST.k, satz: dw("csvFail"), stoer: 1 }; slSenden(); return; }
+        if (SL && SL.id === name) slBeenden();
+        var n = String(a.name);
+        // `wer`: Dieses Pult fragt nach den Werten der vorigen Datei.
+        CSV = { id: name, st: st, lauf: a.lauf, name: n, vor: a.ort + "-", stoer: "", r: null, d: null, text: null, zeit: "", wer: was === "waehle" ? d.wer : null };
+        csvDateien()[name] = n;
+        frueh.forEach(csvNimm);
+        slSenden();
+      });
+      return true;
+    }
+    if (!CSV || CSV.id !== name) return false;
+    if (was === "beende") return csvBeenden(dw("csvDone", csvKurz(CSV.name, 22)));
+    if (was === "behalte" || was === "ersetze") {
+      CSV.wer = null;
+      if (was === "ersetze") csvSchreib(CSV, function (s, l, setze, weg) { csvAlte(CSV).forEach(weg); });
+      if (CSV.d) csvNimmText(CSV, CSV.d);
+      return true;
+    }
+    CSV_TAKT = +d.takt === 10 ? 10 : 5;
+    csvRuf("takt", { lauf: CSV.lauf, takt: CSV_TAKT });
+    return true;
+  }
+  // Was nach dem Ende dastand, gilt bis zum naechsten Griff.
+  function csvStill(name) { if (!CSV && CSV_ENDE && CSV_ENDE.id === name) { CSV_ENDE = null; slSenden(); } }
+  function csvBeenden(satz) {
+    if (!CSV) return false;
+    csvRuf("beende", { lauf: CSV.lauf });
+    CSV_ENDE = satz ? { id: CSV.id, k: CSV.st.k, satz: satz } : null;
+    CSV = null;
+    slSenden();
+    return true;
+  }
+
+  // ── Was die Pulte davon wissen ──
+  function csvKurz(n, max) { n = Array.from(n); return n.length > max ? n.slice(0, max - 9).join("") + "\u2026" + n.slice(-8).join("") : n.join(""); }
+  // Hinter dem Stand hat eine Bemerkung Platz: die wichtigste.
+  function csvNotiz(R, def) {
+    var weg = R.schlecht + R.aussen;
+    return R.einheit ? dw(weg ? "csvUnitLost" : "csvUnit", R.einheit[0], R.einheit[1], weg) : R.fehlt.length ? dw("csvLack", R.fehlt.join(", "))
+      : R.schlecht ? dw("csvBad", R.schlecht, R.zuerst) : R.aussen ? dw("csvOut", R.aussen, R.grenze[0], R.grenze[1])
+      : R.fremd ? R.fremd.length ? dw("csvGroup", R.fremd[0], R.fremd[1]) : dw("csvRest", def.g.length)
+      : R.breit ? dw("csvWide", R.breit) : R.doppelt ? dw("csvTwice", R.doppelt) : R.neueste === 0 ? dw("csvFull", DA_MAX)
+      : R.reihe ? dw(R.reihe) : R.klein ? dw("csvCase", R.klein[0], R.klein[1]) : R.nach ? dw("csvBy", R.nach)
+      : R.hand ? dw("csvHand", R.hand) : R.neueste != null ? dw("csvLast", R.neueste, R.n) : "";
+  }
+  function csvDraht() {
+    var C = CSV, R = C && C.r, o = { geht: csvDateien() ? 1 : 0, dateien: csvDateien() || {}, takt: CSV_TAKT };
+    if (!C) return Object.assign(o, CSV_ENDE && CSV_ENDE.k === ST.k ? { id: CSV_ENDE.id, satz: CSV_ENDE.satz, stoer: CSV_ENDE.stoer || 0, voll: 1 } : {});
+    var n = csvKurz(C.name, 22), f = { weg: "csvGone", leer: "csvEmpty", gross: "csvBig" }[C.stoer] || C.stoer && "csvLocked" || R && R.fehler, b = !f && R && csvNotiz(R, DA_DEF[C.id]);
+    return Object.assign(o, { id: C.id, lauf: C.lauf, wer: C.wer, alte: C.wer && R ? csvAlte(C).length : 0, stoer: f ? 1 : 0, voll: b ? 1 : 0,
+      satz: f ? dw(f, n, csvKurz(DA_DEF[C.id].f.map(daFeld).join(", "), 40)) : !R ? dw("csvWait", n) : (R.n === 1 ? dw("csvRow", n, C.zeit) : dw("csvRows", n, R.n, C.zeit)) + (b ? " " + b : "") });
+  }
+  function csvLage() { return SL_LAGE.k === ST.k && SL_LAGE.csv || {}; }
+  // Fuer den Satz im Blatt: was zu dieser Sammlung zu sagen ist.
+  function csvSagt(name) { var c = csvLage(); return c.id === name && DA_DEF[name] ? c : null; }
+  function csvDa(name) { var c = csvSagt(name); return c && c.lauf ? c : null; }
+  // Liegen noch Werte einer anderen Datei da, fragt das Pult, an dem gewaehlt wurde, einmal.
+  var CSV_GEFRAGT = "";
+  function csvFragen() {
+    var c = csvLage();
+    if (!c.alte || c.wer !== FENSTER || c.lauf === CSV_GEFRAGT || FRAGE) return;
+    CSV_GEFRAGT = c.lauf;
+    frage(dw(c.alte === 1 ? "csvKeepOne" : "csvKeep", c.alte), dw("csvReplace"), function () { slWunsch("csv:ersetze", { id: c.id }); },
+      dw("csvStay"), function () { slWunsch("csv:behalte", { id: c.id }); });
+  }
+  function csvBauen(wohin, name, zeile) {
+    function frei() { return !!csvLage().geht && !SL_WARTET && !saGesperrt(); }
+    function datei() { var d = csvLage().dateien || {}; return Object.prototype.hasOwnProperty.call(d, name) ? String(d[name]) : ""; }
+    function los(was) {
+      return function () {
+        function tun() { slWunsch("csv:" + was, { id: name }); }
+        var c = csvLage();
+        if (slDa(name)) frage(dw("askEnd"), dw("end"), tun);
+        else if (c.lauf && c.id !== name) frage(dw("csvOther", c.id), dw("end"), tun); else tun();
+      };
+    }
+    var mac = !navigator.maxTouchPoints, k = zeile("csv:waehle", "tab", dw("csvRead") + " \u2026", los("waehle"), { da: function () { return mac && frei(); } });
+    var hin = bau("small", "", k), w = zeile("csv:weiter", "spiel", dw("csvMore"), los("weiter"), { da: function () { return frei() && !!datei() && !csvDa(name); } });
+    var stand = k.tsStand, stand2 = w.tsStand, r = bau("div", "ts-sp-wdatei", wohin), seg;
+    k.tsStand = function () { stand(); saText(hin, !csvLage().geht ? dw("csvApp") : mac ? "" : dw("csvMac")); };
+    w.tsStand = function () { stand2(); saText(w.children[1], !datei() ? dw("csvMore") : dw(csvDa(name) ? "csvNow" : "csvMoreOf", csvKurz(datei(), 22))); w.toggleAttribute("data-liest", !!csvDa(name)); };
+    k.tsStand(); w.tsStand();
+    seg = blattSeg(r, dw("csvRead"), [5, 10].map(function (n) {
+      return [dw("csvEvery", n), function () { slWunsch("csv:takt", { id: name, takt: n }); }, function () { return (csvLage().takt || 5) === n; }];
+    }));
+    [seg.children[0], seg.children[1], blattTaste(r, dw("end"), function () { slWunsch("csv:beende", { id: name }); })].forEach(function (b, i) {
+      b.dataset.t = "csv:" + ["5", "10", "beende"][i];
+      blattStand(b, i < 2 ? function () { return (csvLage().takt || 5) === [5, 10][i]; } : null, function () { return !!csvDa(name) && frei(); });
+    });
   }
 
   // ── Adaptive groups ────────────────────────────────────────────────────────

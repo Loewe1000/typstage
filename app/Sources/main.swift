@@ -146,7 +146,10 @@ final class AppBruecke: NSObject, WKScriptMessageHandlerWithReply {
             // Liest den Ordner schon beim Öffnen: Fragt macOS nach der Erlaubnis, dann jetzt
             // und nicht mitten in der Stunde.
             let deck = p.fileURL
-            a.auf({ ["fassung": 1, "klassen": a.klassen(), "typst": PdfBauer.typst() != nil,
+            // Eine frisch geladene Bühne kennt keinen Lauf: Sie bietet „Weiter lesen“ an.
+            p.leser.beende()
+            let dateien = p.leser.gemerkt
+            a.auf({ ["fassung": 1, "dateien": dateien, "klassen": a.klassen(), "typst": PdfBauer.typst() != nil,
                      "quelle": PdfBauer.quelle(zu: deck) != nil, "ort": a.ortName] as [String: Any] }) { antwort($0, nil) }
         case "lies":
             a.auf({ () -> [String: Any] in
@@ -180,6 +183,10 @@ final class AppBruecke: NSObject, WKScriptMessageHandlerWithReply {
             // sichert gerade noch, und danach fragte sie niemand mehr.
             guard let s = p.schueler, !p.amEnde || o["was"] as? String != "oeffne" else { return antwort(["fehler": "zu"], nil) }
             s.sammeln(o, deck: p.fileURL.path, an: { [weak p] art, d in p?.anBuehne(art, d) }) { antwort($0, nil) }
+        case "datei":
+            // Eine CSV-Datei, die im Dialog gewählt wurde oder einmal war. Das Deck nennt keine.
+            guard !p.amEnde else { return antwort(["fehler": "zu"], nil) }
+            p.leser.tu(o, fenster: p.speakerWindow ?? p.stageWindow) { antwort($0, nil) }
         case "zeige", "teile":
             antwort(p.letztes(klasse: k, teilen: tu == "teile") ? ["ok": true] : ["fehler": "nichts"], nil)
         default: antwort(nil, "unbekannt: " + tu)
@@ -228,6 +235,7 @@ final class Presentation: NSObject, WKUIDelegate, WKNavigationDelegate, NSWindow
     /// Kennt das Deck `typstage.klasse`? Ältere nicht.
     private(set) var klasseDa = false
     let ablage: Klassenablage
+    private(set) lazy var leser = Dateileser(deck: fileURL) { [weak self] d in self?.anBuehne("datei", d) }
     private let pdfBauer = PdfBauer()
     private(set) var letztesPDF: URL?
     /// Nummer der laufenden Spiegelung des Pult-Bildschirms, 0 = keine. Deckt das Deck
@@ -1176,9 +1184,10 @@ final class Presentation: NSObject, WKUIDelegate, WKNavigationDelegate, NSWindow
         stageView?.callAsyncJavaScript("await typstage.app.nimm(art, d)", arguments: ["art": art, "d": d], in: nil, in: .page) { _ in }
     }
 
-    /// Schließt die eigene Sammlung. Immer vor `sichern`: Danach kommt kein Wert mehr, und die Bühne
+    /// Schließt die eigene Sammlung und liest keine Datei mehr. Immer vor `sichern`: Danach kommt kein Wert mehr, und die Bühne
     /// legt sie als beendet ab. Beim Neuladen nicht, da sammelt sie weiter.
     func sammlungBeenden() {
+        leser.beende()
         if let ende = schueler?.beende(deck: fileURL.path) { anBuehne("lage", ende) }
     }
 

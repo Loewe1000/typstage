@@ -3,7 +3,7 @@
 #
 #   Abschnitte: fremd links beamer spiegel absturz export neuladen wechsel leitung dateien
 #               server nachreichen klasse pdf weg anschluss sammeln schueler
-#               abgabe dreissig schluss absturz7 absturzbuehne (Vorgabe: alle)
+#               datei abgabe dreissig schluss absturz7 absturzbuehne (Vorgabe: alle)
 #   `halten` öffnet nur ein Deck und wartet zehn Minuten, etwa für die iPad-App im Simulator
 #   PRUEF_BILDER=<ordner>   `weg` legt dort seine beiden PDFs zum Ansehen ab, `abgabe` ein Bild je Schritt
 #   PRUEF_ZEIT=1       vor jeder Zeile die Sekunden seit dem Start
@@ -67,6 +67,8 @@ else   # älterer Stand: ohne die Abschnitte ab `server`
   print -r -- 'let neueAbschnitte: [(String, @MainActor () async -> Void)] = []
 @MainActor func beenden() async {}' > "$TMP/src/klasse.swift"
 fi
+if [[ -f "$QUELLEN/Dateileser.swift" ]]; then cp "$QUELLEN/Dateileser.swift" pruefung/datei.swift "$TMP/src/"
+else print -r -- 'let dateiAbschnitte: [(String, @MainActor () async -> Void)] = []' > "$TMP/src/ohne-datei.swift"; fi   # älterer Stand
 sed -e "s/preferredPort: UInt16 = 8137/preferredPort: UInt16 = $PORT/" \
     -e 's/let params = NWParameters.tcp$/&; params.requiredInterfaceType = .loopback/' \
     -e 's/self\.respond(c, head: head)/DispatchQueue.main.asyncAfter(deadline: .now() + pruefVerzug) { self.respond(c, head: head) }/' \

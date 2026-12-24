@@ -40,6 +40,7 @@ var QR = ${JSON.stringify(CODE)};
 var APPS = { ruf: [], adressen: ["192.168.178.123:8139", "10.0.0.7:8139"], warte: 10, nr: 0, lauf: "", offen: 0, fehler: "" };
 var bruecke0 = bruecke;
 bruecke = function (m) {
+  if (m.tu === "datei" && DATEI.da) return datei(m);
   if (m.tu !== "sammeln") return bruecke0(m);
   m = JSON.parse(JSON.stringify(m));
   APPS.ruf.push(m);
@@ -54,6 +55,27 @@ bruecke = function (m) {
   else if (m.was === "adresse" && a.ok) a = { ok: true, qr: QR, i: m.i };
   return new Promise(function (r) { setTimeout(function () { r(a); }, APPS.warte); });
 };
+// Die gewaehlte CSV-Datei wie in \`app/Sources/Dateileser.swift\`: \`dateiText\` und \`dateiStoer\`
+// spielen, was die App beim Nachsehen findet.
+var DATEI = { da: 1, ordner: "a", zeit: 0, ruf: [], nr: 0, lauf: "", name: "messung.csv", dateien: {}, warte: 10 };
+var starten = bruecke;
+bruecke = function (m) {
+  return m.tu !== "start" || !DATEI.da ? starten(m) : starten(m).then(function (a) { DATEI.lauf = ""; return Object.assign({ dateien: Object.assign({}, DATEI.dateien) }, a); });
+};
+function datei(m) {
+  m = JSON.parse(JSON.stringify(m));
+  DATEI.ruf.push(m);
+  var a = { ok: true };
+  if (m.was === "waehle" && !DATEI.name) a = { ab: true };
+  else if (m.was === "waehle" || m.was === "weiter") {
+    if (m.was === "waehle") DATEI.dateien[m.id] = DATEI.name;
+    a = DATEI.dateien[m.id] ? { ok: true, lauf: DATEI.lauf = "datei" + ++DATEI.nr, name: DATEI.dateien[m.id],
+      ort: ("00000" + Array.from(DATEI.ordner + DATEI.dateien[m.id]).reduce(function (h, c) { return Math.imul(h, 31) + c.charCodeAt(0) >>> 0; }, 7).toString(36)).slice(-6) } : { fehler: "nichts" };
+  } else if (m.was === "beende" && m.lauf === DATEI.lauf) DATEI.lauf = "";
+  return new Promise(function (r) { setTimeout(function () { r(a); }, DATEI.warte); });
+}
+function dateiText(t, fest) { nimm("datei", { lauf: DATEI.lauf, text: t, fest: fest !== false, zeit: DATEI.zeit || Math.floor(Date.now() / 1000) }); }
+function dateiStoer(f) { nimm("datei", Object.assign({ lauf: DATEI.lauf }, f ? { fehler: f } : { wieder: true })); }
 function rufe(was) { return APPS.ruf.filter(function (m) { return m.was === was; }); }
 function letzter(was) { return rufe(was).pop() || {}; }
 function nimm(art, d) { return frames.S.typstage.app.nimm(art, Object.assign({ lauf: APPS.lauf }, d)); }

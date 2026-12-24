@@ -4205,7 +4205,8 @@ ab und sagt, wie es heißen muss.
 
 Sieben Gruppen würfeln, jede ruft ihre Ergebnisse herein, und auf der Folie
 entsteht daraus das Diagramm. Du tippst die Zahlen am Pult ein, oder die Gruppen
-geben sie selbst ab, siehe #zu("Werte von Schülergeräten"). *Die Klasse sieht
+geben sie selbst ab, siehe #zu("Werte von Schülergeräten"). Auch eine CSV-Datei
+kann sie liefern, siehe „Aus einer CSV-Datei“. *Die Klasse sieht
 sie erst, wenn du „Ergebnis“ drückst*, vorher nur, wer schon fertig ist.
 So bleibt Zeit für eine Vermutung.
 
@@ -4353,6 +4354,104 @@ Auf dem iPad klappt keine Tastatur auf. Am Mac gehen auch die Tasten:
   [`Esc`], [das Blatt schließen],
 )
 
+=== Aus einer CSV-Datei
+
+*„Werte“ → „Details“ → „CSV-Datei lesen …“*, Datei wählen, fertig. Das Pult liest sie
+sofort und sieht dann alle 5 Sekunden nach, ob neue Werte darin stehen. Das passt, wenn
+ein Messprogramm laufend in eine Datei schreibt. Nötig ist die *Typstage-App auf dem Mac*.
+
+Oben in der Datei stehen die Überschriften, darunter die Zahlen, zum Beispiel in
+`messung.csv`:
+
+#show-code[```
+I in A;U in V
+0,1;2,2
+0,2;4,5
+0,3;6,6
+```]
+
+Die Felder der Sammlung heißen wie die Überschriften:
+
+#show-code[```typ
+#let ohm = collection("Kennlinie", multiple: true, fields: (
+  number-field("I", unit: [A]),
+  number-field("U", unit: [V]),
+))
+#side-by-side(data-table(ohm), scatter-chart(ohm))
+```]
+
+Im Werteblatt steht dann „messung.csv: 3 Zeilen, zuletzt 14:03:20“. Die Klasse sieht
+die Werte wie sonst erst nach *„Ergebnis“*. Gelesen wird danach weiter: Tabelle und
+Diagramm wachsen vor der Klasse mit.
+
+- *„alle 5 s“* und *„alle 10 s“* stellen ein, wie oft das Pult nachsieht.
+- *„Beenden“* hört auf zu lesen, die Werte bleiben. Auch ein Klassenwechsel, „Alle Werte
+  leeren …“ und das Schließen oder Neuladen des Vortrags beenden das Lesen.
+- Der Knopf *„Werte“* zeigt auch bei geschlossenem Blatt, dass gelesen wird, und
+  trägt ein Warndreieck, wenn die Datei fehlt oder nicht passt.
+- „zuletzt“ nennt die Zeit, zu der die Datei geschrieben wurde. War das nicht heute,
+  steht dort das Datum.
+- *„Weiter lesen: messung.csv“* nimmt dieselbe Datei wieder auf, auch in der nächsten
+  Stunde. Von selbst beginnt nichts.
+- Am iPad und am Handy geht alles außer der Auswahl einer neuen Datei.
+
+*So muss die Datei aussehen:*
+
+- *Überschriften:* der Name oder das `label` des Feldes, auch mit Einheit, etwa „U“,
+  „U (V)“, „U [V]“, „U/V“ oder „U in V“. Die Reihenfolge ist egal, fremde Spalten stören
+  nicht. Gibt es „t“ und „T“, hält das Pult sie auseinander. Titelzeilen davor und eine
+  Zeile mit Einheiten darunter überliest es.
+- *Passt keine Überschrift*, aber die Zahl der Spalten, ordnet das Pult nach der Einheit,
+  sonst der Reihe nach, und sagt es. Heißen die Felder selbst „1“, „2“, „3“, schreibe immer
+  eine Überschrift: Sonst kann es die erste Datenzeile dafür halten.
+- *Zahlen:* mit Komma oder Punkt, auch „1.2E-3“. Tausenderpunkte wie in „1.234,5“ und
+  Einheiten hinter der Zahl gehen nicht. Stelle sie im Programm ab: Steht in der Datei nur
+  „1.234“, liest das Pult 1,234.
+- *Trennzeichen:* Semikolon, Tab oder Komma. *Trennt das Komma die Spalten, schreibe die
+  Zahlen mit Punkt* (`0.1,2.2`) oder in Anführungszeichen (`"0,1","2,2"`). Einfacher ist
+  das Semikolon.
+- *Gruppen:* Bei einer Sammlung mit `groups` sagt eine Spalte „Gruppe“, zu wem die Zeile
+  gehört, ersatzweise eine Spalte „Nr“. Stehen in einer anderen lauter Gruppen, nimmt das
+  Pult diese und sagt es. Fehlt das alles und hat jede Gruppe nur eine Zeile, gilt die erste Zeile für
+  die erste Gruppe und so weiter. Für eine Gruppe ohne Messung lässt du die Zeile leer.
+- *Handzeichen:* Es gilt die letzte vollständige Zeile.
+- *Größe:* höchstens 2 MB. Eine Messreihe behält höchstens die letzten 500 Zeilen. Bei
+  einem Wert je Sekunde fehlt also nach gut acht Minuten der Anfang der Kurve; miss dann
+  seltener.
+
+Ändert sich eine Zeile in der Datei, ändert sich der Wert; verschwindet sie, geht er mit.
+*Was du von Hand eintippst oder änderst und was von iPads kam, bleibt immer stehen.*
+Beginnt das Messprogramm dieselbe Datei neu, ersetzt die neue Messung die alte.
+Wählst du eine andere Datei, während noch Werte aus der vorigen dastehen, fragt das Pult:
+*„Behalten“* lässt sie neben den neuen stehen, *„Ersetzen“* nimmt sie heraus.
+
+iPads und eine Datei füllen dieselbe Sammlung nicht zugleich: Das Pult fragt, bevor es
+wechselt. Gelesen wird immer nur eine Datei je Vortrag.
+
+*Stimmt etwas nicht,* steht es im Satz oben im Blatt. Die Werte, die schon da sind,
+bleiben, und das Pult sieht weiter nach:
+
+#table(
+  columns: (2fr, 3fr),
+  stroke: 0.5pt + luma(180),
+  table.header([*Das Blatt sagt*], [*was zu tun ist*]),
+  [Die Datei ist gerade nicht da.], [Sie ist verschoben, umbenannt oder das Laufwerk
+    ist weg. Liegt sie wieder dort, geht es von selbst weiter.],
+  [Zu viele Spalten. Bei Dezimalkomma mit Semikolon trennen.], [Das Komma trennt hier
+    Spalten und steht zugleich in den Zahlen.],
+  [Keine Spalte passt. Gesucht: I (A), U (V).], [Die Überschriften müssen über den Zahlen
+    stehen und zu den Feldern passen.],
+  [Nicht lesbar: 1, zuerst in Zeile 7.], [Dort steht keine Zahl, oder ein Tausenderzeichen.
+    Das Feld bleibt leer.],
+  [Passt nicht: 1, zuerst in Zeile 7: I höchstens 1.], [Die Zahl liegt außerhalb von `min`
+    und `max`, oder es sind nur ganze Zahlen erlaubt. Das Feld bleibt leer.],
+  [Achtung: „I in mA“, nicht in A.], [Die Zahlen sind übernommen, *aber nicht
+    umgerechnet*. Ändere die Einheit im Deck oder die Zahlen in der Datei.],
+  [„t“ gilt als „T“.], [Groß und klein stimmen nicht. Prüfe, ob es die richtige Spalte ist.],
+  [Von Hand, bleibt: 1.], [Ein Wert aus der Datei gilt nicht, weil dort schon deiner oder
+    der von einem iPad steht.],
+)
+
 === Zeigen und besprechen
 
 *„Ergebnis“* in der Leiste deckt Tabelle und Diagramme dieser Sammlung auf und
@@ -4427,7 +4526,7 @@ Für Excel, Numbers oder GeoGebra steht am Mac unter „Details“ der Knopf „
 sichern“. Die Typstage-App legt die Datei neben die Präsentation, etwa „7a – Würfe
 – 2026-12-23.csv“, der Browser in „Downloads“. Sie enthält alle Einträge, auch
 verdeckte und solche, die nicht mitzählen, mit einer Spalte „Status“. Auf dem iPad
-geht das nicht.
+geht das nicht. „CSV-Datei lesen …“ nimmt diese Datei auch wieder an.
 
 == Werte von Schülergeräten
 
@@ -7041,6 +7140,10 @@ Die Stolpersteine, ungefähr in der Reihenfolge, in der man über sie fällt.
   „Ergebnis“ drücken und die PDF noch einmal machen.
 / Im Werteblatt ist „iPads sammeln“ blass: das geht nur in der Mac-App, und nur bei
   einer Sammlung mit `groups` oder `multiple: true` und höchstens zwölf Feldern.
+/ Im Werteblatt ist „CSV-Datei lesen …“ blass: das geht nur mit der Typstage-App, und die
+  Datei wählst du am Mac. Bei einer älteren App hilft die neue.
+/ Aus der CSV-Datei kommen keine Werte: der Satz oben im Werteblatt nennt den Grund, siehe
+  „Aus einer CSV-Datei“.
 / Die Seite auf dem Schul-iPad lädt nicht: meist trennt das WLAN die Geräte, siehe
   „Vorher ausprobieren“. Die Werte lassen sich weiter von Hand eintippen.
 / Ein eingebetteter Rahmen bleibt leer und bekommt keine Aufträge: das Dokument

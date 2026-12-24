@@ -473,6 +473,9 @@
   "Abspielen, Uebernehmen, PDF erstellen) und wenige Regeln im Stilblatt. `sprecher` ist",
   "fuer linux gerechnet, nicht gemessen.",
   "",
+  "Werte aus einer CSV-Datei: nur satz und satzBytes, 1388452 auf 1390787. Drei Regeln",
+  "im Stilblatt und 42 Woerter. Die Laufzeit selbst schneidet satz heraus. linux ist offen.",
+  "",
   "Dieser Absatz stand einmal von Hand in soll.json und war nach dem ersten",
   "--neu-soll fort: was hier nicht steht, ueberlebt keine Neuaufnahme."
  ],
@@ -2978,10 +2981,10 @@
    "zeichnung": "3+3 Pfade · hinein/heraus · 0>1 · 0/0 offen · Sprung 0/1/6",
    "kurve": "cubic-bezier(.34,1.56,.64,1) · cubic-bezier(.34,1.56,.64,1) · cubic-bezier(.34,1.56,.64,1)",
    "satz": {
-    "darwin": "1601ca6b62a2b5f8"
+    "darwin": "6ed7fcb1ef2fa10f"
    },
    "satzBytes": {
-    "darwin": 1388452
+    "darwin": 1390787
    },
    "szene": "4 Halte · 28 Bilder · 0/9/18/27/27 · Mitte 7 · Sprung 27",
    "kino": "at 1- 0/0/0/12/23 · at 3- 0/0/0/12/23",

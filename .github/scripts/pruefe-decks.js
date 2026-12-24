@@ -661,6 +661,9 @@ const SOLL_HINWEIS = [
   "Abspielen, Uebernehmen, PDF erstellen) und wenige Regeln im Stilblatt. `sprecher` ist",
   "fuer linux gerechnet, nicht gemessen.",
   "",
+  "Werte aus einer CSV-Datei: nur satz und satzBytes, 1388452 auf 1390787. Drei Regeln",
+  "im Stilblatt und 42 Woerter. Die Laufzeit selbst schneidet satz heraus. linux ist offen.",
+  "",
   "Dieser Absatz stand einmal von Hand in soll.json und war nach dem ersten",
   "--neu-soll fort: was hier nicht steht, ueberlebt keine Neuaufnahme."
 ];

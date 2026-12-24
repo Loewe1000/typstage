@@ -906,6 +906,9 @@ html[data-ts-schwarz="1"] #ts-stage > :not(#ts-clock){opacity:0!important}
 .ts-sp-wstufe > span{text-align:left}
 .ts-sp-wstufe b{font-weight:600}
 .ts-sp-blatt .ts-sp-wstufe .ts-sp-taste{min-height:44px;font-size:20px}
+.ts-sp-wdatei{display:grid;grid-template-columns:2fr 1fr;gap:8px;align-items:center;border-bottom:1px solid var(--sp-rand)}
+.ts-sp-zl[data-liest]{opacity:1}
+.ts-sp-wdet .ts-sp-zl small{max-width:50%;line-height:17px;text-align:right}
 .ts-sp-wfuss{display:grid;grid-template-columns:1fr 1.5fr 1fr 1fr;box-sizing:border-box;height:53px;padding-top:4px;
   border-top:1px solid var(--sp-rand)}
 .ts-sp-blatt .ts-sp-wfuss .ts-sp-fk{position:relative;min-width:0;height:48px}

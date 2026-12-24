@@ -188,7 +188,7 @@ else, no Node, no bundler.
 | `textbox` | a box on the slide to write into during the talk, with a little Markdown; it needs a name |
 | `ink-area` | an area to draw on with the pen of the speaker view: blank, squares, lines, dots or a coordinate system. The drawing belongs to the area, so a camera takes it along and a second area of the same name shows it again |
 | `gap` | something left out in a sentence, a formula, a list or a table: `#gap[9]`. A tap reveals the answer and covers it again, the pen writes into it, `reveal: auto` gives it a step of its own. On paper it is empty |
-| `collection`, `number-field` | what the class counts or measures, group by group or as a series. You type the values in the speaker view, or the groups send them from school iPads (Mac app); the class sees them once you show them |
+| `collection`, `number-field` | what the class counts or measures, group by group or as a series. You type the values in the speaker view, or the groups send them from school iPads, or they come from a CSV file (both with the Mac app); the class sees them once you show them |
 | `data-table`, `bar-chart`, `scatter-chart` | the table and the charts of a `collection`, with a comparison line or a line of best fit. On paper they are empty, to be filled in by hand; the PDF of a lesson carries what was shown. Which of these blocks needs a name, and what of it the PDF and the class see, is one table in the manual: “The building blocks at a glance” |
 | `themes`, `theme` | the built-in looks -- `default`, `lesson`, `night`, `plain`, `editorial`, and nine more for the classroom -- and the builder behind them |
 | `subject-accents`, `subject-names`, `subject-line`, `class-accent` | the subject colours and names behind `class: "MA-07"` |
@@ -394,6 +394,10 @@ account, no names. "Result" ends the collecting, and what you type yourself alwa
 wins. **This has not been tried in a school network yet.** Many of them keep devices
 apart; the manual says how to find out in five minutes ("Trying it beforehand"). Typing
 the values works at any time.
+
+The Mac app also reads values from a CSV file, headings at the top and numbers below:
+"Values → Details → Read CSV file …". It looks every 5 or 10 seconds for new ones, so a
+measuring program can fill the chart while the class watches.
 
 A deck can order less of it:
 

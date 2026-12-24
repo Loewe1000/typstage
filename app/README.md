@@ -29,7 +29,8 @@ aktualisiert sich nicht.
 und an eigenen Ports; eine laufende Typstage-App stört es nicht. `./pruefe.sh fremd,links` läuft nur
 diese Abschnitte, `weg` allein den ganzen Weg einer Stunde mit einem echten Deck: Klasse anlegen, zeichnen,
 neu laden, schließen, PDF. `schueler` prüft den Server für die Schülergeräte, `anschluss` sein Zusammenspiel mit
-Fenstern und Beenden, `sammeln` den ganzen Weg mit einem echten Deck. `abgabe`, `dreissig`, `schluss`, `absturz7` und `absturzbuehne` spielen eine Stunde mit der
+Fenstern und Beenden, `sammeln` den ganzen Weg mit einem echten Deck. `datei` liest Werte aus einer echten CSV-Datei,
+die wächst, ersetzt wird, verschwindet und wiederkommt. `abgabe`, `dreissig`, `schluss`, `absturz7` und `absturzbuehne` spielen eine Stunde mit der
 echten Eingabeseite: QR-Code aus dem Bild gelesen, 30 Geräte, WLAN-Abriss am Pult, Klassenwechsel, die App oder nur die Bühne mitten im Sammeln getötet.
 Mit `PRUEF_BILDER=<ordner>` bleiben die PDFs von `weg` und ein Bild je Schritt von `abgabe` zum Ansehen liegen. Vor jedem Release läuft es im GitHub-Workflow.
 
@@ -139,6 +140,17 @@ Von Hand eintragen geht die ganze Zeit weiter. Ein solcher Wert wird von keinem 
 - Namen fragt die Seite nicht ab. Auf dem Mac liegen die Werte in der Datei der Klasse, sonst nirgends; ein Gerät vergisst
   seine beim Schließen der Sammlung, wenn die Seite dann noch offen ist, sonst erst beim nächsten Code von derselben Adresse
   oder mit den Websitedaten.
+
+### Aus einer CSV-Datei
+
+**Werte → Details → CSV-Datei lesen …** liest Zahlen mit Überschrift in eine `collection` und sieht alle 5 oder
+10 Sekunden nach neuen. Wie die Datei aussehen muss, steht im Handbuch unter „Aus einer CSV-Datei“.
+
+- **Gemerkt** wird der Ort der Datei je Deck und Sammlung in den Einstellungen der App. Im Deck und in der Datei der
+  Klasse steht er nicht; das Deck erfährt nur Namen und Inhalt.
+- **Neu geladen:** Nach ⌘R beginnt nichts von selbst, „Weiter lesen“ nimmt die Datei wieder auf.
+- **Dateien:** `.csv`, `.tsv` und `.txt` bis 2 MB, in UTF-8, UTF-16 mit Marke am Anfang (BOM) oder Windows-1252. Die App liest nur, sie
+  ändert die Datei nie.
 
 ## iPad als Fernbedienung
 

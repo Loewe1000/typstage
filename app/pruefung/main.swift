@@ -615,7 +615,7 @@ let banner = "[].filter.call(document.querySelectorAll('div'),function(d){return
 let abschnitte: [(String, @MainActor () async -> Void)] = [
     ("fremd", fremdeSeite), ("links", links), ("beamer", beamer), ("spiegel", spiegelung), ("absturz", absturz),
     ("export", neuExport), ("neuladen", neuLadenTinte), ("wechsel", deckwechsel), ("leitung", leitung), ("dateien", dateien),
-] + neueAbschnitte + schuelerAbschnitte + abgabeAbschnitte
+] + neueAbschnitte + dateiAbschnitte + schuelerAbschnitte + abgabeAbschnitte
 let delegate = AppDelegate()
 _ = NSApplication.shared
 // Der Start der App holte sich nach vorn und sähe nach Updates; hier macht das der Lauf.

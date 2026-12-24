@@ -144,7 +144,7 @@ if (!NUR && !TEIL) {
   try {
     await faelle("1 nur, wo es geht", 1, async () => {
       await ev(`auf()`);
-      await gleich("mit der App", `fuss() + satz()`, "aus blassNoch keine Werte. Ein Feld antippen, oder „iPads sammeln“ zeigt vorn den QR-Code.");
+      await gleich("mit der App", `fuss() + satz()`, "aus blassFeld antippen, „iPads sammeln“ oder unter „Details“ eine CSV-Datei lesen.");
       await ev(`geh("S", 4, 1)`); await schlaf(400);
       await ev(`auf()`);
       await gleich("Handzeichen", `!!blatt() + fuss()`, "trueblass blass");

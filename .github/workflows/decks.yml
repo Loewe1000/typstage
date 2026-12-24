@@ -488,6 +488,11 @@ jobs:
         if: ${{ !cancelled() && steps.werkzeug.outcome == 'success' }}
         run: node .github/scripts/pruefe-schueler.js
 
+      # Zuordnen und Nachlesen; die echte Datei und die Zeichensätze prüft app/pruefe.sh datei.
+      - name: Werte aus einer CSV-Datei lesen
+        if: ${{ !cancelled() && steps.werkzeug.outcome == 'success' }}
+        run: node .github/scripts/pruefe-csv.js
+
       # Ein Titel über zwei Zeilen lag in allen vierzehn Themes unter dem Rumpf
       # oder außerhalb des Bandes, und der Überlaufmelder sah es nicht: er misst
       # den Rumpf. Hier wird die Lage der Wörter im PDF gelesen.

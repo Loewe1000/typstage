@@ -13,7 +13,7 @@ All notable changes to this package are recorded here. The format follows
 - Gaps that a tap reveals (`gap`), areas to draw on (`ink-area`), an empty board.
 - Values from the class as a table or a chart (`collection`, `data-table`,
   `bar-chart`, `scatter-chart`), covered until you show them. With the Mac app the
-  groups can send them from school iPads.
+  groups can send them from school iPads, or a CSV file delivers them.
 - Each class keeps its own drawings, texts and values; the lesson becomes a PDF.
 - `typstage-audience=students` builds a file without notes and solutions.
 - A highlighter, an eraser for a stroke or a spot, a pen colour of your own.
@@ -116,6 +116,12 @@ All notable changes to this package are recorded here. The format follows
   of the speaker view. Reloading the talk or a crash of the app keeps the code, and what the
   crash lost the iPads send again. **Not
   tried in a school network yet;** the manual says how to test yours beforehand.
+- **Read values from a CSV file (Mac app).** "Values → Details → Read CSV file …" takes
+  headings with numbers below them, with a decimal point or a decimal comma, and looks
+  every 5 or 10 seconds for new ones. Table and chart grow along once the result is
+  shown. What cannot be read is reported, not guessed; units are not converted. What was
+  typed by hand or came from an iPad is never overwritten, and a missing file leaves the
+  values as they are. Choosing another file asks whether the previous values stay.
 - **The manual has a chapter "Working with the class"** that gathers what a teacher needs
   in a lesson: choosing a class, writing, board, gaps, values, the lesson as PDF.
 - **A highlighter**, in the bar or with `⇧M`: four colours, behind the text on a light

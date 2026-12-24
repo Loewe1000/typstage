@@ -214,6 +214,7 @@ function gefragt() { var f = q(".ts-sp-nachfrage"); return !!f && sicht(f); }
 function dok(n) { return frames.S.typstage.pruef.klasse().dok.sammlungen[n] || { eintraege: {} }; }
 function drei() { lage({ da: 5, belegt: [1, 2, 4, 5, 6] }); gib(1, 1, ["12", "14", "13", "14", "13", "14"]); gib(2, 1, ["13", "13", "13", "14", "13", "14"]); gib(4, 1, ["13", "13", "14", "13", "13", "13"]); }
 function weg(n) { return frames.A.typstage.sammlung.leeren(n || "Würfel"); }
+function csv(n, t) { werte(n); wt("w-details"); wt("csv:waehle"); setTimeout(dateiText, 100, t); }
 function mitText(s, t) { return qa(s).filter(function (e) { return e.textContent.indexOf(t) >= 0 && sicht(e); })[0]; }
 `;
 
@@ -268,9 +269,30 @@ const WERTE = [
   ["zwoelf Gruppen, zehn Felder", `werte(8); wt("f:g:12:9")`, ZU],
   ["Handzeichen", `werte(8); wt("s:Handzeichen"); wt("f:e:0"); wt("z:p1")`, `${ZU}; weg("Handzeichen")`],
   ["Wertepaare", `werte(9); wt("neu"); wt("z:4"); wt("z:ok"); wt("z:9"); wt("z:ok")`, `${ZU}; weg("Ohm")`],
-  ["Wertepaare, Details", `werte(9); wt("w-details")`, ZU]
+  ["Wertepaare, Details", `werte(9); wt("w-details")`, ZU],
+  // Aus einer CSV-Datei: Der Satz im Kopf ist je Sprache einer von vielen, die Zeilen in Details stehen fest.
+  ["CSV wird gelesen", `DATEI.name = "Messreihe Kondensator (Kopie 2).csv"; csv(9, "I;U\\n1;1\\n2;2\\n")`, ZU],
+  ["CSV, andere Einheit", `csv(9, "I in mA;U\\n1;1\\n2;2\\n")`, ZU],
+  ["CSV, Spalte fehlt", `csv(9, "I;x\\n1;1\\n2;2\\n")`, ZU],
+  ["CSV, nicht lesbar", `csv(9, "I;U\\n" + "x;1\\n".repeat(200))`, ZU],
+  ["CSV, viele Zeilen", `csv(9, "I;U\\n" + "1;1\\n".repeat(12000))`, ZU],
+  ["CSV, Einheit und Verlust", `DATEI.zeit = 1758000000; csv(9, "I in mA;U in mV\\n" + "x;1\\n".repeat(200)); setTimeout(function () { DATEI.zeit = 0; }, 200)`, ZU],
+  ["CSV, passt nicht", `DATEI.zeit = 1758000000; csv(8, "1;2;3\\n0,5;-1,5;2,5\\n"); setTimeout(function () { DATEI.zeit = 0; }, 200)`, ZU],
+  ["CSV, Komma", `csv(9, "I,U\\n1,1,1\\n")`, ZU],
+  ["CSV, Datei weg", `werte(9); wt("w-details"); dateiStoer("weg")`, ZU],
+  ["CSV gesperrt, Tabelle", `werte(9); dateiStoer("rechte")`, ZU],
+  ["CSV zu gross, eintippen", `werte(9); wt("neu"); dateiStoer("gross")`, ZU],
+  ["CSV, iPads fragt", `werte(9); wt("w-ipads")`, ZU],
+  ["CSV gezeigt", `csv(9, "I;U\\n1;1\\n2;2\\n"); setTimeout(kl, 150, "ergebnis")`, `kl("ergebnis"); ${ZU}`],
+  ["CSV, andere Datei fragt", `csv(9, "I;U\\n1;1\\n2;2\\n"); DATEI.ordner = "b"; setTimeout(csv, 200, 9, "I;U\\n5;5\\n")`, ZU],
+  ["CSV zu Ende", `werte(9); wt("w-details"); wt("csv:beende")`, ZU],
+  ["CSV am iPad", `Object.defineProperty(frames.A.navigator, "maxTouchPoints", { value: 5, configurable: true }); werte(9); wt("w-details")`, `delete frames.A.navigator.maxTouchPoints; ${ZU}; weg("Ohm")`],
+  ["CSV, keine Spalte passt", `csv(8, "x;y\\n1;1\\n")`, ZU],
+  ["CSV, Gruppe fehlt", `csv(8, "Gruppe;1;2;3\\nEin langer Gruppenname;1;1;1\\n")`, `${ZU}; weg("Runde")`],
+  ["CSV geleert", `werte(8); wt("w-details")`, ZU]
 ];
-const OHNE = [["Werte ohne App", `werte()`, ZU], ["Werte ohne App, eintippen", `werte(); wt("w-tippen")`, ZU]];
+const OHNE = [["Werte ohne App", `werte()`, ZU], ["Werte ohne App, eintippen", `werte(); wt("w-tippen")`, ZU],
+  ["Details ohne App", `werte(9); wt("w-details")`, ZU]];
 
 (async () => {
   const args = process.argv.slice(2);
@@ -371,7 +393,16 @@ const OHNE = [["Werte ohne App", `werte()`, ZU], ["Werte ohne App, eintippen", `
         for (let i = 1; i < 5; i++) await w.druck(pt(i), "touchMove");
         await w.druck(pt(4), "touchEnd"); await schlaf(200);
         await w.gleich(g + " ein Fingerzug malt", `k("undo").disabled`, false);
-        await tipp("undo"); await w.gleich(g + " Rückgängig", `k("undo").disabled`, true);
+        // Auf dem Läufer blieb hier einmal ein Strich liegen (Lauf zu 78e9e1c). Dann sagt
+        // der Test, welcher in welchem Fenster, und die nächste Größe beginnt wieder leer.
+        const striche = () => w.ev(`JSON.stringify(["A", "S"].map(function (f) { var d = frames[f].typstage.pruef.klasse().dok;
+          return f + " " + d.striche.map(function (s) { return s.i + " " + s.an + " " + s.p.length; }).join(", ") + " / weg " + d.geloescht.slice(-3).join(", "); }))`);
+        const vorher = await striche();
+        await tipp("undo");
+        if (!await w.gleich(g + " Rückgängig", `k("undo").disabled`, true)) {
+          w.klage(`${g} Striche vor dem Griff ${vorher}, danach ${await striche()}`);
+          for (let i = 0; i < 9 && !await w.ev(`k("undo").disabled`); i++) { await w.ev(`kl("undo"); 1`); await schlaf(100); }
+        }
         await tipp("radier"); await w.gleich(g + " Radierer", `ist("radier") + ist("stift")`, "truefalse");
         await tipp("stift"); await tipp("f0");
         for (const n of ["mehr", "zeichnen", "uhr"]) {

@@ -602,9 +602,12 @@ let pruefbuehne = URL(fileURLWithPath: ProcessInfo.processInfo.environment["PRUE
         for _ in 0..<100 { if await web.ruf("typstage.current") == "3" { break }; await warte(0.05) }
         let p = b.port
         let s = await withCheckedContinuation { k in netzfaeden.async { k.resume(returning: (0..<200).map { _ in verbinde(p) }) } }
+        // Gleich gezählt, nicht erst nach den Rufen an die Bühne: Auf einem langsamen
+        // Rechner ist die Frist der stummen dann schon um.
+        var offen = 200
+        for _ in 0..<40 { offen = s.filter { $0 >= 0 && !istZu($0) }.count; if offen <= 8 { break }; await warte(0.02) }
         var laengste = 0.0
         for _ in 0..<10 { let ab = Date(); _ = await web.ruf("typstage.current"); laengste = max(laengste, Date().timeIntervalSince(ab)); await warte(0.03) }
-        let offen = s.filter { $0 >= 0 && !istZu($0) }.count
         pruefe(offen <= 8 && offen > 0, "4 von 200 stummen Verbindungen bleiben höchstens 8", "\(offen)")
         pruefe(laengste < 0.2, "4 die Bühne antwortet dabei", String(format: "%.0f ms", laengste * 1000))
         await warte(1.2)

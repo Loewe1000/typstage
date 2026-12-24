@@ -3674,7 +3674,8 @@ says how to write it.
 
 Seven groups throw dice, each calls out its results, and on the slide they become
 a chart. You type the numbers in the speaker view, or the groups send them themselves,
-see #zu("Values from student iPads"). *The class sees them only once
+see #zu("Values from student iPads"). A CSV file can deliver them too, see
+"From a CSV file". *The class sees them only once
 you press "Result"*; until then it sees who has finished. That leaves time
 for a guess.
 
@@ -3819,6 +3820,102 @@ No keyboard folds out on the iPad. On the Mac the keys work too:
   [`Esc`], [close the sheet],
 )
 
+=== From a CSV file
+
+*"Values" → "Details" → "Read CSV file …"*, choose the file, done. The speaker view reads
+it at once and then looks every 5 seconds whether there are new values in it. That suits a
+measuring program that keeps writing to a file. It takes the *Typstage app on the Mac*.
+
+The headings stand at the top of the file, the numbers below them, for example in
+`measurement.csv`:
+
+#show-code[```
+I in A,U in V
+0.1,2.2
+0.2,4.5
+0.3,6.6
+```]
+
+The fields of the collection are named like the headings:
+
+#show-code[```typ
+#let ohm = collection("Resistor", multiple: true, fields: (
+  number-field("I", unit: [A]),
+  number-field("U", unit: [V]),
+))
+#side-by-side(data-table(ohm), scatter-chart(ohm))
+```]
+
+The value sheet then says "measurement.csv: 3 rows, last 14:03:20". As always, the class
+sees the values only after *"Result"*. Reading goes on after that: the table and the chart
+grow in front of the class.
+
+- *"every 5 s"* and *"every 10 s"* set how often the speaker view looks.
+- *"End"* stops the reading, the values stay. A change of class, "Clear all values …" and
+  closing or reloading the talk stop it too.
+- The button *"Values"* shows that a file is being read even when the sheet is closed, and
+  carries a warning triangle if the file is missing or does not fit.
+- "last" is the time the file was written, or the date if that was not today.
+- *"Continue: measurement.csv"* takes up the same file again, in the next lesson as well.
+  Nothing starts by itself.
+- On the iPad and the phone everything works except choosing a new file.
+
+*What the file has to look like:*
+
+- *Headings:* the name or the `label` of the field, with its unit if you like: "U", "U (V)",
+  "U [V]", "U/V" or "U in V". The order does not matter, and other columns do no harm. If
+  there is a "t" and a "T", they are kept apart. Title lines above and a row of units below
+  are skipped.
+- *If no heading fits* but the number of columns does, they are taken by unit, otherwise in
+  order, and the sheet says so. If the fields themselves are called "1", "2", "3", always
+  write headings: otherwise the first row of data may be mistaken for them.
+- *Numbers:* with a decimal point or a decimal comma, "1.2E-3" too. Thousands separators as
+  in "1,234.5" and units behind the number do not work. Switch them off in the program: if
+  the file holds nothing but "1,234", it is read as 1.234.
+- *Separators:* semicolon, tab or comma. *If the comma separates the columns, write the
+  numbers with a point* (`0.1,2.2`) or in quotation marks (`"0,1","2,2"`). With decimal
+  commas the semicolon is easier.
+- *Groups:* in a collection with `groups`, a column "Group" says whose row it is, or
+  else a column "No.". If another one holds nothing but groups, it is used, and the sheet
+  says so. Without any of these, and with one row per group, the first row belongs to the first group and so on.
+  For a group without a measurement leave the row empty.
+- *A show of hands:* the last complete row counts.
+- *Size:* 2 MB at most. A series keeps the last 500 rows at most. With one value per second
+  the start of the curve is gone after a good eight minutes; measure less often then.
+
+If a row changes in the file, the value changes; if it disappears, the value goes too.
+*What you type or change by hand and what came from iPads always stays.* If the measuring
+program starts the same file afresh, the new series replaces the old one. If you choose
+another file while values from the previous one are still there, the speaker view asks:
+*"Keep"* leaves them beside the new ones, *"Replace"* takes them out.
+
+iPads and a file do not fill the same collection at the same time: the speaker view asks
+before it switches. Each talk reads one file at a time.
+
+*If something is wrong,* the line at the top of the sheet says so. The values that are
+already there stay, and the speaker view keeps looking:
+
+#table(
+  columns: (2fr, 3fr),
+  stroke: 0.5pt + luma(180),
+  table.header([*The sheet says*], [*What to do*]),
+  [The file is not there right now.], [It was moved or renamed, or the drive is gone. Once
+    it is back in its place, reading goes on by itself.],
+  [Too many columns. With decimal commas, separate by semicolons.], [The comma separates
+    columns here and stands in the numbers too.],
+  [No column fits. Wanted: I (A), U (V).], [The headings have to stand above the numbers and
+    match the fields.],
+  [Not readable: 1, first in row 7.], [There is no number, or a thousands separator. The
+    field stays empty.],
+  [Does not fit: 1, first in row 7: I at most 1.], [The number lies outside `min` and `max`,
+    or only whole numbers are allowed. The field stays empty.],
+  [Note: "I in mA", not in A.], [The numbers are taken *but not converted*. Change the unit
+    in the deck or the numbers in the file.],
+  ["t" is taken as "T".], [Upper and lower case differ. Check that it is the right column.],
+  [By hand, stays: 1.], [A value from the file does not count, because yours or one from an
+    iPad is already there.],
+)
+
 === Showing and discussing
 
 *"Result"* in the bar uncovers the table and the charts of this collection and is lit as
@@ -3889,7 +3986,7 @@ empty in the PDF as well.* If you want the values in it, press "Result" first.
 For Excel, Numbers or GeoGebra there is "Save as CSV" under "Details" on the Mac. The Typstage app puts the file beside the talk, "7a – Dice –
 2026-12-23.csv" for instance, a browser into "Downloads". It holds all entries,
 covered ones and those that do not count too, with a column for their state. It does not
-work on the iPad.
+work on the iPad. "Read CSV file …" takes this file back in as well.
 
 == Values from student iPads
 
@@ -6407,6 +6504,10 @@ The traps, in roughly the order they are usually hit.
   in the speaker view and make the PDF again.
 / "From iPads" is pale on the sheet with the values: it needs the Mac app
   and a collection with `groups` or `multiple: true` and at most twelve fields.
+/ "Read CSV file …" is pale on the sheet with the values: it needs the Typstage app, and you
+  choose the file on the Mac. If the app is an older one, install the new one.
+/ No values arrive from the CSV file: the line at the top of the value sheet gives the
+  reason, see "From a CSV file".
 / The page on the school iPad does not load: mostly the network keeps the devices
   apart, see "Trying it beforehand". You can still type the values by hand.
 / An embedded frame stays empty and gets no jobs: the document has not

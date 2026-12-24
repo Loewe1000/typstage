@@ -602,7 +602,7 @@ if (!NUR && !TEIL) {
       await ev(`drueck("Werte")`);
       const bild = `frames.A.getComputedStyle(blatt().querySelector(".ts-sp-wbild")).visibility`;
       await gleich("ohne Werte auch kein leeres Blatt Papier", bild, "hidden");
-      await gleich("leer", `satz()`, "Noch keine Werte. Ein Feld antippen, oder „iPads sammeln“ zeigt vorn den QR-Code.");
+      await gleich("leer", `satz()`, "Feld antippen, „iPads sammeln“ oder unter „Details“ eine CSV-Datei lesen.");
       for (const g of [1, 2]) await ev(`voll(${N}, ${g})`);
       await gleich("fuenf fehlen", `satz()`, "5 Gruppen fehlen noch. Die Klasse sieht noch nichts.");
       for (const g of [3, 4, 5]) await ev(`voll(${N}, ${g})`);
