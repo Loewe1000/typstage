@@ -44,7 +44,7 @@
   title: [A Tour of typstage],
   subtitle: [Every function once, and what it is for],
   author: [typstage #runtime-version],
-  date: [21 September 2026],
+  date: [25 December 2026],
   // Start with less in the speaker view: next step, note, solution, class clock,
   // pen, media and values. "More -> View" brings the rest back during the talk.
   // `pen: (colors: (red, blue, ..))` beside `preset` would replace the four pen

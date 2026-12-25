@@ -675,7 +675,7 @@ second screen. With a deck built by 0.6.0 it adds:
 Its menus are in German only; the speaker view follows the language of the deck. There
 is no download yet, so you build it yourself on a Mac; a first version will be on the
 [releases page](https://github.com/Loewe1000/typstage/releases). How to build and use it
-is in [`app/README.md`](https://github.com/Loewe1000/typstage/blob/main/app/README.md),
+is in [`app/README.md`](https://github.com/Loewe1000/typstage/blob/3afc67e27bd270dde6e9e0abb094b8da98c8897d/app/README.md),
 in German.
 
 ## What it cannot do
@@ -794,7 +794,7 @@ generated from the built pages so its anchors cannot go stale.
 show what does not work are checked for failing as they should. The example decks are then
 driven through a real browser, step by step, and compared against recorded
 values.
-[`CONTRIBUTING.md`](https://github.com/Loewe1000/typstage/blob/main/CONTRIBUTING.md)
+[`CONTRIBUTING.md`](https://github.com/Loewe1000/typstage/blob/3afc67e27bd270dde6e9e0abb094b8da98c8897d/CONTRIBUTING.md)
 describes how, and how to build the manual and the site yourself.
 
 ## GeoGebra
