@@ -12,15 +12,24 @@ All notable changes to this package are recorded here. The format follows
 - Model solutions (`solution`) and notes that follow the step, for you alone.
 - Gaps that a tap reveals (`gap`), areas to draw on (`ink-area`), an empty board.
 - Values from the class as a table or a chart (`collection`, `data-table`,
-  `bar-chart`, `scatter-chart`), covered until you show them. With the Mac app the
-  groups can send them from school iPads, or a CSV file delivers them.
+  `bar-chart`, `scatter-chart`), covered until you show them. With the optional
+  Mac app the groups can send them from school iPads, or a CSV file delivers them.
 - Each class keeps its own drawings, texts and values; the lesson becomes a PDF.
 - `typstage-audience=students` builds a file without notes and solutions.
 - A highlighter, an eraser for a stroke or a spot, a pen colour of your own.
 
 ### When you upgrade
 
-- A deck needs no change. Build it again to get the new speaker view.
+On Typst Universe 0.6.0 follows 0.3.0 directly; 0.4.0, 0.5.0 and 0.5.1 were never
+published there. This list covers the whole way from 0.3.0. What the versions between
+added stands under their own headings below and is all part of 0.6.0.
+
+- As a rule a deck needs no change. Put `0.6.0` into the import and build it again to
+  get the new speaker view. The twenty example decks of 0.3.0 build that way as they are.
+- `import *` brings twelve new names: `bar-chart`, `collection`, `data-table`, `gap`,
+  `ink-area`, `model`, `model-still`, `number-field`, `scatter-chart`, `shape`,
+  `solution` and `textbox`. If your deck has one of them from another package, put
+  that import after the one of typstage.
 - The build stops where a mistake used to pass in silence; the message says what to
   write instead. Most likely to turn up: something that appears on a step inside a
   `speaker-note`, text beside the list in `stagger`, and `#slide(..)` in a deck
@@ -32,6 +41,9 @@ All notable changes to this package are recorded here. The format follows
   hides them; put it into `bleed`, which leaves them off.
 - `Esc` no longer opens the overview, `o` does. In the speaker view it only closes
   what is open and never lifts black or freeze.
+- `speaker-view: (tools: false)` takes the drawing tools only; the media controls,
+  which went with them in 0.3.0, stay. `pen: (colors: ..)` shows four colours at most.
+- The Mac app is optional. No deck needs it, and what it adds is marked "Mac app".
 
 ### Changed
 
@@ -119,7 +131,9 @@ All notable changes to this package are recorded here. The format follows
 - **Read values from a CSV file (Mac app).** "Values → Details → Read CSV file …" takes
   headings with numbers below them, with a decimal point or a decimal comma, and looks
   every 5 or 10 seconds for new ones. Table and chart grow along once the result is
-  shown. What cannot be read is reported, not guessed; units are not converted. What was
+  shown. What cannot be read is reported, not guessed; units are not converted. A channel
+  such as `U_A/V` goes to the field `U` in volts if no other column could be meant, and the
+  sheet says so. What was
   typed by hand or came from an iPad is never overwritten, and a missing file leaves the
   values as they are. Choosing another file asks whether the previous values stay.
 - **The manual has a chapter "Working with the class"** that gathers what a teacher needs
@@ -198,7 +212,10 @@ All notable changes to this package are recorded here. The format follows
 - **`height: 1fr` takes the rest of the slide after a `#pause`, inside `anim`, in a
   card and in a column.** In the browser it took the height of the whole slide
   and ran over the lower edge. Two of them share the room; before, the first
-  collapsed.
+  collapsed. This holds for `block`, `rect`, `square`, `ellipse`, `circle` and
+  `image`, also in a `stack`, a grid cell, `columns` or a `link`.
+- `anim(stack([a], 10pt, [b]))` builds; a length or a `1fr` among the children of a
+  `stack` used to stop it with "type length has no method `func`".
 - **A slide title of two or more lines has room.** The themes counted on one
   line, so the second stood under the body or outside the bar, in all of them
   but `plain`, and `overflow` said nothing. The extra height is measured and
@@ -337,6 +354,8 @@ All notable changes to this package are recorded here. The format follows
   value now takes over, whether it comes from `ggb-set`, `ggb-run`, `dsm-set` or
   `dsm-expr`, and an expression taken away with `dsm-remove` no longer comes
   back. A tween the new step does not touch still runs to its end.
+- **A `ggb-tween` or `dsm-tween` on the last step of a slide no longer adds a
+  keypress on which nothing happens;** all other slides keep their number of steps.
 - **`m.time` of a `model` starts over when the slide is entered again**, together
   with `m.run`. It used to carry on from where it had been left.
 - **Applet and bullets on the same step in the example decks.** In `geogebra` and
@@ -417,7 +436,7 @@ All notable changes to this package are recorded here. The format follows
   before every release.
 - The checks run in two jobs side by side, and with Typst 0.15.1 everywhere.
 
-## [0.5.1] — unreleased
+## [0.5.1] — not on Universe
 
 ### Added
 
@@ -437,7 +456,7 @@ All notable changes to this package are recorded here. The format follows
   stutters there, by 90 ms, brings up three models at once.
   New example: `energy-converters`. New check: `pruefe-modell.js`.
 
-## [0.5.0] — unreleased
+## [0.5.0] — not on Universe
 
 ### Added
 
@@ -452,7 +471,7 @@ All notable changes to this package are recorded here. The format follows
   parsed as HTML. On paper the box carries `default`; PDF form fields wait for
   Typst. New check: `pruefe-textfeld.js`.
 
-## [0.4.0] — unreleased
+## [0.4.0] — not on Universe
 
 A minor version because an existing deck's speaker view looks different
 without its author changing a line: `?` and light/dark move to the head of
@@ -521,7 +540,7 @@ the full view as before.
   forgot internally that it was a choice: the next change of the system's
   colour scheme (at sunset, say) switched it back.
 
-## [0.3.0] — unreleased
+## [0.3.0] — 2026-11-26
 
 A minor version because it adds to the public surface; a deck written for
 0.2.0 looks the same under 0.3.0. Measured on the five theme examples: every
@@ -553,7 +572,7 @@ page identical to the pixel.
   `style` hook, so a flying formula lands in the font it started in.
 - `subject-accents`, `subject-names`, `subject-line` and `class-accent` are
   exported.
-## [0.2.0] — unreleased
+## [0.2.0] — 2026-10-01
 
 A minor version and not 0.1.3, because an existing deck can look different
 without its author changing a line. What to look at when upgrading:

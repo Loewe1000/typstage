@@ -379,6 +379,46 @@ const OHNE = [["Werte ohne App", `werte()`, ZU], ["Werte ohne App, eintippen", `
   if (dran("griffe")) await lauf("de", async w => {
     // ── Echte Berührungen; nach jedem Griff steht alles, wo es stand ──
     await w.b.ruf("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+    let erforscht = false;
+    const mitschrift = () => w.ev(`window.PROTO = []; (function () {
+      var W = frames.A, F = W.document;
+      if (W.mitschrift) return; W.mitschrift = 1;
+      ["touchstart", "touchmove", "touchend", "touchcancel", "pointerdown", "pointerup", "pointercancel", "mousedown", "mouseup", "click", "contextmenu", "scroll"].forEach(function (n) {
+        W.addEventListener(n, function (e) {
+          var z = e.target.closest && e.target.closest("[data-k],[id]"), wo = z ? z.dataset.k || "#" + z.id : e.target.nodeName;
+          PROTO.push(n + " " + wo + " " + Math.round(e.timeStamp) + (n === "click" ? " x" + e.detail + (e.isTrusted ? "" : " unecht") : "") + (k("undo").disabled ? " (blass)" : ""));
+          if (n === "click") setTimeout(function () { PROTO.push("danach " + (e.defaultPrevented ? "verhindert, " : "") + (k("undo").disabled ? "blass" : "noch zu druecken")); }, 0);
+        }, true);
+      });
+    })(); 1`);
+    // Woran liegt es? Derselbe Tipp noch einmal, spaeter, nach einem Strich, der ruhig endet,
+    // und laenger gehalten; dazu ein anderer Knopf gleich nach dem Strich. Nur Auskunft: Rot ist der Fall schon.
+    const erforschen = async (g, pt) => {
+      const aus = [(await w.b.ruf("Browser.getVersion", {})).result.product];
+      const strich = async ruhig => {
+        await w.druck(pt(0), "touchStart");
+        for (let i = 1; i < 5; i++) await w.druck(pt(i), "touchMove");
+        if (ruhig) { await schlaf(300); await w.druck(pt(4), "touchMove"); }
+        await w.druck(pt(4), "touchEnd");
+      };
+      const versuch = async (name, was, vor, halten) => {
+        await vor(); await mitschrift();
+        const p = await w.ev(`ortVon(k("${was}"))`), t = Date.now();
+        if (!p) { aus.push(name + ": nicht zu treffen"); return; }
+        await w.druck(p, "touchStart"); const ab = Date.now() - t; await schlaf(halten || 0); await w.druck(p, "touchEnd"); const zu = Date.now() - t;
+        await schlaf(600);
+        aus.push(`${name}: ${await w.ev(`k("undo").disabled ? "leer" : "Strich da"`)}, Druck ${ab} ms, los ${zu} ms, ${await w.ev(`PROTO.join(" | ")`)}`);
+        for (let i = 0; i < 9 && !await w.ev(`k("undo").disabled`); i++) { await w.ev(`kl("undo"); 1`); await schlaf(100); }
+      };
+      await versuch("noch einmal", "undo", async () => {});
+      await versuch("200 ms danach", "undo", async () => { await strich(); await schlaf(200); });
+      await versuch("2 s danach", "undo", async () => { await strich(); await schlaf(2000); });
+      await versuch("ruhiges Ende", "undo", async () => { await strich(true); await schlaf(200); });
+      await versuch("60 ms gehalten", "undo", async () => { await strich(); await schlaf(200); }, 60);
+      await versuch("Blau statt Rueckgaengig", "f2", async () => { await strich(); await schlaf(200); });
+      await w.ev(`kl("f1"); 1`);
+      for (const a of aus) w.klage(`${g} Auskunft, ${a}`);
+    };
     await w.faelle("Beruehrungen", 1, async () => {
       for (const g of GROESSEN) {
         await w.gr(g, 250);
@@ -398,9 +438,15 @@ const OHNE = [["Werte ohne App", `werte()`, ZU], ["Werte ohne App, eintippen", `
         const striche = () => w.ev(`JSON.stringify(["A", "S"].map(function (f) { var d = frames[f].typstage.pruef.klasse().dok;
           return f + " " + d.striche.map(function (s) { return s.i + " " + s.an + " " + s.p.length; }).join(", ") + " / weg " + d.geloescht.slice(-3).join(", "); }))`);
         const vorher = await striche();
+        // Auf dem Laeufer nahm dieser Tipp dreimal in jeder Groesse nichts zurueck, am Mac nie.
+        // Das Protokoll sagt dann, ob der Klick ausblieb oder ankam und nichts tat.
+        // `mouseup` ohne `click` heisst: angekommen, aber von der Laufzeit geschluckt oder der Knopf war blass.
+        await mitschrift();
         await tipp("undo");
         if (!await w.gleich(g + " Rückgängig", `k("undo").disabled`, true)) {
           w.klage(`${g} Striche vor dem Griff ${vorher}, danach ${await striche()}`);
+          w.klage(`${g} Ereignisse nach dem Strich: ${await w.ev(`PROTO.join(" | ")`)}`);
+          if (!erforscht) { erforscht = true; await erforschen(g, pt); }
           for (let i = 0; i < 9 && !await w.ev(`k("undo").disabled`); i++) { await w.ev(`kl("undo"); 1`); await schlaf(100); }
         }
         await tipp("radier"); await w.gleich(g + " Radierer", `ist("radier") + ist("stift")`, "truefalse");

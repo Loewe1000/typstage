@@ -46,7 +46,8 @@ Typsts.
 Am nächsten kommen die Typst-Pakete, die selbst HTML schreiben.
 `touying-exporter` setzt je Folie ein SVG und packt die Folge mit `impress.js`
 in eine Datei. `slipst` folgt slipshow und gibt die feste Folie ganz auf: dort
-scrollen "slips" von oben nach unten. Auf der PDF-Seite lohnen daneben `mosaic`,
+scrollen "slips" von oben nach unten. `animo` behält die feste Folie und bewegt und
+verwandelt markierte Stücke darauf, Buchstabe für Buchstabe. Auf der PDF-Seite lohnen daneben `mosaic`,
 das die Folien aus denselben Überschriften schneidet wie dieses Paket (`=` für
 den Abschnitt, `==` für die Folie), und `slydekit`. Drei der
 Beispieldecks sind Adaptionen von mosaic-Decks, damit dieser Vergleich auf dem
@@ -3368,8 +3369,8 @@ Handy fehlt die Vorschau, und eine Tabelle steht bei der Notiz.
 #block(breakable: false)[#warning[
   *Den Bildschirm erweitern, nicht spiegeln.* Im Browser merkt typstage nicht, ob
   dein Bildschirm gespiegelt wird; dann liest die Klasse Notiz und Lösung mit,
-  solange du sie nicht mit dem Augen-Knopf über der Notiz zudeckst. Die Mac- und
-  die iPad-App erkennen eine Spiegelung und decken beides von selbst zu; „Trotzdem
+  solange du sie nicht mit dem Augen-Knopf über der Notiz zudeckst. Die Apps für Mac
+  und iPad (#zu("Die Mac-App")) erkennen eine Spiegelung und decken beides von selbst zu; „Trotzdem
   zeigen“ gilt nur für diese eine. Eine Bildschirmfreigabe, etwa in einer
   Videokonferenz, erkennt die Mac-App nicht.
 ]]
@@ -3860,7 +3861,8 @@ animiert, schreibt seine eigene `@media`-Regel.
 = Mit der Klasse arbeiten
 
 Was in der Stunde dazukommt: Handschrift, Antworten, Ergebnisse. Du bedienst alles am
-Pult, also in der Sprecheransicht auf dem Mac oder iPad. Was entsteht, gehört der
+Pult, also in der Sprecheransicht im Browser oder, mit der App (#zu("Die Mac-App")),
+auch auf dem iPad. Was entsteht, gehört der
 Klasse, die du zu Beginn wählst, ist nächste Stunde wieder da und kommt in das PDF der
 Stunde.
 
@@ -3875,7 +3877,7 @@ Stunde.
   [eine leere Fläche zwischendurch], [nichts], [#zu("Die Tafel")],
   [etwas aufdecken, das die Klasse zuerst selbst sagt], [`gap`], [#zu("Die Lücke")],
   [Ergebnisse der Gruppen als Tabelle und Diagramm], [`collection`], [#zu("Werte der Klasse sammeln")],
-  [dasselbe, von den Schul-iPads abgegeben], [ebenso],
+  [dasselbe, von den Schul-iPads abgegeben (Mac-App)], [ebenso],
     [#zu("Werte von Schülergeräten")],
   [der Klasse mitgeben, was an der Wand stand], [nichts],
     [#zu("Die Stunde als PDF")],
@@ -4358,7 +4360,8 @@ Auf dem iPad klappt keine Tastatur auf. Am Mac gehen auch die Tasten:
 
 *„Werte“ → „Details“ → „CSV-Datei lesen …“*, Datei wählen, fertig. Das Pult liest sie
 sofort und sieht dann alle 5 Sekunden nach, ob neue Werte darin stehen. Das passt, wenn
-ein Messprogramm laufend in eine Datei schreibt. Nötig ist die *Typstage-App auf dem Mac*.
+ein Messprogramm laufend in eine Datei schreibt. Nötig ist die *Typstage-App auf dem Mac*,
+siehe #zu("Die Mac-App")\; nur im Browser ist der Knopf blass.
 
 Oben in der Datei stehen die Überschriften, darunter die Zahlen, zum Beispiel in
 `messung.csv`:
@@ -4537,7 +4540,7 @@ geht das nicht. „CSV-Datei lesen …“ nimmt diese Datei auch wieder an.
 Im Browser des Schul-iPads öffnet sich eine Seite mit Zahlenfeld, und die Werte stehen
 in derselben Sammlung wie die, die du eintippst. Eine App oder ein Konto brauchen
 die Schülerinnen und Schüler nicht, und am Deck änderst du nichts. Nötig sind die
-*Typstage-App auf dem Mac* (nur im Browser ist der Knopf blass) und ein WLAN, in dem die
+*Typstage-App auf dem Mac* (siehe #zu("Die Mac-App")\; nur im Browser ist der Knopf blass) und ein WLAN, in dem die
 iPads den Mac erreichen.
 
 #block(breakable: false)[#warning[
@@ -4696,7 +4699,7 @@ Klasse gesehen hat, mit allem, was dazukam. Oben wählst du, wie weit es reicht:
 Folien“ oder „Bis Folie 12“, die Folie, auf der du gerade stehst. Gehst du danach
 zurück, kommt „Nur bis hier (8)“ dazu. Musterlösungen und Notizen stehen nie darin.
 
-*In der Typstage-App* genügt dann „PDF erstellen“, auch vom iPad aus. Das PDF liegt
+*In der Typstage-App* (siehe #zu("Die Mac-App")) genügt dann „PDF erstellen“, auch vom iPad aus. Das PDF liegt
 danach auf dem Mac neben der Präsentation und heißt etwa „7a – Steigung –
 2026-12-22.pdf“. Am Mac stehen dort dann „Im Finder zeigen“ und „Teilen …“.
 Findet die App Typst oder die `.typ`-Datei nicht, macht sie das PDF aus dem Bild
@@ -4736,6 +4739,28 @@ Ist noch keine Klasse gewählt, fragt der Knopf zuerst, für welche.
 Darf die App neben die Präsentation nicht schreiben, nimmt sie einen eigenen
 Ordner und nennt ihn im Blatt. „Datei sichern“ und „Datei laden“ stehen im Blatt
 „Klasse“, aber nur am Mac, nicht am iPad.
+
+== Die Mac-App
+
+Weder das Paket noch ein Deck braucht sie. Die App öffnet dieselbe HTML-Datei, zeigt das
+Pult auf dem Mac und den Vortrag auf dem zweiten Bildschirm und kann dazu, was ein Browser
+nicht kann:
+
+- #emph[Werte von Schülergeräten] und #emph[Aus einer CSV-Datei], wie oben beschrieben.
+- Die Stunde als PDF mit einem Druck, und je Klasse eine Datei neben der Präsentation.
+- Das Pult auf dem iPad: Der iPad-Knopf im Fenster des Pults zeigt einen QR-Code, ein iPad
+  im selben Netz scannt ihn und öffnet das Pult in Safari.
+- Notiz und Lösung sind zugedeckt, solange der Bildschirm gespiegelt wird.
+
+*Woher du sie bekommst.* Zum Herunterladen gibt es sie noch nicht. Sie läuft ab macOS 14,
+und du baust sie selbst aus dem Ordner `app` im
+#link("https://github.com/Loewe1000/typstage")[Repository]\; wie, steht dort in der
+`README.md`. Die erste fertige Fassung wird unter
+#link("https://github.com/Loewe1000/typstage/releases")[Releases] stehen. Die Menüs der App
+sind deutsch, das Pult folgt der Sprache des Decks.
+
+Eine App für das iPad gibt es auch, bisher aber nur für eingeladene Tester. Safari auf dem
+iPad kommt ohne sie aus, oder du spielst sie mit Xcode selbst auf.
 
 == Was für alle Bausteine gilt
 
@@ -7138,9 +7163,11 @@ Die Stolpersteine, ungefähr in der Reihenfolge, in der man über sie fällt.
   `presentation` erreicht beides.
 / In der PDF der Stunde fehlen die Werte: sie waren nie gezeigt. Am Pult
   „Ergebnis“ drücken und die PDF noch einmal machen.
-/ Im Werteblatt ist „iPads sammeln“ blass: das geht nur in der Mac-App, und nur bei
+/ Im Werteblatt ist „iPads sammeln“ blass: das geht nur in der Mac-App
+  (siehe „Die Mac-App“) und nur bei
   einer Sammlung mit `groups` oder `multiple: true` und höchstens zwölf Feldern.
-/ Im Werteblatt ist „CSV-Datei lesen …“ blass: das geht nur mit der Typstage-App, und die
+/ Im Werteblatt ist „CSV-Datei lesen …“ blass: das geht nur mit der Typstage-App
+  (siehe „Die Mac-App“), und die
   Datei wählst du am Mac. Bei einer älteren App hilft die neue.
 / Aus der CSV-Datei kommen keine Werte: der Satz oben im Werteblatt nennt den Grund, siehe
   „Aus einer CSV-Datei“.

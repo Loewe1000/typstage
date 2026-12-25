@@ -477,7 +477,10 @@
   "im Stilblatt und 42 Woerter. Die Laufzeit selbst schneidet satz heraus. linux ist offen.",
   "",
   "Dieser Absatz stand einmal von Hand in soll.json und war nach dem ersten",
-  "--neu-soll fort: was hier nicht steht, ueberlebt keine Neuaufnahme."
+  "--neu-soll fort: was hier nicht steht, ueberlebt keine Neuaufnahme.",
+  "",
+  "Linux fuer satz und satzBytes: im Lauf zu dfbbb37 auf GitHub gemessen,",
+  "755dd589e0294d09 und 1196615. Andere Schriften, daher andere Zahlen als am Mac."
  ],
  "decks": {
   "0.6.0-ho-unterrichten": {
@@ -2981,10 +2984,12 @@
    "zeichnung": "3+3 Pfade · hinein/heraus · 0>1 · 0/0 offen · Sprung 0/1/6",
    "kurve": "cubic-bezier(.34,1.56,.64,1) · cubic-bezier(.34,1.56,.64,1) · cubic-bezier(.34,1.56,.64,1)",
    "satz": {
-    "darwin": "6ed7fcb1ef2fa10f"
+    "darwin": "6ed7fcb1ef2fa10f",
+    "linux": "755dd589e0294d09"
    },
    "satzBytes": {
-    "darwin": 1390787
+    "darwin": 1390787,
+    "linux": 1196615
    },
    "szene": "4 Halte · 28 Bilder · 0/9/18/27/27 · Mitte 7 · Sprung 27",
    "kino": "at 1- 0/0/0/12/23 · at 3- 0/0/0/12/23",

@@ -18,6 +18,8 @@
 //  5  Ein entfernter Ausdruck bleibt entfernt (Desmos).
 //  6  Dasselbe nach einem Sprung von Schritt 1 auf 3. Da kommen beide Schritte
 //     in einer Nachricht, und der Tween von Schritt 2 ist schon vorbei.
+//  7  Ein Tween auf dem letzten Schritt bringt keinen Klick mit, bei dem nichts
+//     geschieht; kommt danach noch etwas, bleibt sein Endwert als Auftrag stehen.
 const { starte, schlaf, chromePfad } = require("./decklauf/cdp.js");
 const { execFileSync } = require("child_process");
 const fs = require("fs"), os = require("os"), path = require("path");
@@ -53,6 +55,12 @@ const DECK = `#import "@preview/typstage:0.6.0": *
 #anim(at: 3)[drei]
 `;
 
+// Nur die Schritte zählen: Tween zuletzt, zwei hintereinander, Text danach.
+const LETZTER = `#import "@preview/typstage:0.6.0": *
+#show: presentation.with(transition: "none")
+` + [["geogebra", "ggb"], ["desmos", "dsm"]].map(([rahmen, k]) => ["", `#${k}-tween("a", at: 3, to: 4)`, "#pause\n#pause\nText"]
+  .map((danach) => `== ${k}\n#${rahmen}(${k === "dsm" ? "api-key: demo-key, " : ""}height: 150pt)\n#${k}-tween("a", at: 2, to: 3)\n${danach}\n`).join("")).join("");
+
 // Der Zahlenspeicher. Was er nicht kennt, tut nichts.
 const NICHTS = `new Proxy({},{get:(z,k)=>k in z?z[k]:k==="then"?undefined:()=>undefined})`;
 const GGB = `window.GGBApplet=function(p){this.inject=function(){
@@ -87,23 +95,27 @@ function soll(gut, was, wert) {
     const paket = path.join(tmp, "pkg", "preview", "typstage");
     fs.mkdirSync(paket, { recursive: true });
     fs.symlinkSync(WURZEL, path.join(paket, "0.6.0"), "dir");
-    fs.writeFileSync(path.join(tmp, "deck.typ"), DECK);
-    execFileSync("typst", ["compile", "--features", "html", "--format", "html",
-      "--package-path", path.join(tmp, "pkg"), "--root", tmp,
-      path.join(tmp, "deck.typ"), path.join(tmp, "deck.html")], { stdio: "pipe" });
-    if (!LIVE) {
+    const baue = (name, quelle, rahmen) => {
+      const ziel = path.join(tmp, name + ".html");
+      fs.writeFileSync(path.join(tmp, name + ".typ"), quelle);
+      execFileSync("typst", ["compile", "--features", "html", "--format", "html",
+        "--package-path", path.join(tmp, "pkg"), "--root", tmp,
+        path.join(tmp, name + ".typ"), ziel], { stdio: "pipe" });
+      if (LIVE) return ziel;
       let ersetzt = 0;
-      const html = fs.readFileSync(path.join(tmp, "deck.html"), "utf8")
+      const html = fs.readFileSync(ziel, "utf8")
         .replace(/&lt;script src=&quot;[^&]*(deployggb|calculator)\.js[^]*?&gt;|<script src=&quot;[^&]*(deployggb|calculator)\.js[^]*?>/g,
           (alt, m1, m2) => { ersetzt++;
             return "<script>" + ((m1 || m2) === "deployggb" ? GGB : DSM)
               .replace(/&/g, "&amp;").replace(/"/g, "&quot;"); });
-      if (ersetzt !== 2) throw new Error(`zwei Rechner erwartet, ${ersetzt} ersetzt`);
-      fs.writeFileSync(path.join(tmp, "deck.html"), html);
-    }
+      if (ersetzt !== rahmen) throw new Error(`${rahmen} Rechner erwartet, ${ersetzt} ersetzt`);
+      fs.writeFileSync(ziel, html);
+      return ziel;
+    };
+    const deck = baue("deck", DECK, 2), letzter = baue("letzter", LETZTER, 6);
 
     b = await starte(chromePfad());
-    await b.navigiere("file://" + path.join(tmp, "deck.html"));
+    await b.navigiere("file://" + deck);
     await schlaf(1500);
     const F = (n) => `typstage.slides[${n}].querySelector("iframe")`;
     const LIES = [
@@ -146,6 +158,10 @@ function soll(gut, was, wert) {
         }
       }
     }
+    await b.navigiere("file://" + letzter);
+    await schlaf(1500);
+    const viele = await b.ev(`typstage.slides.map((f) => f.dataset.steps).join(" ")`);
+    soll(viele === "2 3 3 2 3 3", "ein Tween auf dem letzten Schritt bringt keinen leeren Klick mit", viele);
   } finally {
     if (b) await b.ende();
     fs.rmSync(tmp, { recursive: true, force: true });

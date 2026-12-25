@@ -24,7 +24,8 @@ P9  Eine lange Lösung bricht in ihrer Lücke um, mit Abstand zwischen den
     Fläche das Raster, und runde Ecken bleiben rund.
 P10 Die Seitenzahl liegt über dem Inhalt der Folie.
 P11 `height: 1fr` nimmt auch nach `#pause`, in `anim`, in einer Karte und in
-    einer Spalte nur den Rest der Folie, im HTML wie im PDF.
+    einer Spalte nur den Rest der Folie, im HTML wie im PDF; auch an `rect`,
+    `square`, `ellipse`, `circle`, `image` und in einem `stack`.
 P12 Eine Lücke ohne `width` bleibt in ihrer Spalte und in ihrer Zelle.
 P8  Ein Deck ohne Flächen und Lücken bekommt nichts davon ins HTML, und die
     vier Gründe der Tafel bleiben klein.
@@ -517,6 +518,31 @@ for name, q, h in zip(WO, [kasten(b, BLAU) for b in bilder(pdf("p11", P11), 144)
     netz = sum(h) + (papier - sum(h) if len(h) == 2 and 5 < papier - sum(h) < 40 else 0)
     soll(q and h and q[3] / 2 < 473.56 - 15 and abs(netz - papier) < 2 and max(h) - min(h) < 2,
          name, (q, h))
+
+# Dasselbe für Typsts eigene Formen: hinter #pause, davor Text, danach Text, und zu zweit.
+FB = 'fill: rgb("#0000ff")'
+open(os.path.join(TMP, "blau.svg"), "w").write(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="10"><rect width="20" height="10" fill="#0000ff"/></svg>')
+FORM = {"block": f"block(height: 1fr, width: 60pt, {FB})", "rect": f"rect(height: 1fr, width: 60pt, {FB})",
+        "square": f"square(height: 1fr, {FB})", "ellipse": f"ellipse(height: 1fr, width: 60pt, {FB})",
+        "circle": f"circle(height: 1fr, {FB})", "image": 'image("blau.svg", height: 1fr)',
+        "rect in grid": f"grid(columns: 2, rect(height: 1fr, width: 60pt, {FB}), [b])",
+        "rect in stack": f"stack([a], 10pt, rect(height: 1fr, width: 60pt, {FB}))",
+        "stack mit 1fr": f"stack(1fr, rect(height: 20pt, width: 60pt, {FB}))"}
+FALL = [(n, w, r) for n, f in FORM.items() for w, r in (("allein", f"Vor\n#anim[#{f}]\nNach"), ("zu zweit", f"#{f}\n#pause\n#{f}"))
+        if w == "allein" or "in " not in n and "1fr" not in n]
+P11F = deck("formen", "".join(f"== R{i}\n{r}\n" for i, (n, w, r) in enumerate(FALL)))
+netz = [[float(h) for h in re.findall(r'<div class="ts-el ts-anim"[^>]*><svg[^>]* height="([\d.]+)pt"', t)]
+        for t in re.split(r'<section[^>]*class="[^"]*ts-slide', aus_html("p11f", P11F))[2:]]
+mass = {}
+for (n, w, r), q, h in zip(FALL, [kasten(b, BLAU) for b in bilder(pdf("p11f", P11F), 144)[1:]], netz + [[]] * len(FALL)):
+    # Der Rest ist auf jeder dieser Folien derselbe, also auch die Höhe im Browser und
+    # die Unterkante auf Papier. Das Maß gibt der Block; seines wird am Papier geprüft.
+    hier = (h[-1], q[3] / 2) if q and h else (0, 0)
+    soll_h, soll_u = mass.setdefault(w, hier)
+    papier = (q[3] - q[1]) / 2 - (hier[0] if w == "zu zweit" else 0) if q else 0
+    soll(0 < hier[1] < 473.56 - 15 and abs(hier[0] - soll_h) < 0.5 and abs(hier[1] - soll_u) < 1.5
+         and (n != "block" or -2 < papier - hier[0] < (40 if w == "zu zweit" else 2)), f"{n}, {w}", (q, h, soll_h, soll_u))
 
 # ── P12: Lücke in der Spalte ────────────────────────────────────────────────
 print("P12 — eine Lücke bleibt in ihrer Spalte")

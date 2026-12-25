@@ -3,11 +3,15 @@
 Eine schlanke App zum Vortragen von typstage-HTML (`typst compile deck.typ deck.html --format html --features html`):
 kein Browser-Rahmen, keine Adressleiste.
 
+Sie ist eine freiwillige Ergänzung: Das Paket und jeder Vortrag kommen ohne sie aus. Die Oberfläche der App ist
+deutsch, das Pult folgt der Sprache des Decks.
+
+*English:* an optional companion for the Mac. The package does not need it; its menus and this file are in German.
+
 ## Laden
 
 Eine fertige App zum Herunterladen gibt es noch nicht; bis zum ersten Release unter
-[Releases](https://github.com/Loewe1000/typstage/releases) baut man sie sich selbst (nächster Abschnitt,
-zwei Befehle). Gibt es ein Release: `Typstage.zip` laden, entpacken, **Typstage** in den Ordner
+[Releases](https://github.com/Loewe1000/typstage/releases) baut man sie sich selbst (nächster Abschnitt). Gibt es ein Release: `Typstage.zip` laden, entpacken, **Typstage** in den Ordner
 „Programme“ ziehen und von dort öffnen (ab macOS 14, Apple- und Intel-Macs). Eine so
 geladene App hält sich selbst aktuell: Sie sieht beim Start und einmal am Tag nach, lädt eine neue
 Version im Hintergrund und setzt sie beim Beenden ein, nie während eines Vortrags.
@@ -18,11 +22,13 @@ Wie die Versionen entstehen und was dafür einzurichten ist, steht in [VERTEILUN
 ## Selbst bauen
 
 ```
+git clone https://github.com/Loewe1000/typstage
+cd typstage/app
 ./build.sh            # → build/Typstage.app
 ./build.sh --install  # zusätzlich nach /Applications kopieren
 ```
 
-Braucht nur die Command Line Tools (swiftc) und typst, kein Xcode-Projekt. Ein selbst gebauter Stand
+Auf einem Intel-Mac: `UNIVERSAL=1 ./build.sh`. Braucht nur die Command Line Tools (swiftc) und typst, kein Xcode-Projekt. Ein selbst gebauter Stand
 aktualisiert sich nicht.
 
 `./pruefe.sh` prüft die Mac-App (Weiche, Links, Bildschirme, Spiegelung, Neuladen, Deckwechsel, Server, Klassen, PDF) ohne sichtbares Fenster
@@ -114,6 +120,8 @@ und „Teilen …“ das fertige PDF. Schriften findet sie auch in `fonts` oder 
 
 ## Werte einsammeln
 
+**Noch in keinem Schulnetz erprobt**, auch nicht mit echten Schul-iPads; vor der ersten Stunde ausprobieren (siehe unten).
+
 Schülergeräte im selben WLAN können Werte für eine `collection` selbst abgeben, ohne App und ohne Konto. Das geht nur
 mit der Mac-App, nicht aus Safari, und mit Decks ab typstage 0.6.0, deren Sammlung Gruppen hat oder mehrere Werte annimmt.
 
@@ -183,7 +191,8 @@ Die eigene iPad-App in `iPad/` kann mehr als Safari: Knöpfe für alles, was im 
 geht, Handballen-Schutz beim Zeichnen mit dem Apple Pencil, das Display bleibt wach, und sie findet den
 Mac von selbst wieder (Bonjour), wenn er eine neue Adresse bekommen hat.
 
-**Installieren:** über TestFlight (siehe [VERTEILUNG.md](VERTEILUNG.md)); neue Versionen kommen von selbst.
+**Installieren:** Über TestFlight bekommen sie bisher nur eingeladene Tester (siehe [VERTEILUNG.md](VERTEILUNG.md)), neue
+Versionen kommen dort von selbst. Alle anderen nehmen Safari (voriger Abschnitt).
 
 Oder direkt aus Xcode (iPad per Kabel am Mac, Entwicklermodus am iPad an). Mit einem kostenlosen
 Apple-Konto läuft die App dann nur 7 Tage, danach muss man sie neu aufspielen:

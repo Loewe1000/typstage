@@ -14631,6 +14631,18 @@
 
   // ── Malen ──
   function saText(el, t) { if (el.textContent !== t) el.textContent = t; }
+  // Der Satz hat zwei Zeilen Platz. Am Handy mit breiter Schrift reichen sie nicht immer:
+  // Dann wird der Dateiname `n` darin kuerzer und geht zuletzt ganz, nicht das Ende des Satzes.
+  function saPassend(el, t, n) {
+    if (!n || t.indexOf(n) < 0) { el.tsSoll = ""; saText(el, t); return; }
+    var soll = el.clientWidth + "|" + t;
+    if (el.tsSoll === soll) return;
+    el.tsSoll = soll;
+    [n, csvKurz(n, 14), "CSV"].some(function (k) {
+      saText(el, t.split(n).join(k));
+      return el.scrollHeight <= el.clientHeight + 1;
+    });
+  }
   // Rechts in der Zeile: [Zeichen, Wort, was ein Vorleser sagt].
   function saZustand(def, S, x) {
     if (x.aus) return ["", "\u2013", dw(S && S.neu[x.id] ? "newExcluded" : "excluded")];
@@ -14756,7 +14768,7 @@
     var fremd = hier.indexOf(SA.name) < 0 ? SLIDES.findIndex(function (f) { return DA.some(function (el) { return el.dataset.daName === SA.name && f.contains(el); }); }) + 1 : 0;
     saText(T.stand, [L.zahl, S && S.code ? slCode(S) : "", fremd && zwei ? pw("boardTo", fremd) : ""].filter(Boolean).join(" \u00b7 "));
     if (T.satz.parentNode !== (zwei ? T.kopf : k)) (zwei ? T.kopf : k).insertBefore(T.satz, zwei ? null : T.liste);
-    saText(T.satz, KL.z === "laedt" ? "" : saSatz(L, S, F));
+    saPassend(T.satz, KL.z === "laedt" ? "" : saSatz(L, S, F), (csvSagt(SA.name) || {}).name);
     // Was offen ist
     T.liste.hidden = !!SA.det; T.det.hidden = !SA.det;
     T.rechts.hidden = !!SA.det || !zwei && !SA.tipp;
@@ -15504,7 +15516,8 @@
   }
   // Zu jedem Feld seine Spalte: erst genau so geschrieben (t ist nicht T), dann ohne Gross
   // und Klein, wenn es eindeutig bleibt. Jeweils erst der ganze Name, dann ohne die
-  // Einheit dahinter, zuerst mit der richtigen.
+  // Einheit dahinter, zuerst mit der richtigen. Zuletzt "U_A/V" fuer U: nur, wenn die Einheit
+  // stimmt, keine zweite Spalte so heisst und damit jedes Feld seine hat. Auch das wird gesagt.
   function csvFelder(def, kopf, R) {
     var sp = def.f.map(function () { return -1; }), teile = kopf.map(csvTeil);
     function gleich(f, t, k) { return [f.n, f.l, daFeld(f)].some(function (x) { return csvKlar(String(x), k) === csvKlar(t, k); }); }
@@ -15528,6 +15541,18 @@
         sp[j] = i;
         if (lauf % 3 > 1 && !R.einheit) R.einheit = [kopf[i].trim(), f.e];
       });
+    });
+    var mit = sp.map(function (s, j) {
+      if (s >= 0) return s;
+      var f = def.f[j], l = kopf.map(function (t, i) { return i; }).filter(function (i) {
+        var u = teile[i], m = u && /^(.+)_[A-Z]$/.exec(u.n);
+        return !!m && gleich(f, m[1], true) && !!f.e && u.e === csvEinheit(f.e);
+      });
+      return l.length === 1 && sp.indexOf(l[0]) < 0 ? l[0] : -1;
+    });
+    if (mit.every(function (i, j) { return i >= 0 && mit.indexOf(i) === j; })) mit.forEach(function (i, j) {
+      if (sp[j] < 0) R.klein = R.klein ? [R.klein[0] + ", " + kopf[i].trim(), R.klein[1] + ", " + def.f[j].l] : [kopf[i].trim(), def.f[j].l];
+      sp[j] = i;
     });
     return sp;
   }
@@ -15625,7 +15650,8 @@
       z.breit = z.z.slice(breit).some(function (x) { return x.trim(); }) || t === "," && !ohne && z.z.length > roh.length && z.z.join("").indexOf(".") < 0;
       return z.breit;
     });
-    if (t === "," && (zuBreit.length || !da && frei.length > felder)) return { fehler: "csvComma" };
+    // Ebenso lauter ganze Zahlen ohne Ueberschrift. Steht eine da, passen nur die Namen nicht.
+    if (t === "," && (zuBreit.length || ohne && frei.length > felder && daten.every(function (z) { return z.z.join("").indexOf(".") < 0; }))) return { fehler: "csvComma" };
     if (!da) {
       if (frei.length !== felder || zahlen && !ohne || daten.length && frei.some(function (i) { var x = (daten[0].z[i] || "").trim(); return x && csvZahl(x) === null && csvBeleg(x) === ""; }))
         return { fehler: "csvNone" };
@@ -15823,7 +15849,7 @@
     var C = CSV, R = C && C.r, o = { geht: csvDateien() ? 1 : 0, dateien: csvDateien() || {}, takt: CSV_TAKT };
     if (!C) return Object.assign(o, CSV_ENDE && CSV_ENDE.k === ST.k ? { id: CSV_ENDE.id, satz: CSV_ENDE.satz, stoer: CSV_ENDE.stoer || 0, voll: 1 } : {});
     var n = csvKurz(C.name, 22), f = { weg: "csvGone", leer: "csvEmpty", gross: "csvBig" }[C.stoer] || C.stoer && "csvLocked" || R && R.fehler, b = !f && R && csvNotiz(R, DA_DEF[C.id]);
-    return Object.assign(o, { id: C.id, lauf: C.lauf, wer: C.wer, alte: C.wer && R ? csvAlte(C).length : 0, stoer: f ? 1 : 0, voll: b ? 1 : 0,
+    return Object.assign(o, { id: C.id, lauf: C.lauf, wer: C.wer, name: n, alte: C.wer && R ? csvAlte(C).length : 0, stoer: f ? 1 : 0, voll: b ? 1 : 0,
       satz: f ? dw(f, n, csvKurz(DA_DEF[C.id].f.map(daFeld).join(", "), 40)) : !R ? dw("csvWait", n) : (R.n === 1 ? dw("csvRow", n, C.zeit) : dw("csvRows", n, R.n, C.zeit)) + (b ? " " + b : "") });
   }
   function csvLage() { return SL_LAGE.k === ST.k && SL_LAGE.csv || {}; }

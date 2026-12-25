@@ -143,6 +143,21 @@ ZAEHLER = """#import "@preview/typstage:0.6.0": *
 ]
 """
 
+# Eine Notiz zu Schritt 3 neben einer Lücke, und irgendwo `#invert`: Die Prüfung der
+# Schrittzahl schlägt im ersten Lauf an. Als sie im `context` der Folie stand, fehlte dort
+# die ganze Folie, und fünf Läufe reichten nicht.
+NOTIZ = """#import "@preview/typstage:0.6.0": *
+#show: presentation.with(title: [Konvergenz])
+
+== Folie
+#build(from => { box(width: 60pt, height: 20pt)[#gap("b1", [7])] }, steps: 3)
+#speaker-note[
+  / 3: drei
+]
+== Danach
+#invert
+"""
+
 
 def tour():
     with open(os.path.join(WURZEL, "examples", "tour.typ"), encoding="utf-8") as f:
@@ -266,6 +281,7 @@ def main():
         pflicht += [(name, FOLGE.format(aufruf=a)) for name, a in FOLGEN.items()]
         pflicht.append(("camera", KAMERA))
         pflicht.append(("Zähler in Notizen und Lösungen", ZAEHLER))
+        pflicht.append(("Notiz mit Schrittzahl, Lücke und invert", NOTIZ))
         pflicht.append(("tour mit einem context in der Notiz", tour()))
         pflicht = [(name, quelle, "html", ()) for name, quelle in pflicht]
         pflicht += [("Lücken ohne Namen nach #pause, " + wie, LUECKEN, art, mehr)

@@ -433,6 +433,16 @@ function zeilenBis(n, von) { var t = "I;U"; for (var i = von || 1; i <= n; i++) 
       await lies("ohm");
       await probe("nach der Einheit", "ohm", "Voltage (V),Current (A)\n12,0.5\n", "0.5|12", Z(1, " Spalten nach der Einheit."));
       await probe("mA der Reihe nach", "ohm", "Current (mA);Voltage (V)\n12;0,5\n", "12|0,5", Z(1, " Achtung: „Current (mA)“, nicht in A."));
+      // So schreibt es ein Messprogramm: Zeit davor, der Kanal im Namen.
+      const kanal = (a, b, soll, s) => probe(a, "ohm", b, soll, s);
+      await kanal("U_A/V gilt als U", "t/s,U_A/V,I_A/A\n0.0,1.5,0.1\n0.5,3,0.2\n", "0.1|1.5 0.2|3", Z(2, " „I_A/A, U_A/V“ gilt als „I, Spannung“."));
+      const NEIN = "! messung.csv: Keine Spalte passt. Gesucht: I (A), Spannung (V).";
+      await kanal("zwei Kanäle: nichts geraten", "t/s,U_A/V,U_B/V,I_A/A\n0.0,7,8,0.7\n", "0.1|1.5 0.2|3", NEIN);
+      await kanal("Kanal in mV: nichts geraten", "t/s,U_A/mV,I_A/A\n0.0,7,0.7\n", "0.1|1.5 0.2|3", NEIN);
+      await kanal("U_max ist kein Kanal", "t/s,U_max/V,I_A/A\n0.0,7,0.7\n", "0.1|1.5 0.2|3", NEIN);
+      await kanal("fremde Namen, Punkt: kein Dezimalkomma", "t/s,P/W,Q/C\n0.0,1.5,0.1\n", "0.1|1.5 0.2|3", NEIN);
+      await kanal("Punkt ohne Überschrift, eine Spalte zu viel", "0.0,1.5,0.1\n0.5,3,0.2\n", "0.1|1.5 0.2|3", NEIN);
+      await kanal("genau geschrieben geht vor", "U_A/V,U/V,I/A\n9,1,0.1\n", "0.1|1", Z(1));
       await probe("mV und A", "ohm", "Voltage (mV);Current (A)\n12;0,5\n", "0,5|12", Z(1, " Achtung: „Voltage (mV)“, nicht in V."));
       await probe("andere Einheit, und Werte fehlen", "ohm", "I;U in mV\n1;500\n2;1000\n3;5\n", "1 2 3|5", Z(3, " „U in mV“, nicht in V. Es fehlen: 2."));
       await probe("Einheitenzeile", "ohm", "I;U\nmA;V\n12;0,5\n", "12|0,5", Z(1, " Achtung: „I (mA)“, nicht in A."));
@@ -582,8 +592,10 @@ function zeilenBis(n, von) { var t = "I;U"; for (var i = von || 1; i <= n; i++) 
 
     await faelle("13 Groessen", 1, async () => {
       await start();
-      for (const [b, h] of [[390, 844], [844, 390], [1180, 820], [1440, 900]]) {
-        const wo = b + "x" + h;
+      // Zuletzt noch einmal das Handy mit der breiten Schrift von Linux; wo sie fehlt, ist es Verdana.
+      for (const [b, h, breit] of [[390, 844], [844, 390], [1180, 820], [1440, 900], [390, 844, true]]) {
+        const wo = b + "x" + h + (breit ? ", breite Schrift" : "");
+        if (breit) await ev(`D().head.appendChild(Object.assign(D().createElement("style"), { textContent: '#ts-sp-blatt,#ts-sp-blatt *{font-family:"DejaVu Sans",Verdana!important}' })); 1`);
         await w.b.ruf("Emulation.setDeviceMetricsOverride", { width: b, height: h, deviceScaleFactor: 1, mobile: false });
         await ev(`D().defaultView.frameElement.style.cssText = "border:0;position:fixed;left:0;top:0;z-index:9;width:${b}px;height:${h}px"; DATEI.name = "Messreihe Kondensator Gruppe 4 (Kopie 2).csv"; 1`);
         await schlaf(400);
@@ -596,6 +608,8 @@ function zeilenBis(n, von) { var t = "I;U"; for (var i = von || 1; i <= n; i++) 
           await ev(t + "; 1"); await schlaf(150);
           await gleich(wo + " nichts gerückt nach " + t, `plaetze()`, vorher);
           await gleich(wo + " Satz passt, " + t, `var p = D().querySelector(".ts-sp-wsatz"); p.scrollHeight <= p.clientHeight + 1 ? "" : p.textContent`, "");
+          // Platz schafft nur der Dateiname: Das Ende sagt, was zu tun ist.
+          if (/-2;2/.test(t)) await gleich(wo + " das Ende steht da", `/: 2 Zeilen, zuletzt .* I mindestens 0\\.$/.test(satz())`, true);
         }
         await gleich(wo + " Ziele", klein, 0);
         await schlaf(450);

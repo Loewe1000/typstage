@@ -244,5 +244,5 @@
     name: value, to: to, duration: duration, easing: easing,
     ..if from != none { (from: from) },
   )), at: str(at))
-  bridge-job(who, ("set": ending), at: str(at + 1) + "-")
+  bridge-job(who, ("set": ending, nachher: true), at: str(at + 1) + "-")
 }

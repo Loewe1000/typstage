@@ -4,7 +4,7 @@
 #import "internal.typ": *
 #import "slides.typ": *
 #import "annotations.typ": *
-#import "notes.typ": (audience, audience-pruefen, folien-schritte, mit-privatem,
+#import "notes.typ": (audience, audience-pruefen, bruecken-auftraege, folien-schritte, mit-privatem,
                      schritte-pruefen, solution-state, vorlagen)
 #import "theme.typ": (auf-leinwand, fortschritt-stil, handout-body, kopf-ebene,
                      leinwand-mass, slide-body, mit-leinwand, slide-chrome)
@@ -1359,13 +1359,13 @@
         if j >= i { break }
         if t.kind == "slide" { n += 1 }
       }
-      let tieferK = k
+      let tiefer-k = k
       for (j, t) in all.enumerate() {
         if j <= i { continue }
         // Ein Abschnitt derselben oder einer flacheren Tiefe beendet den Lauf.
         if t.kind == "section" {
-          tieferK += 1
-          if abschnitte.at(tieferK).depth <= tiefe { break }
+          tiefer-k += 1
+          if abschnitte.at(tiefer-k).depth <= tiefe { break }
           continue
         }
         if t.kind == "slide" {
@@ -2044,7 +2044,10 @@
             let loesungen = solution-state.get() + flaechen-loesungen(elemente)
             vorlagen(notiz, loesungen)
             if notiz != none or loesungen.len() > 0 {
-              schritte-pruefen(
+              // Ein eigener `context`: Im ersten Durchlauf ist die Schrittzahl noch 1 und die
+              // Prüfung schlägt an. Hier unten stünde dann die ganze Folie leer da, und das
+              // Deck brauchte einen Durchlauf mehr, als es gibt.
+              context schritte-pruefen(
                 ((notiz, "a speaker note"),) + loesungen.map(l => (l.body, "a solution")),
                 folien-schritte(hier.nr), wo(i))
             }
@@ -2106,7 +2109,7 @@
               .map(sp => (slide: hier.nr, nummer: here, bis: max-step(sp.at)))
             dim-index.update(a => a + meine-dims)
             html.elem("script", attrs: (class: "ts-bridge", type: "application/json"),
-                      json.encode(bridge-jobs.get()))
+                      json.encode(bruecken-auftraege()))
             // Die Fahrten dieser Folie. Ein eigenes Skript und nicht das der
             // Bruecke daneben: eine Kamerafahrt geht keine Bruecke.
             //

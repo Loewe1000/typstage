@@ -665,7 +665,10 @@ const SOLL_HINWEIS = [
   "im Stilblatt und 42 Woerter. Die Laufzeit selbst schneidet satz heraus. linux ist offen.",
   "",
   "Dieser Absatz stand einmal von Hand in soll.json und war nach dem ersten",
-  "--neu-soll fort: was hier nicht steht, ueberlebt keine Neuaufnahme."
+  "--neu-soll fort: was hier nicht steht, ueberlebt keine Neuaufnahme.",
+  "",
+  "Linux fuer satz und satzBytes: im Lauf zu dfbbb37 auf GitHub gemessen,",
+  "755dd589e0294d09 und 1196615. Andere Schriften, daher andere Zahlen als am Mac."
 ];
 
 // ── Welche Decks ────────────────────────────────────────────────────────────

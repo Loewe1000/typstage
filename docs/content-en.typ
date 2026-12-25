@@ -48,7 +48,8 @@ in the browser, but their layout is HTML's, not Typst's.
 Nearest are the Typst packages that write HTML themselves. `touying-exporter`
 renders one SVG per slide and packages the sequence with `impress.js`. `slipst`
 follows slipshow and gives up the fixed-size slide altogether: there "slips"
-scroll from top to bottom. On the PDF side, `mosaic` is worth a look -- it cuts
+scroll from top to bottom. `animo` keeps the fixed slide and moves and morphs
+tagged parts within it, letter by letter. On the PDF side, `mosaic` is worth a look -- it cuts
 its slides from the same headings this package does, `=` for the section and
 `==` for the slide -- and so is `slydekit`. Three of the example
 decks are adaptations of mosaic decks, so that part of the comparison is on the
@@ -2832,8 +2833,8 @@ no preview, and a table stands with the note.
 #block(breakable: false)[#warning[
   *Extend the screen, do not mirror it.* In a browser typstage cannot tell whether
   your screen is mirrored; the class then reads note and solution too, unless you
-  cover them with the eye button above the note. The Mac and iPad apps notice
-  mirroring and cover both by themselves; "Show anyway" holds for that one mirroring
+  cover them with the eye button above the note. The apps for Mac and iPad
+  (#zu("The Mac app")) notice mirroring and cover both by themselves; "Show anyway" holds for that one mirroring
   only. The Mac app does not notice screen sharing, for example in a video call.
 ]]
 
@@ -3343,7 +3344,7 @@ inside the frame as well, so anyone animating something there writes their own
 = Working with the class
 
 What a lesson adds: handwriting, answers, results. You operate all of it at the speaker
-view, on the Mac or the iPad. What comes about belongs to the class you choose at the
+view, in the browser or, with #zu("The Mac app"), on an iPad as well. What comes about belongs to the class you choose at the
 beginning, is back next lesson and goes into the PDF of the lesson.
 
 #table(
@@ -3357,7 +3358,7 @@ beginning, is back next lesson and goes into the PDF of the lesson.
   [an empty area in between], [nothing], [#zu("The board")],
   [reveal what the class is to say first], [`gap`], [#zu("The gap")],
   [the results of the groups as table and chart], [`collection`], [#zu("Collecting values from the class")],
-  [the same, sent from school iPads], [the same],
+  [the same, sent from school iPads (Mac app)], [the same],
     [#zu("Values from student iPads")],
   [give the class what stood on the wall], [nothing], [#zu("The lesson as PDF")],
 )
@@ -3675,7 +3676,7 @@ says how to write it.
 Seven groups throw dice, each calls out its results, and on the slide they become
 a chart. You type the numbers in the speaker view, or the groups send them themselves,
 see #zu("Values from student iPads"). A CSV file can deliver them too, see
-"From a CSV file". *The class sees them only once
+"From a CSV file". Both take #zu("The Mac app")\; typing works in every browser. *The class sees them only once
 you press "Result"*; until then it sees who has finished. That leaves time
 for a guess.
 
@@ -3824,7 +3825,8 @@ No keyboard folds out on the iPad. On the Mac the keys work too:
 
 *"Values" → "Details" → "Read CSV file …"*, choose the file, done. The speaker view reads
 it at once and then looks every 5 seconds whether there are new values in it. That suits a
-measuring program that keeps writing to a file. It takes the *Typstage app on the Mac*.
+measuring program that keeps writing to a file. It takes the *Typstage app on the Mac*,
+see #zu("The Mac app")\; in a browser alone the button is pale.
 
 The headings stand at the top of the file, the numbers below them, for example in
 `measurement.csv`:
@@ -3996,8 +3998,8 @@ work on the iPad. "Read CSV file …" takes this file back in as well.
 
 A page with a number pad opens in the browser of the school iPad, and the values land in
 the same collection as the ones you type. The students need no app and no account, and
-the deck stays as it is. It takes the *Typstage app on the Mac* (in a browser alone the
-button is pale) and a Wi-Fi network in which the iPads can reach the Mac.
+the deck stays as it is. It takes the *Typstage app on the Mac* (see #zu("The Mac app")\;
+in a browser alone the button is pale) and a Wi-Fi network in which the iPads can reach the Mac.
 
 #block(breakable: false)[#warning[
   *This has not been tried in a school network yet*, nor with real school iPads. So
@@ -4153,7 +4155,7 @@ goes: "All slides" or "Up to slide 12", the slide you are on. If you go back
 afterwards, "Only up to here (8)" joins them. It never contains model solutions or
 notes.
 
-*In the Typstage app* "Create PDF" is then enough, from the iPad too. The PDF then lies
+*In the Typstage app* (see #zu("The Mac app")) "Create PDF" is then enough, from the iPad too. The PDF then lies
 on the Mac beside the talk and is called something like "7a – Slope –
 2026-12-22.pdf". On the Mac "Show in Finder" and "Share …" appear below. If the
 app does not find Typst or the `.typ` file, it makes the PDF from the picture in
@@ -4192,6 +4194,28 @@ If no class is chosen yet, the button first asks which one it is for.
 Where the app may not write beside the talk, it uses a folder of its own and names
 it on the sheet. "Save file" and "Load file" stand on the sheet "Class", but only on
 the Mac, not on the iPad.
+
+== The Mac app
+
+Neither the package nor a deck needs it. The app opens the same HTML file, shows the
+speaker view on the Mac and the talk on the second screen, and adds what a browser
+cannot do:
+
+- #emph[Values from student iPads] and #emph[From a CSV file], as described above.
+- The lesson as PDF with one press, and a file for every class beside the talk.
+- The speaker view on an iPad: the iPad button in the window of the speaker view shows a
+  QR code, an iPad in the same network scans it and opens the view in Safari.
+- Note and solution are covered while the screen is mirrored.
+
+*Where to get it.* There is no download yet. It runs from macOS 14 on, and you build it
+yourself from the folder `app` of the
+#link("https://github.com/Loewe1000/typstage")[repository]\; the `README.md` there says
+how. The first version to download will stand under
+#link("https://github.com/Loewe1000/typstage/releases")[Releases]. The menus of the app and
+that file are in German, the speaker view follows the language of the deck.
+
+There is an app for the iPad too, but so far only invited testers get it. Safari on the
+iPad does without it, or you put it on your iPad with Xcode.
 
 == What holds for all building blocks
 
@@ -6467,8 +6491,8 @@ A slide is typeset once per state, and every tracked element once more, in a
 frame of its own. Compile time therefore grows with steps, not with slides,
 and `flipbook` grows with frames.
 
-The example decks compile in seconds, and as HTML they weigh from well under one
-to about seven megabytes, the tour the most. A hundred slides with a flip
+The example decks compile in seconds, and as HTML they weigh from under one
+to about eight megabytes, the tour the most. A hundred slides with a flip
 book on each is a different matter -- measure it rather than guess.
 
 = When nothing happens
@@ -6502,10 +6526,10 @@ The traps, in roughly the order they are usually hit.
   of its own, which `#set` does not reach. `style:` on `presentation` does.
 / The values are missing in the PDF of the lesson: they were never shown. Press "Result"
   in the speaker view and make the PDF again.
-/ "From iPads" is pale on the sheet with the values: it needs the Mac app
+/ "From iPads" is pale on the sheet with the values: it needs the Mac app, see "The Mac app",
   and a collection with `groups` or `multiple: true` and at most twelve fields.
-/ "Read CSV file …" is pale on the sheet with the values: it needs the Typstage app, and you
-  choose the file on the Mac. If the app is an older one, install the new one.
+/ "Read CSV file …" is pale on the sheet with the values: it needs the Typstage app, see
+  "The Mac app", and you choose the file on the Mac. If the app is an older one, install the new one.
 / No values arrive from the CSV file: the line at the top of the value sheet gives the
   reason, see "From a CSV file".
 / The page on the school iPad does not load: mostly the network keeps the devices

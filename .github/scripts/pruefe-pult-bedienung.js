@@ -467,6 +467,8 @@ async function zweites(nur, klagen) {
       await gleich("die Größe des Felds heißt auch so", `["fkleiner", "fgroesser", "kleiner"].map(n => k(n).querySelector(".ts-sp-w") ? k(n).querySelector(".ts-sp-w").textContent : "").join()`, "Feld,Feld,", 500);
       await tipp('[data-k="ffertig"]'); await ev(`geh("A", 2, 1)`);
       await gleich("der Knopf der Medien", `k("mspiel").getAttribute("aria-label")`, "Abspielen / Anhalten", 800);
+      // Den Film meldet erst die Bühne; auf einem langsamen Rechner ist er nach dem Blättern noch nicht da.
+      await gleich("der Film ist am Pult da", `da('[data-k="medien"]')`, true, 3000);
       await tipp('[data-k="medien"]'); await gleich("das Blatt nennt den Film und seinen Knopf", `q(".ts-sp-medium span").textContent + "|" + q(".ts-sp-medium button").getAttribute("aria-label").replace(/^(Abspielen|Anhalten)$/, "Knopf")`, "Film|Knopf", 800);
       await ev(`frames.A.typstage.pult.blatt(false)`);
     });

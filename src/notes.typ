@@ -13,7 +13,7 @@
 
 #import "config.typ": doc-word
 #import "internal.typ": (bleed-tief, bridge-jobs, hat-pause, im-dokument,
-                         im-fit, kamera-liste, leerer-titel, max-step,
+                         im-fit, kamera-liste, leerer-titel, max-step, offenes-ende,
                          plain-text, privat-ab, privat-meldung, sprites,
                          step-cursor)
 
@@ -185,13 +185,35 @@
   }
 }
 
+/// Die Aufträge der Folie, wie sie in die HTML-Ausgabe gehen.
+///
+/// `ggb-tween` und `dsm-tween` setzen ihren Endwert ab dem Schritt danach noch
+/// einmal (`nachher`). Der Auftrag folgt der Bewegung und bringt keinen Schritt
+/// mit: Gibt es den Schritt danach nicht, fällt er weg, sonst käme am Ende der
+/// Folie ein Klick, bei dem nichts geschieht. Gezählt wird wie in der Laufzeit
+/// (`STEPS`). Muss in einem `context` hinter der Folie stehen.
+#let bruecken-auftraege() = {
+  let alle = bridge-jobs.get()
+  if not alle.any(j => "nachher" in j) { return alle }
+  let elemente = sprites.get().map(sp => calc.max(
+    max-step(sp.at),
+    if sp.extra.at("stops", default: none) != none { sp.extra.from + sp.extra.stops - 1 } else { 1 },
+    max-step(sp.extra.at("gap-auf", default: none) + "")))
+  let fahrten = kamera-liste.get().map(k =>
+    max-step(k.at) + if offenes-ende(k.at) { 0 } else { 1 })
+  let letzter = calc.max(1, ..elemente, ..fahrten,
+    ..alle.filter(j => "nachher" not in j).map(j => max-step(j.at)))
+  alle.filter(j => "nachher" not in j or max-step(j.at) <= letzter)
+    .map(j => { let _ = j.remove("nachher", default: none); j })
+}
+
 /// Die Schrittzahl der Folie `nr` in der HTML-Ausgabe: der Zeiger an ihrem
 /// Ende und was darüber hinaus einen Schritt nennt. Muss in einem `context`
 /// hinter der Folie stehen.
 #let folien-schritte(nr) = {
   let ende = query(im-dokument(<typstage-slide-end>)).find(e => e.value == nr)
   let zeiger = if ende == none { 1 } else { step-cursor.at(ende.location()).first() }
-  let genannt = (sprites.get() + bridge-jobs.get() + kamera-liste.get())
+  let genannt = (sprites.get() + bruecken-auftraege() + kamera-liste.get())
     .map(e => e.at("at", default: none)).filter(a => type(a) == str).map(max-step)
   calc.max(1, zeiger, ..genannt)
 }

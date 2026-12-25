@@ -94,7 +94,7 @@ step*, so consecutive reveals number themselves. Names are labels or strings:
 
 For a slide that simply unfolds, nothing needs wrapping at all:
 
-```typ
+```typ no-run
 == A slide that unfolds
 
 First this.
@@ -115,7 +115,7 @@ HTML and PDF. Use `layout: "1x2"` for balanced columns or
 Long agendas can be split across slides with inclusive, one-based `from:` and
 `to:` ranges:
 
-```typ
+```typ no-run
 == Contents 1
 #contents(layout: "1x2-fill", from: 1, to: 8)
 
@@ -188,7 +188,7 @@ else, no Node, no bundler.
 | `textbox` | a box on the slide to write into during the talk, with a little Markdown; it needs a name |
 | `ink-area` | an area to draw on with the pen of the speaker view: blank, squares, lines, dots or a coordinate system. The drawing belongs to the area, so a camera takes it along and a second area of the same name shows it again |
 | `gap` | something left out in a sentence, a formula, a list or a table: `#gap[9]`. A tap reveals the answer and covers it again, the pen writes into it, `reveal: auto` gives it a step of its own. On paper it is empty |
-| `collection`, `number-field` | what the class counts or measures, group by group or as a series. You type the values in the speaker view, or the groups send them from school iPads, or they come from a CSV file (both with the Mac app); the class sees them once you show them |
+| `collection`, `number-field` | what the class counts or measures, group by group or as a series. You type the values in the speaker view; the class sees them once you show them |
 | `data-table`, `bar-chart`, `scatter-chart` | the table and the charts of a `collection`, with a comparison line or a line of best fit. On paper they are empty, to be filled in by hand; the PDF of a lesson carries what was shown. Which of these blocks needs a name, and what of it the PDF and the class see, is one table in the manual: “The building blocks at a glance” |
 | `themes`, `theme` | the built-in looks -- `default`, `lesson`, `night`, `plain`, `editorial`, and nine more for the classroom -- and the builder behind them |
 | `subject-accents`, `subject-names`, `subject-line`, `class-accent` | the subject colours and names behind `class: "MA-07"` |
@@ -221,7 +221,7 @@ is an error, not a silent default.
 
 ## Themes
 
-```typ
+```typ no-run
 #show: presentation.with(theme: themes.night)
 #show: presentation.with(theme: themes.lesson + (accent: blue))
 #show: presentation.with(theme: themes.lesson, palette: palettes.dark)
@@ -243,7 +243,7 @@ building blocks and draw each of them in their own way: a subject colour, the
 line "Mathematik · Klasse 7" above the title, the class code as a badge, and
 the slide number as a filled marker in the subject colour.
 
-```typ
+```typ no-run
 #show: presentation.with(theme: "labor", class: "MA-07")
 #show: presentation.with(theme: "riso", class: "PH-9")
 #show: presentation.with(theme: themes.atlas, accent: rgb("#13866f"))
@@ -370,14 +370,13 @@ strokes come back.
 
 Extend the screen, do not mirror it. A browser cannot tell a mirrored screen from
 an extended one, and on a mirrored one the class reads your notes and solutions
-unless you cover them with the eye button. The Mac and iPad apps notice mirroring
-and cover both by themselves; screen sharing in a video call they do not.
+unless you cover them with the eye button.
 
 On a slide with a `data-table` or a chart, "Values" opens a sheet with a table and a
 number pad beside the slide. Until you press "Result", the class sees who has finished
 and no number.
 
-```typ
+```typ no-run
 #let dice = collection("Dice", fields: range(1, 7), groups: 7, total: 80)
 
 == Is the die fair?
@@ -387,21 +386,12 @@ and no number.
 )
 ```
 
-With the Mac app the groups can send their values themselves: "Values", then "From
-iPads" puts a QR code on the projector, a school iPad scans it, and
-the students choose their group and enter numbers on a page in the browser. No app, no
-account, no names. "Result" ends the collecting, and what you type yourself always
-wins. **This has not been tried in a school network yet.** Many of them keep devices
-apart; the manual says how to find out in five minutes ("Trying it beforehand"). Typing
-the values works at any time.
-
-The Mac app also reads values from a CSV file, headings at the top and numbers below:
-"Values → Details → Read CSV file …". It looks every 5 or 10 seconds for new ones, so a
-measuring program can fill the chart while the class watches.
+The buttons for iPads and for a CSV file on that sheet stay pale in a browser; they
+belong to the Mac app, see below.
 
 A deck can order less of it:
 
-```typ
+```typ no-run
 #show: presentation.with(speaker-view: (
   clock: false,                              // no class clock
   pen: (colors: (red, green, blue)),         // the pen colours, four at most
@@ -419,7 +409,7 @@ a check mark per module (`next`, `notes`, `elapsed`, `progress`, `target`, `cloc
 `tools`, `media`, `solution`, `values`). A hidden module
 keeps its keys. The deck can set the starting value:
 
-```typ
+```typ no-run
 #show: presentation.with(speaker-view: (
   preset: "lesson",                          // "full", "lesson" or "minimal"
   // modules: ("next", "notes", "clock"),    // or name them; wins over preset
@@ -427,8 +417,8 @@ keeps its keys. The deck can set the starting value:
 ```
 
 The browser remembers the choice, the split, the note size, the drawing widths and light/dark
-in `localStorage`, for every local deck at once in Safari, Chrome and
-the Typstage app, per file in Firefox. What is stored wins over the deck, field
+in `localStorage`, for every local deck at once in Safari and Chrome, per file in
+Firefox. What is stored wins over the deck, field
 by field; what the deck switches off stays off. Per deck only the target
 duration and your own pen colour are kept. `#speaker&reset` on the address starts over with the
 defaults.
@@ -443,10 +433,9 @@ on the sheet behind "…".
 `Shift+L`. The media keys and `h` are reserved and cannot be sound keys.
 
 Automatic reveals (`anim`, `stagger`, `cue`, `alternatives`, `tiles`, `build`
-and `scene`) now start no earlier than step 2. Step 1 shows only static content.
+and `scene`) start no earlier than step 2. Step 1 shows only static content.
 Use an explicit `at: 1` or `start: 1` when a reveal should already be visible on
-entry. Existing automatic chains may gain an initial step; check numbered cues
-and step references when updating a deck.
+entry.
 
 ## Classes, and the lesson as PDF
 
@@ -456,11 +445,9 @@ from then on every talk asks "Which class?" at the beginning; whoever creates no
 is never asked. The projector never shows the name.
 
 "More → Lesson as PDF …" sets the slides the class has seen with
-everything that was added. The Typstage app does it in one tap, also from the
-iPad, and keeps a file per class beside the talk (`talk.klassen/7a.json`). In the
-browser alone the classes lie in the storage of that browser; "Save file" keeps
-them for good, and the PDF comes from the print dialog or from a command that is
-copied for you:
+everything that was added. The classes lie in the storage of the browser; "Save
+file" keeps them for good. The PDF comes from the print dialog or from a command
+that is copied for you:
 
 ```bash
 typst compile talk.typ 7a.pdf --input typstage-annotations="$(cat 7a.json)"
@@ -468,7 +455,7 @@ typst compile talk.typ 7a.pdf --input typstage-annotations="$(cat 7a.json)"
 
 ## Notes and model solutions
 
-```typ
+```typ no-run
 $f(x) = x^2 + 6x + 5$
 #pause
 $f(x) = x^2 + 6x + 9 - 9 + 5$
@@ -510,7 +497,7 @@ The PDF leaves gaps empty.
 class. The clock is the one they share: `1` to `9` start it in whichever window
 has the keyboard, so a single machine at a beamer needs no second window at all.
 
-```typ
+```typ no-run
 #show: presentation.with(room: (
   clock: (step: 5),                          // the clock reads in five-second steps
   sounds: (a: "airhorn.mp3"),                // a key, a sound, played in the hall
@@ -539,7 +526,7 @@ operable, which is the pointer mode's other half.
 `audio` accepts a file path relative to the exported HTML or a direct HTTP(S)
 audio URL (not a streaming service's webpage):
 
-```typ
+```typ no-run
 #audio("medien/music.mp3")
 #audio("https://example.org/music.mp3", loop: true)
 ```
@@ -551,7 +538,7 @@ starts only when visible and pauses when hidden; PDF output shows a placeholder.
 
 Audio, video and YouTube accept the same clip parameters, in seconds:
 
-```typ
+```typ no-run
 #audio("music.mp3", start: 30, end: 75, loop: true)
 #video("film.mp4", start: 30, end: 75, loop: true)
 #embed(url: "https://www.youtube.com/embed/M7lc1UVf-VE",
@@ -574,10 +561,18 @@ them. Presenter controls remain available. YouTube still controls titles,
 branding, recommendations and adaptive stream quality; hiding every overlay
 or forcing a particular HD/Retina stream is not supported by the public API.
 
+Addresses on `youtube-nocookie.com/embed/…` work too. The speaker view's buttons,
+its timeline and `k`, `j`, `l` steer the video on the stage, and the preview follows
+without sound. It pauses when you leave the slide or the element disappears. The
+YouTube IFrame API is not part of the package; it is loaded from the network when the
+first YouTube frame comes into view. Open the HTML over HTTP(S) for it, for instance
+with `python3 -m http.server` in its folder: from `file://` YouTube may report error
+153, because the referrer is missing. If the browser blocks autoplay, click play once
+in the player on the stage. Embeds from other providers get no media controls.
 
 An optional signal plays once on the stage when the class timer reaches zero:
 
-```typ
+```typ no-run
 #show: presentation.with(room: (
   clock: (step: 5, sound: "medien/gong.mp3"),
 ))
@@ -599,7 +594,7 @@ clickable in the PDF.
 
 Or one page per step, so the paper turns the way the talk does:
 
-```typ
+```typ no-run
 #show: presentation.with(pages: "step")
 ```
 
@@ -612,7 +607,7 @@ slide.
 
 One argument turns the slide set into a handout:
 
-```typ
+```typ no-run
 #show: presentation.with(handout: 3)   // three slides per A4 page
 ```
 
@@ -641,7 +636,7 @@ how to keep both routes open.
 
 ## Canvas and runtime files
 
-```typ
+```typ no-run
 #show: presentation.with(width: 800pt, height: 600pt)   // 4:3 instead of 16:9
 #show: presentation.with(assets: "split")               // css and js beside the html
 ```
@@ -656,6 +651,31 @@ links them beside it and `(cdn: "…")` under an address of your own, which is
 worth it where many decks are published together — the browser then caches the
 runtime once for all of them. The manual has the numbers.
 
+## The Mac app (optional)
+
+Nothing above needs it. The repository also holds a small app for macOS 14 or later
+that opens the same HTML file, with the speaker view on the Mac and the talk on the
+second screen. With a deck built by 0.6.0 it adds:
+
+- **Values from school iPads:** the groups scan a QR code and enter their numbers on a
+  page in the browser, without an app, an account or names. This has not been tried in
+  a school network yet, nor with real school iPads. Many such networks keep devices
+  apart; the manual says how to find out in five minutes ("Trying it beforehand").
+- **Values from a CSV file,** read again every 5 or 10 seconds while a measuring
+  program writes to it.
+- **"Lesson as PDF" in one tap,** set by Typst if Typst and the source are on the Mac,
+  otherwise from the picture in the browser.
+- **Classes as files** beside the talk (`talk.klassen/7a.json`) instead of in the
+  storage of the browser.
+- **The speaker view on an iPad** in the same network, and note and solution covered
+  while the screen is mirrored; screen sharing in a video call it does not notice.
+
+Its menus are in German only; the speaker view follows the language of the deck. There
+is no download yet, so you build it yourself on a Mac; a first version will be on the
+[releases page](https://github.com/Loewe1000/typstage/releases). How to build and use it
+is in [`app/README.md`](https://github.com/Loewe1000/typstage/blob/main/app/README.md),
+in German.
+
 ## What it cannot do
 
 - **Typst's HTML export is experimental.** Every HTML run needs
@@ -665,8 +685,8 @@ runtime once for all of them. The manual has the numbers.
 - **The slides are SVG outlines, not text.** Glyphs go into the file as paths,
   so nothing in the browser is selectable, searchable or reflowable, screen
   readers see nothing, and the file grows with the deck. Measured: the little
-  deck above weighs 699 kB, and the example decks run from well under one to
-  about seven megabytes, `tour` with its fifty-odd slides being the largest. In
+  deck above weighs 750 kB, and the example decks run from under one to
+  about eight megabytes, `tour` with its fifty-odd slides being the largest. In
   exchange no font has to load and the layout cannot drift.
 - **`#pause` is read at the top level of a slide body only.** Inside a grid
   cell, a table or a figure it is not seen, so reach for `anim` there.
@@ -696,7 +716,7 @@ runtime once for all of them. The manual has the numbers.
 
 ## Next to the other slide packages
 
-A hundred and seventeen packages on Universe carry the `presentation`
+About a hundred and forty packages on Universe carry the `presentation`
 category, and most of them are themes on top of two frameworks. The line that
 matters runs somewhere else: through the output.
 
@@ -706,27 +726,29 @@ others sit beside them. There a reveal is another page — a slide with three
 steps becomes three pages that differ in what is drawn on them. Nothing moves
 between two pages, and nothing has to: the file opens wherever a PDF opens,
 outlives a dead network and needs no browser. Between them Touying and Polylux
-carry years of work and most of those hundred community themes. That is a real
+carry years of work and most of the community themes. That is a real
 advantage this package does not have and will not have soon.
 
-**Three of us write HTML.** [touying-exporter][te] renders one SVG per slide
+**Four that I know of write HTML.** [touying-exporter][te] renders one SVG per slide
 and packages them with impress.js. [slipst][sl] follows slipshow: instead of
 slides of a fixed size, "slips" that scroll from top to bottom — a genuinely
 different idea of what a presentation is, and one that frees the talk from a
-slide's dimensions. typstage keeps the fixed slide, writes one SVG per *state*
-rather than per slide, and moves between them.
+slide's dimensions. [animo][a] is the nearest: it keeps the fixed slide, moves and
+morphs tagged parts of it, letter by letter, and gives a PDF and a handout from the
+same source; content and animation are written apart. typstage keeps the fixed slide
+too, writes one SVG per *state* rather than per slide, and moves between them.
 
 That last part is the difference worth naming. Typst's layout goes into the
 file to the point and the browser only moves it; a name given to two shapes
-makes one fly to the other, glyph by glyph, between slides and within one. I
-know of no other Typst package that does that, and I would rather be told than
-go on believing it. Counting in steps instead of pages is also what lets one
+makes one fly to the other, glyph by glyph, between slides and within one. For the
+flight from one slide to the next I know of no other Typst package, and I would
+rather be told than go on believing it. Counting in steps instead of pages is also what lets one
 source give the HTML talk, a PDF with one page per slide, and a handout, in a
 single run.
 
 The price stands in the list above: an experimental export, files measured in
 megabytes, outlines instead of text, fourteen themes rather than a hundred, and a
-version number that begins with a zero. Mosaic is at 0.0.1 and this at 0.6.0;
+version number that begins with a zero. Mosaic is at 0.0.2 and this at 0.6.0;
 neither of us has earned a habit yet.
 
 `examples/` holds three decks adapted from Mosaic's own, so that part of the
@@ -738,6 +760,7 @@ comparison is on the screen rather than in my prose.
 [s]: https://typst.app/universe/package/slydekit
 [te]: https://github.com/touying-typ/touying-exporter
 [sl]: https://typst.app/universe/package/slipst
+[a]: https://typst.app/universe/package/animo
 [n]: https://typst.app/universe/package/navigator
 
 **And one that builds on it.** [navigator][n] adds a transition roadmap and a
@@ -774,7 +797,7 @@ describes how, and how to build the manual and the site yourself.
 
 ## GeoGebra
 
-```typ
+```typ no-run
 #geogebra(width: 100%, height: 330pt)
 
 #ggb-run("a=1", "f(x)=a*x^2")
@@ -806,24 +829,3 @@ site with the others.
 
 MIT, for this package. A GeoGebra applet loaded at run time is GeoGebra's and
 carries GeoGebra's terms.
-
-### YouTube im Presenter steuern
-
-```typst
-#embed(
-  url: "https://www.youtube.com/embed/M7lc1UVf-VE",
-  width: 480pt, height: 270pt,
-)
-```
-
-Auch `https://www.youtube-nocookie.com/embed/VIDEO_ID` wird unterstützt.
-Play/Pause und Zeitleiste im Presenter sowie `k` und `j`/`l` (−/+ 10 Sekunden)
-steuern das Bühnenvideo. Die Presenter-Vorschau folgt stumm. Beim Verlassen der
-Folie oder Ausblenden des Elements pausiert das Video.
-
-Die YouTube IFrame API wird extern und erst beim ersten sichtbaren YouTube-Embed
-geladen; sie wird nicht ins Paket eingebaut. Internetzugang ist erforderlich.
-Das HTML über HTTP(S) öffnen (z. B. mit `python3 -m http.server` im Exportordner),
-da YouTube bei `file://` wegen des fehlenden Referers Fehler 153 melden kann.
-Wenn der Browser Autoplay blockiert, einmal Play im Bühnenplayer anklicken.
-Andere Embed-Anbieter erhalten dadurch keine automatische Mediensteuerung.

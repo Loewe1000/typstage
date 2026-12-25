@@ -1292,7 +1292,8 @@
 #let fr-teile(body) = {
   let teile = if body == none { () }
               else if body.has("children") { body.children } else { (body,) }
-  teile.filter(c => c.func() in (v, h) and type(c.amount) == fraction)
+  // Ein `stack` führt seine Abstände als bloße Länge unter den Kindern.
+  teile.filter(c => type(c) == content and c.func() in (v, h) and type(c.amount) == fraction)
 }
 
 // ── Ein Maß aus Rundungsstaub ist keines ───────────────────────────────────
@@ -1320,14 +1321,15 @@
   let teile = if body == none { () }
               else if body.has("children") { body.children } else { (body,) }
   let leer = [ ].func()
-  teile.len() > 0 and teile.all(c =>
+  teile.len() > 0 and teile.all(c => type(c) == content and (
     (c.func() in (v, h) and type(c.amount) == fraction)
-    or c.func() in (leer, parbreak))
+    or c.func() in (leer, parbreak)))
 }
 
 /// Wie viele Anteile der freien Höhe `body` selbst beansprucht: die `1fr` von
-/// Schreibfläche, Textfeld, Tabelle und Diagramm, ein `v(1fr)`, ein Raster mit
-/// `1fr`-Zeilen. 0, wenn er seine Höhe selbst weiß.
+/// Schreibfläche, Textfeld, Tabelle und Diagramm, von Block, Rechteck, Kreis
+/// und Bild, ein `v(1fr)`, ein Raster mit `1fr`-Zeilen, ein Stapel mit
+/// `1fr`-Abstand. 0, wenn er seine Höhe selbst weiß.
 ///
 /// Nur, was offen dasteht: In einen Verschluss sieht der Gang nicht hinein.
 /// `card`, `callout`, `side-by-side` und `tiles` sind welche und legen darum
@@ -1340,11 +1342,18 @@
   if f == metadata {
     return if type(body.value) == dictionary { body.value.at("typstage-fr", default: 0) } else { 0 }
   }
-  if f == block {
+  if f in (block, rect, square, ellipse, circle, image) {
     let h = body.at("height", default: auto)
     return if h == auto { hoehen-fr(body.at("body", default: none)) } else { zahl(h) }
   }
-  if f in (align, pad) { return hoehen-fr(body.body) }
+  if f in (align, pad, columns, link) { return hoehen-fr(body.body) }
+  if f == stack {
+    // Nebeneinander sind die Anteile zwischen den Kindern Breite, keine Höhe.
+    let quer = body.at("dir", default: ttb).axis() == "horizontal"
+    let teile = body.children.map(c =>
+      if type(c) == content { hoehen-fr(c) } else if quer { 0 } else { zahl(c) })
+    return if quer { calc.max(0, ..teile) } else { teile.sum(default: 0) }
+  }
   if f in (grid, table) {
     let r = body.at("rows", default: ())
     let zeilen = (if type(r) == array { r } else { (r,) }).map(zahl).sum(default: 0)
@@ -1406,7 +1415,7 @@
 /// neighbour column to zero), and whether frame and region must be the same
 /// width so the body does not land next to its marker.
 #let will-fuellen(body, tiefe: 4) = {
-  if body == none or tiefe <= 0 { return false }
+  if type(body) != content or tiefe <= 0 { return false }
   let f = body.func()
   if f == align { return true }
   if f == math.equation and body.at("block", default: false) { return true }

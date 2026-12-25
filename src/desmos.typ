@@ -289,6 +289,6 @@
     name: name, to: to, duration: duration, easing: easing,
     ..if from != none { (from: from) },
   )), at: str(at))
-  bridge-job(who, ("set": ((name): name + "=" + json.encode(to))),
+  bridge-job(who, ("set": ((name): name + "=" + json.encode(to)), nachher: true),
              at: str(at + 1) + "-")
 }
