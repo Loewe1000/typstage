@@ -31,9 +31,11 @@ added stands under their own headings below and is all part of 0.6.0.
   `solution` and `textbox`. If your deck has one of them from another package, put
   that import after the one of typstage.
 - The build stops where a mistake used to pass in silence; the message says what to
-  write instead. Most likely to turn up: something that appears on a step inside a
-  `speaker-note`, text beside the list in `stagger`, and `#slide(..)` in a deck
-  made of headings.
+  write instead. Most likely to turn up: a footnote or something that appears on a
+  step inside a `speaker-note`, text beside the list in `stagger`, and `#slide(..)`
+  in a deck made of headings.
+- `/ 1: ..` in a `speaker-note` now means step 1. A numbered list of terms in a note
+  needs words instead of numbers.
 - A slide that was full to the brim under a title of two lines can overflow now.
   Build once with `overflow: "error"`.
 - **In the PDF the slide number and the progress bar lie above the body now,** as
@@ -53,7 +55,8 @@ added stands under their own headings below and is all part of 0.6.0.
   under the slide. A deck needs no change.
 - **Every button of the bar has a fixed place:** Back, Pen, Board, Black, More, the
   drawing tools, Gap, Values, Result, Clock and Next. What does not work on a slide is
-  pale instead of gone, and a hidden module leaves its place empty. Everything that
+  pale instead of gone, and a hidden module leaves its place empty. Values and Result
+  are there only in a deck that has a `collection`. Everything that
   needs room opens as a sheet in place of the note, one at a time; it asks before it
   deletes, and the question does not run out.
 - **The pen colours follow the ground of the slide:** black, red, blue and green on
@@ -80,8 +83,8 @@ added stands under their own headings below and is all part of 0.6.0.
   scrolling it.
 - **A note that needs a place on the slide stops the build:** `footnote`, `bleed`,
   `fit`, `textbox` and everything that appears on a step (`#pause`, `anim`, `cue`,
-  ..), each with a message. So does a step number the slide does not have, in the
-  HTML.
+  ..), each with a message. `footnote`, `bleed` and `#pause` stop every output, the
+  others the HTML and the handout. A step number the slide does not have stops the HTML.
 - **Four mistakes that used to pass in silence now stop with a message:** text
   beside the list in `stagger` or `cue`, a third piece of content in `slide()`,
   an unknown side in `margin`, and `slide(..)`, `section(..)` or `title-slide(..)`
@@ -183,7 +186,7 @@ added stands under their own headings below and is all part of 0.6.0.
   with the last slide the class saw (`--input typstage-annotations-until=all`
   sets them all); what belongs to no slide or box any more stands at the end.
   Without it every output is what it was. The handout of such a lesson carries no
-  notes unless it is built with `typstage-audience=teacher`.
+  notes unless it is built with `typstage-audience=teacher`, and never solutions.
 - **`key:` on `slide` and `section`** names a slide for good, as a label on the
   heading does. Strokes find their slide by its title, or by that name where the
   title may change or stands on several slides.
@@ -437,7 +440,7 @@ added stands under their own headings below and is all part of 0.6.0.
 
 - The HTML carries the runtime without its comments, about 500 KB instead of 850.
 - New checks for typesetting, the speaker view, classes, areas, gaps,
-  values and paper; `CONTRIBUTING.md` lists them all. The manuals are held against
+  values and paper; `CONTRIBUTING.md` describes them. The manuals are held against
   the package, and `app/pruefe.sh` drives the Mac app without a visible window
   before every release.
 - The checks run in two jobs side by side, and with Typst 0.15.1 everywhere.

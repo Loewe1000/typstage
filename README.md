@@ -352,7 +352,7 @@ does — and the tables and figures from the note. In an upright window the slid
 on top and the rest below it. The header says what the projector shows. In the bar at
 the bottom every button has its fixed place: Back, Pen, Board, Black and More, the
 drawing tools, Gap, Values, Result, Clock and Next. What does not work on a slide is
-pale. Everything else opens as a sheet in place of the note, one at a time.
+pale; Values and Result are there only if the deck has a `collection`. Everything else opens as a sheet in place of the note, one at a time.
 
 The part of the note that belongs to the current step stands large, the rest
 smaller. A slide with a model solution has a button above the note that opens it,
@@ -489,7 +489,7 @@ typst compile --features html talk.typ talk-class.html --input typstage-audience
 
 `--input typstage-audience=teacher` does the opposite for paper: a handout with
 notes *and* solutions. Without it a handout carries the notes only, and the slide
-PDF carries neither. What stands on the slide itself, revealed late or not, is in
+PDF carries neither. A handout with what a class wrote never carries solutions. What stands on the slide itself, revealed late or not, is in
 every file, and so is the answer of a `gap`: a tap could not reveal it otherwise.
 The PDF leaves gaps empty.
 
