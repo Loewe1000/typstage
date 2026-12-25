@@ -528,7 +528,9 @@ final class Leitungsprobe: RemoteHost {
          "striche":[{"i":"aaaaaa-1","an":"folie:f:Eins","f":"#eb5e28","w":3.2,"p":[1000,2000,100,100]}],
          "texte":{"von":{"t":"Verwaister Text","r":1,"von":"aaaaaa"}}}
         """)
-    pruefe(w == "" && text(u).contains("Verwaister Text") && text(u).contains("Zwei") && !text(u).contains("Drei"),
+    // Die Schriften der Themes liegen dem Paket nicht bei: Auf einem Rechner ohne sie darf genau das dastehen.
+    let nurSchriften = w.components(separatedBy: " · ").allSatisfy { $0.isEmpty || $0.hasPrefix("Schrift „") && $0.hasSuffix("“ nicht gefunden") }
+    pruefe(nurSchriften && text(u).contains("Verwaister Text") && text(u).contains("Zwei") && !text(u).contains("Drei"),
            "ein echtes Deck: Ergänzungen gesetzt, bis zur letzten gezeigten Folie", "\(seiten(u)) Seiten " + w + " " + l.prefix(400) + text(u).prefix(200))
 
     // Druckweg
