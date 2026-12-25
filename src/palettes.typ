@@ -176,7 +176,7 @@
 ///
 /// - `light` is exactly the default theme's colours, so
 ///   `themes.default` with it is a no-op.
-/// - `mono` is `themes.plain`'s greyscale, with two greys moved so it passes
+/// - `mono` is `themes.legacy.plain`'s greyscale, with two greys moved so it passes
 ///   the contract.
 /// - `textbook` is `themes.lesson`'s measured textbook colours, with `muted`
 ///   moved for the same reason.
@@ -195,7 +195,7 @@
     border: luma(84%), inverted: false,
   ),
 
-  // Greyscale, the plain theme's world. Two changes against `themes.plain`.
+  // Greyscale, the plain theme's world. Two changes against `themes.legacy.plain`.
   // Its muted grey is luma(55%) and measures 3.35 to 1 on white, under the
   // 4.5 that a footer wants; luma(45%) measures 4.76. And its accent equals
   // its strong, luma(12%), which measures 1.27 to 1 on black and would be

@@ -78,7 +78,7 @@ async function modell() {
   const html = path.join(TMP, "model.html"), ziel = path.join(WURZEL, "assets/model.gif");
   typst(WURZEL, path.join(WURZEL, "examples/energy-converters.typ"), html);
   await filme(html, ziel, 3, [1900, 1700, 1000, 1100, 2100, 1500],
-    { fps: 11, farben: 64, breite: 720 });
+    { fps: 10, farben: 64, breite: 700 });
   melde(ziel);
 }
 

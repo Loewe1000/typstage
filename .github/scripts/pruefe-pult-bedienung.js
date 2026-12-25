@@ -11,7 +11,7 @@ const { weiche, urteil, WURZEL, schlaf } = require("./decklauf/weiche.js");
 const fs = require("fs"), path = require("path");
 const arg = (n) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : null; };
 
-const deck = (sprache) => `#import "@preview/typstage:0.6.0": *
+const deck = (sprache) => `#import "@preview/typstage:0.7.0": *
 #set text(lang: "${sprache}")
 #show: presentation.with(title: [Bedienung])
 
@@ -353,7 +353,7 @@ async function laeufe(sprache, nur, klagen) {
   } finally { await w.ende(); klagen.push(...w.klagen.map(k => sprache + ", " + k)); }
 }
 
-const DECK2 = `#import "@preview/typstage:0.6.0": *
+const DECK2 = `#import "@preview/typstage:0.7.0": *
 #set text(lang: "de")
 #show: presentation
 
@@ -489,7 +489,7 @@ async function zweites(nur, klagen) {
 // Das Pult auf dem Handy, mit dem Finger: Es gibt keine Eingabetaste, und der
 // Haken der Bildschirmtastatur nimmt einem Feld nur den Fokus.
 async function handy(nur, klagen) {
-  const w = await weiche({ name: "handy", helfer: HELFER, browser: arg("--browser") || undefined, nur, deck: `#import "@preview/typstage:0.6.0": *
+  const w = await weiche({ name: "handy", helfer: HELFER, browser: arg("--browser") || undefined, nur, deck: `#import "@preview/typstage:0.7.0": *
 #set text(lang: "de")
 #show: presentation.with(title: [Handy])
 #let wurf = collection("Würfe", fields: range(1, 7), groups: 7, total: 80)

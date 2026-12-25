@@ -15,7 +15,7 @@
 
 #import "bridge.typ": bridge-job, bridge-targets
 #import "media.typ": embed
-#import "themes.typ": theme-state
+#import "zustand.typ": theme-state
 #import "applet.typ": applet-document, rgb255
 
 /// The name of the applet a command is meant for.

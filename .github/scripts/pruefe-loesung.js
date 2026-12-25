@@ -18,7 +18,7 @@ const { execFileSync } = require("child_process");
 const fs = require("fs"), os = require("os"), path = require("path");
 const arg = (n) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : null; };
 
-const DECK = `#import "@preview/typstage:0.6.0": *
+const DECK = `#import "@preview/typstage:0.7.0": *
 #show: presentation.with(title: [Leck], 
   pages: sys.inputs.at("seiten", default: "slide"),
   handout: if "handzettel" in sys.inputs { 1 } else { false })
@@ -200,7 +200,7 @@ window.zeichne = function (w) {
       const bisher = w.klagen.length;
       const pkg = path.join(tmp, "pkg"), quelltext = path.join(tmp, "deck.typ");
       fs.mkdirSync(path.join(pkg, "preview", "typstage"), { recursive: true });
-      fs.symlinkSync(WURZEL, path.join(pkg, "preview", "typstage", "0.6.0"));
+      fs.symlinkSync(WURZEL, path.join(pkg, "preview", "typstage", "0.7.0"));
       fs.writeFileSync(quelltext, DECK);
       for (const [art, wer, notiz, loesung] of [["seiten=slide", "", false, false], ["seiten=step", "", false, false],
         ["seiten=slide", "teacher", false, false], ["handzettel=1", "", true, false], ["handzettel=1", "students", false, false],

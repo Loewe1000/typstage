@@ -23,15 +23,15 @@
 // getan: die alte Fassung zeigte `themes.lesson` mit blauer Überschrift und
 // oranger Linie, Monate nachdem daraus rot auf blauer Linie geworden war. Wer
 // ein Theme anfasst, lässt danach das Skript laufen.
-#import "@preview/typstage:0.6.0": *
-#import "../src/themes.typ": theme-state
+#import "@preview/typstage:0.7.0": *
+#import "../src/zustand.typ": theme-state
 
 #let modus = sys.inputs.at("modus", default: "folie")
 
 // =============================================================================
 // Durchgang 1 — eine Folie, ein Theme
 // =============================================================================
-#let namen = ("default", "lesson", "night", "plain", "editorial")
+#let namen = ("default", "lesson", "night", "editorial", "stage")
 #let klassen = ("klar", "atlas", "skizze", "labor", "kontur", "leiste", "riso",
                 "bauhaus", "siegel")
 #let klasse = (klar: "MA-07", atlas: "NW-07", skizze: "BI-07", labor: "PH-07",

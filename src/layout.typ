@@ -19,11 +19,21 @@
                         privat-meldung, step-cursor,
                         umgebungs-block, unloesbar)
 #import "config.typ": doc-word
-#import "themes.typ": lesbar, theme-state
+#import "themes.typ": lesbar
+#import "zustand.typ": theme-state
 #import "richtung.typ": von-rechts
+#import "notes.typ": undurchsichtig
+#import "callouts.typ": (bedeutung, callout-colors, callout-kinds, callout-title, kasten-marken,
+                         nur-kasten)
 
-// Die beiden Kaesten, die in `side-by-side(equal: true)` ihre Zeile fuellen.
-#let kasten-marken = selector(label("ts-card")).or(label("ts-callout"))
+/// Hängt einem Kasten die Marke an, an der `side-by-side` ihn erkennt und
+/// `roomy` einen, den es gefahrlos messen kann.
+#let als-kasten(body, inhalt) = [#inhalt#(
+  if undurchsichtig(body) { <typstage-kasten> } else { <typstage-kasten-still> })]
+
+/// Zeichnet das Theme `card` oder `callout` selbst? Nur im Kontext.
+#let eigene-kaesten(t) = (t.at("card", default: none) != none
+  or t.at("callout", default: none) != none)
 
 /// A named box: Beamer's `block`.
 ///
@@ -51,10 +61,22 @@
   fill: auto,
   stroke: auto,
   radius: auto,
-  inset: (x: 12pt, y: 10pt),
+  inset: auto,
   width: 100%,
-) = fr-merken((body,), context {
+) = fr-merken((body,), als-kasten(body, context {
   let t = theme-state.get()
+  // Ein Theme mit eigener Karte zeichnet sie ganz selbst. Es bekommt, was das
+  // Deck gesagt hat, und Titel und Rumpf schon mit ihren Marken.
+  let eigen = t.at("card", default: none)
+  if eigen != none {
+    return eigen(t, (
+      body: [#body <ts-card-body>],
+      title: if title != none { [#title <ts-card-title>] },
+      number: number, meaning: bedeutung(title), own-color: color != auto,
+      color: if color == auto { t.accent } else { color },
+      fill: fill, stroke: stroke, radius: radius, inset: inset, width: width))
+  }
+  let inset = if inset == auto { (x: 12pt, y: 10pt) } else { inset }
   // Two constructions. `"bar"` is the original: white surface, thin
   // border, colored bar with a small-caps label above it. `"label"` comes
   // from the textbook: no edge, no rounding, a tinted surface, and the
@@ -169,7 +191,7 @@
   },
   ) <ts-card>]
   }
-})
+}))
 
 /// A highlighted key sentence: Beamer's `alertblock`.
 ///
@@ -179,19 +201,49 @@
 /// Labelled `<ts-callout>`, `<ts-callout-title>` and `<ts-callout-body>`. As
 /// in `card`, the surface goes through a `set` rule, so a label rule reaches
 /// `fill`, `stroke` and `radius`.
+///
+/// `kind` names what the box is for and picks title and color with it:
+/// `"info"`, `"memo"`, `"tip"`, `"warning"`, `"example"`, `"question"`,
+/// `"goal"`, `"experiment"`, `"success"`, `"danger"`, `"error"`, `"idea"`,
+/// `"abstract"`, `"conclusion"` or `"notify"`, the kinds of the worksheet
+/// package. `title` and `color` go before it. Without `kind` the box is the
+/// plain highlighted sentence in the theme's accent.
 #let callout(
   body,
+  kind: none,
   title: auto,
   color: auto,
-  radius: 7pt,
-  inset: (x: 14pt, y: 11pt),
+  radius: auto,
+  inset: auto,
   width: 100%,
-) = fr-merken((body,), context {
+) = fr-merken((body,), als-kasten(body, context {
   let t = theme-state.get()
+  assert(kind == none or kind in callout-kinds, message:
+    "typstage: callout(kind: …) is none or one of "
+    + callout-kinds.map(k => "\"" + k + "\"").join(", ") + ". Not " + repr(kind))
+  // Ein Symbol gibt es, wo klar ist, wovon der Kasten handelt: bei einer
+  // genannten Art und beim Merksatz ohne eigenen Titel.
+  let symbol = if kind != none { kind } else if title == auto { "memo" }
+  // Und eine Bedeutung auch, wenn der Titel sie nennt: `title: [Achtung]`.
+  let sinn = if symbol != none { symbol } else { bedeutung(title) }
   // `auto` means "take the document language's default", `none` means "no
   // caption at all". Both must stay distinguishable.
-  let title = if title == auto { doc-word("note") } else { title }
-  let color = if color == auto { t.accent } else { color }
+  let title = if title != auto { title } else if kind == none { doc-word("note") }
+              else { callout-title(kind) }
+  let eigene-farbe = color != auto
+  let art-farbe = if kind == none { auto } else { callout-colors.at(kind) }
+  let color = if color != auto { color } else if art-farbe != auto { art-farbe } else { t.accent }
+  let eigen = t.at("callout", default: none)
+  if eigen != none {
+    return eigen(t, (
+      body: [#body <ts-callout-body>],
+      title: if title != none { [#title <ts-callout-title>] },
+      kind: if kind == none { "memo" } else { kind }, icon: symbol, meaning: sinn,
+      own-color: eigene-farbe, color: color,
+      fill: auto, stroke: auto, radius: radius, inset: inset, width: width))
+  }
+  let radius = if radius == auto { 7pt } else { radius }
+  let inset = if inset == auto { (x: 14pt, y: 11pt) } else { inset }
   // On a dark background, a lightened accent is a spotlight. There the
   // color is darkened instead of lightened, and the caption is lightened.
   let grund = if t.inverted { color.darken(68%) } else { color.lighten(90%) }
@@ -242,7 +294,7 @@
     },
   ) <ts-callout>]
   }
-})
+}))
 
 /// Nimmt der Kasten in dieser Spalte, was neben ihm übrig bleibt?
 ///
@@ -282,12 +334,22 @@
 /// `split` takes the column widths; the default gives the first column a
 /// bit more, because that is usually where the illustration sits and the
 /// text on the right.
+///
+/// `equal: true` makes boxes in the columns as tall as the row. On `auto` that
+/// happens under a theme that draws its own boxes (`card`, `callout`), and only
+/// where every column is a single `card` or `callout`: two boxes of unequal
+/// height, centered on each other, look like a mistake. Everywhere else `auto`
+/// means `false`.
+///
+/// `align` is `horizon` on `auto`, and `top` for the boxes made equal that way.
+/// A grid whose `align` the deck left open carries `<ts-side-by-side>`, so a
+/// theme's `setup` can choose another position.
 #let side-by-side(
   ..parts,
   split: (1.25fr, 1fr),
   gutter: 18pt,
-  align: horizon,
-  equal: false,
+  align: auto,
+  equal: auto,
 ) = {
   let spalten = parts.pos()
   assert(spalten.len() >= 2,
@@ -301,8 +363,25 @@
                 + ". It takes split, gutter, align and equal.")
   let breiten = if spalten.len() == split.len() { split }
                 else { (1fr,) * spalten.len() }
+  if equal == auto {
+    if not spalten.all(nur-kasten) { equal = false } else {
+      // In einen Kasten sieht ohnehin kein Gang nach `#pause` hinein; eingepackt
+      // wird hier also nichts, was vorher offen lag.
+      return fr-merken(spalten, als-kasten(spalten.join(), context {
+        let gleich = eigene-kaesten(theme-state.get())
+        side-by-side(..spalten, split: split, gutter: gutter, equal: gleich,
+                     align: if align == auto and gleich { top } else { align })
+      }))
+    }
+  }
+  // Ohne `align` trägt das Raster eine Marke, an der ein Theme es findet. Kein
+  // `context` mit einer Lesung des Themes: Das Raster muss offen dastehen, das
+  // Paket sucht darin nach `#pause`.
+  let frei = align == auto
+  let align = if frei { horizon } else { align }
+  let marke(raster) = if frei { [#raster<ts-side-by-side>] } else { raster }
   if not equal {
-    return grid(columns: breiten, column-gutter: gutter, align: align, ..spalten)
+    return marke(grid(columns: breiten, column-gutter: gutter, align: align, ..spalten))
   }
   // Equal-height columns. Without this, each box stands as tall as its
   // own text, and two cards side by side end up different heights even
@@ -332,11 +411,11 @@
     // Dokument, der naechstliegende Treffer wechselt, und Typst gibt nach
     // fuenf Laeufen auf ("a measured element did not stabilize").
     // `roh` traegt nach diesem Umbau gar keine Introspektion mehr.
-    grid(columns: breiten, column-gutter: gutter, align: align, rows: (h,),
+    marke(grid(columns: breiten, column-gutter: gutter, align: align, rows: (h,),
       ..spalten.map(c => {
         show kasten-marken: set block(height: kasten-hoehe(c, h))
         c
-      }))
+      })))
   }))
 }
 
@@ -357,6 +436,9 @@
 /// package's own curve. Without them a deck that wanted a slower tile or a
 /// curve with a swing had to leave the grid and write the `anim`s out by hand,
 /// which is the very work `tiles` exists to save.
+///
+/// Under a theme that draws its own boxes (`card`, `callout`), a grid of
+/// nothing but such boxes gets rows of equal height, as `side-by-side` does.
 #let tiles(
   ..items,
   columns: auto,
@@ -419,8 +501,9 @@
   // neunmal. Derselbe Handgriff wie in `stagger`.
   let takt = kurve(easing, "tiles")
   let spalten = if columns == auto { calc.min(kacheln.len(), 3) } else { columns }
-  grid(
-    columns: if type(spalten) == int { (1fr,) * spalten } else { spalten },
+  let spalten = if type(spalten) == int { (1fr,) * spalten } else { spalten }
+  let raster(kacheln) = grid(
+    columns: spalten,
     column-gutter: gutter,
     row-gutter: if row-gutter == auto { gutter } else { row-gutter },
     align: align,
@@ -435,6 +518,15 @@
       delay: i * stagger,
     )),
   )
+  if (type(spalten) != array or kacheln.len() < 2 or not kacheln.all(nur-kasten)
+      or not eigene-kaesten(theme-state.get())) { return raster(kacheln) }
+  // Lauter Kästen: jede Zeile so hoch wie ihr höchster. Gemessen werden die
+  // bloßen Kacheln, und die Höhe kommt als Regel, beides wie in `side-by-side`.
+  layout(platz => context raster(kacheln.chunks(spalten.len()).map(zeile => {
+    let h = measure(grid(columns: spalten, column-gutter: gutter, align: align, ..zeile),
+                    width: platz.width).height
+    zeile.map(k => { show kasten-marken: set block(height: h); k })
+  }).join()))
 })
 
 /// A large statement in the middle: the formula that matters.

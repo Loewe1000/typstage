@@ -18,7 +18,7 @@ const WURZEL = path.resolve(__dirname, "..", "..");
 const arg = (n, v) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : v; };
 const NUR = arg("--nur", "");
 
-const DECK = `#import "@preview/typstage:0.6.0": *
+const DECK = `#import "@preview/typstage:0.7.0": *
 #show: presentation.with(transition: sys.inputs.wechsel)
 
 == Links
@@ -138,7 +138,7 @@ window.rahmen = function (f) {
   try {
     const pkg = path.join(tmp, "pkg", "preview", "typstage");
     fs.mkdirSync(pkg, { recursive: true });
-    fs.symlinkSync(WURZEL, path.join(pkg, "0.6.0"));
+    fs.symlinkSync(WURZEL, path.join(pkg, "0.7.0"));
     fs.writeFileSync(path.join(tmp, "deck.typ"), DECK);
     for (const wechsel of ["slide", "fade", "flip", "cube"]) {
       execFileSync("typst", ["compile", "--format", "html", "--features", "html",

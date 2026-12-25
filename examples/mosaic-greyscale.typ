@@ -40,7 +40,7 @@
 // the print, so that one picture can step out of the sheet and become the
 // print. And the big number counts itself up instead of standing there.
 
-#import "@preview/typstage:0.6.0": *
+#import "@preview/typstage:0.7.0": *
 
 // ── The one line ───────────────────────────────────────────────────────────
 // Set beside mosaic's own `greyscale` dictionary:
@@ -135,8 +135,7 @@
 )
 
 #let lorem = [Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do
-eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim
-veniam, quis nostrud exercitation ullamco laboris.]
+eiusmod tempor incididunt ut labore.]
 
 /// The number with thousands separators, out of one of the scene's
 /// intermediate values.
@@ -174,10 +173,10 @@ veniam, quis nostrud exercitation ullamco laboris.]
         text(size: 74pt * k, weight: "bold", fill: t.paper,
              [#upper(s.title) <ts-title-slide-title>]))
   place(bottom + left, dx: 32pt * k, dy: -30pt * k, block(width: 60%, {
-    text(size: 15pt * k, fill: t.paper,
+    text(size: 20pt * k, fill: t.paper,
          [#s.subtitle <ts-title-slide-subtitle>])
     v(6pt * k)
-    text(size: 11pt * k, fill: t.paper.transparentize(25%),
+    text(size: 14pt * k, fill: t.paper.transparentize(15%),
          [#s.author <ts-title-slide-byline>])
   }))
 }
@@ -213,6 +212,9 @@ veniam, quis nostrud exercitation ullamco laboris.]
   footer: "none",
   head-gap: 0pt,
   foot-gap: 0pt,
+  // `themes.default` lets a body begin a little below its title. These slides
+  // have no title, and their pictures start at the edge.
+  body-position: 0pt,
   box: "label",
   title-slide: cover,
   section: plate-section,
@@ -252,12 +254,12 @@ veniam, quis nostrud exercitation ullamco laboris.]
             text(size: 62pt, weight: "bold", fill: tp.ink)[CONTENTS])
       place(bottom + center, dy: 18pt,
             text(size: 62pt, weight: "bold", fill: tp.ink)[CONTENTS])
-      place(center + horizon, panel(tp, inset: 22pt, width: 240pt)[
+      place(center + horizon, panel(tp, inset: 26pt, width: 270pt)[
         #stack(dir: ttb, spacing: 15pt,
-          text(size: 13pt, weight: "medium")[Introduction],
-          text(size: 13pt, weight: "medium")[About us],
-          text(size: 13pt, weight: "medium")[Projects],
-          text(size: 13pt, weight: "medium")[Exhibitions],
+          text(size: 20pt, weight: "medium")[Introduction],
+          text(size: 20pt, weight: "medium")[About us],
+          text(size: 20pt, weight: "medium")[Projects],
+          text(size: 20pt, weight: "medium")[Exhibitions],
         )
       ])
     })
@@ -270,7 +272,7 @@ veniam, quis nostrud exercitation ullamco laboris.]
         panel(tp, inset: 25pt, std.align(left)[
           #text(size: 30pt, weight: "bold")[HELLO!]
           #v(10pt)
-          #text(size: 10pt)[#lorem]
+          #text(size: 16pt)[#lorem]
         ])),
       plate(photo("hands")),
     )
@@ -278,7 +280,7 @@ veniam, quis nostrud exercitation ullamco laboris.]
 
   // ── 04 About us ──────────────────────────────────────────────────────────
   slide(none)[
-    #rows-of((1.05fr, 0.95fr),
+    #rows-of((1.35fr, 0.65fr),
       block(width: 100%, height: 100%, {
         place(top + left, photo("trays"))
         place(left + horizon, dx: 34pt,
@@ -286,7 +288,7 @@ veniam, quis nostrud exercitation ullamco laboris.]
       }),
       plate(fill: white, inset: 26pt,
         grid(columns: (1fr, 1fr), column-gutter: 30pt,
-          text(size: 11.5pt, lorem), text(size: 11.5pt, lorem))),
+          text(size: 17pt, lorem), text(size: 17pt, lorem))),
     )
   ],
 
@@ -301,13 +303,11 @@ veniam, quis nostrud exercitation ullamco laboris.]
       plate(photo("darkroom")),
       plate(fill: white, inset: 30pt, align: center + horizon)[
         #set align(center)
-        #text(size: 12.5pt)[
-          Two of us, one darkroom, and a standing rule: we photograph what is
-          there. Nothing is arranged, nothing re-enacted, nothing composited.
+        #text(size: 19pt)[
+          Two of us, one darkroom, one rule: we photograph what is there.
 
-          The work on the following pages was made on assignment over eleven
-          years, in eight countries, mostly on days when nothing in particular
-          happened.
+          Eleven years, eight countries, mostly on days when nothing in
+          particular happened.
         ]
       ],
     )
@@ -318,18 +318,18 @@ veniam, quis nostrud exercitation ullamco laboris.]
     #bands((1.3fr, 0.7fr),
       plate(fill: white, inset: 28pt)[
         #set par(leading: 0.3em)
-        #text(size: 38pt, weight: "bold")[MISSION\ & VISION]
+        #text(size: 42pt, weight: "bold")[MISSION\ & VISION]
         #v(26pt)
         #grid(columns: (1fr, 1fr), column-gutter: 14pt,
           panel(tp, inset: 16pt)[
-            #text(size: 14pt, weight: "bold")[Mission]
+            #text(size: 20pt, weight: "bold")[Mission]
             #v(8pt)
-            #text(size: 10pt)[#lorem]
+            #text(size: 16pt)[#set par(leading: 0.62em); #lorem]
           ],
           panel(tp, inset: 16pt)[
-            #text(size: 14pt, weight: "bold")[Vision]
+            #text(size: 20pt, weight: "bold")[Vision]
             #v(8pt)
-            #text(size: 10pt)[#lorem]
+            #text(size: 16pt)[#set par(leading: 0.62em); #lorem]
           ],
         )
       ],
@@ -361,10 +361,9 @@ veniam, quis nostrud exercitation ullamco laboris.]
         #text(size: 36pt, weight: "bold")[OUR BEST\ SHOTS]
         #v(18pt)
         #set par(leading: 0.62em)
-        #text(size: 11pt)[
-          Four sequences, picked because they survived the edit twice: once on
-          the light table, and once a year later, when the reason for taking
-          them had gone.
+        #text(size: 17pt)[
+          Four sequences that survived the edit twice: once on the light
+          table, and once a year later.
         ]
       ],
       plate(photo("alley")),
@@ -372,17 +371,17 @@ veniam, quis nostrud exercitation ullamco laboris.]
         #set align(center)
         #set text(fill: tp.paper)
         #for (title, sub) in (
-          ([Low Water], [Three summers on a river that kept getting shorter.]),
-          ([Night Shift], [A cannery, from the last bus in to the first bus out.]),
-          ([Fifty Metres], [One street corner, photographed for a year.]),
-          ([Closing Time], [The final week of a market that stood for 90 years.]),
+          ([Low Water], [A river in three dry summers]),
+          ([Night Shift], [A cannery after the last bus]),
+          ([Fifty Metres], [One street corner, for a year]),
+          ([Closing Time], [A market in its final week]),
         ) [
-          #text(size: 12pt, weight: "bold", title)
+          #text(size: 18pt, weight: "bold", title)
           // The rule names a role. The template writes #555555 here; on this
           // deck the same job belongs to `muted`, and then the list follows
           // the palette like the rest of the furniture.
           #line(length: 100%, stroke: 0.5pt + tp.muted)
-          #text(size: 9pt, sub)
+          #text(size: 14.5pt, sub)
           // Wider than the gap above the rule, so each block reads as title,
           // rule, line — and not as a line that belongs to the title below.
           #v(13pt)
@@ -424,7 +423,7 @@ veniam, quis nostrud exercitation ullamco laboris.]
       place(bottom + right, dx: -34pt, dy: -20pt,
             anim(at: "1-",
                  panel(tp, inset: (x: 26pt, y: 12pt), width: auto,
-                       text(size: 15pt, weight: "bold")[
+                       text(size: 18pt, weight: "bold")[
                          A PICTURE IS WORTH A THOUSAND WORDS
                        ])))
     })
@@ -433,19 +432,18 @@ veniam, quis nostrud exercitation ullamco laboris.]
   // ── 11 Numbered work ─────────────────────────────────────────────────────
   slide(none, note: [One keypress, four cards. Like a contact sheet coming up
                      in the developer.])[
-    #plate(fill: tp.ink, inset: (x: 96pt, y: 62pt), align: center + horizon)[
+    #plate(fill: tp.ink, inset: (x: 60pt, y: 50pt), align: center + horizon)[
       // `at: 2` and not `auto`: on a slide with nothing before it `auto`
       // means step one, and a card that is there on arrival was never
       // revealed.
-      #tiles(columns: 2, gutter: 30pt, row-gutter: 26pt,
+      #tiles(columns: 2, gutter: 36pt, row-gutter: 48pt,
              at: 2, stride: 0, stagger: 110, enter: "fade-up",
         ..(("01", "02", "03", "04")).map(nr => grid(
-          columns: (58pt, 1fr), column-gutter: 15pt, align: top,
+          columns: (74pt, 1fr), column-gutter: 18pt, align: horizon,
           rect(fill: tp.paper, inset: 8pt,
-               text(size: 28pt, weight: "bold", fill: tp.ink, nr)),
-          text(size: 10.5pt, fill: tp.paper)[
-            Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do
-            eiusmod tempor incididunt.
+               text(size: 40pt, weight: "bold", fill: tp.ink, nr)),
+          text(size: 17pt, fill: tp.paper)[
+            Lorem ipsum dolor sit amet, consectetur adipiscing elit.
           ],
         )),
       )
@@ -486,7 +484,7 @@ veniam, quis nostrud exercitation ullamco laboris.]
         )
         v(4pt)
         panel(tp, inset: (x: 12pt, y: 6pt), width: auto,
-              text(size: 11pt, weight: "bold")[
+              text(size: 18pt, weight: "bold")[
                 Big numbers catch your audience's attention
               ])
       })))
@@ -499,7 +497,7 @@ veniam, quis nostrud exercitation ullamco laboris.]
       plate(fill: tp.ink, inset: 27pt)[
         #text(size: 30pt, weight: "bold", fill: tp.paper)[CHART]
         #v(10pt)
-        #text(size: 10.5pt, fill: tp.paper)[#lorem]
+        #text(size: 17pt, fill: tp.paper)[#lorem]
       ],
       plate(fill: white, inset: 20pt)[
         // A field of bars in a handful of greys: the role an embedded image
@@ -531,12 +529,11 @@ veniam, quis nostrud exercitation ullamco laboris.]
           ..(([Project 1], "pier"), ([Project 2], "alley"),
              ([Project 3], "darkroom")).map(p =>
             block(width: 100%, height: 100%, fill: white, {
-              block(width: 100%, height: 68%, photo(p.last()))
+              block(width: 100%, height: 72%, photo(p.last()))
               pad(x: 11pt, top: 8pt)[
-                #text(size: 12pt, weight: "bold", p.first())
+                #text(size: 18pt, weight: "bold", p.first())
                 #linebreak()
-                #text(size: 8.5pt)[Lorem ipsum dolor sit amet, consectetur
-                                   adipiscing elit.]
+                #text(size: 15pt)[Lorem ipsum dolor sit amet.]
               ]
             })),
         ))

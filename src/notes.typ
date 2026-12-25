@@ -48,6 +48,14 @@
   trifft(c) or c.fields().values().any(v => tief(v, trifft))
 }
 
+/// Steckt in einem Inhalt etwas, das erst beim Setzen entsteht?
+///
+/// Karten und Kästen sind selbst ein `context`, lesen aber nur das Theme. Sie
+/// tragen die Marke `typstage-kasten-still`, wenn auch in ihnen nichts liest,
+/// und zählen dann nicht.
+#let undurchsichtig(c) = tief(c, x => (repr(x.func()) in ("context", "layout")
+  and x.at("label", default: none) != <typstage-kasten-still>))
+
 #let fussnoten-meldung(wer) = (
   "typstage: a footnote cannot stand in " + wer + ". The slide collects the "
   + "footnotes that belong to it and prints them at its foot, so the text "

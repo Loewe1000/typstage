@@ -15,8 +15,8 @@
 #import "notes.typ": loesung-merken, privat-pruefen
 #import "rechnung.typ": maß, zeichenliste
 #import "surface.typ": flaechen-eintragen, flaechen-name, sammlung-buch
-#import "textbox.typ": schriftstapel
-#import "themes.typ": theme-state
+#import "textbox.typ": gewicht-zahl, schriftstapel
+#import "zustand.typ": theme-state
 
 // ── Beschreiben ─────────────────────────────────────────────────────────────
 
@@ -329,6 +329,7 @@
       "da-geo": json.encode(geo, pretty: false),
       "da-farben": json.encode(farben.pairs().map(((k, f)) => (k, if type(f) == color { f.to-hex() } else { "#000000" })).to-dict(), pretty: false),
       "da-font": schriftstapel(text.font),
+      "da-weight": gewicht-zahl(text.weight),
       enter: enter,
     ))
   }))

@@ -26,7 +26,7 @@ const CHROME = i > 0 ? process.argv[i + 1]
   : process.env.CHROME || ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
       "/usr/bin/google-chrome", "/usr/bin/chromium"].find((p) => fs.existsSync(p));
 
-const KOPF = `#import "@preview/typstage:0.6.0": *
+const KOPF = `#import "@preview/typstage:0.7.0": *
 #show: presentation.with(transition: "fade", transition-duration: 300)
 #let rad = {
   shape((-2, -2), (2, -2), (2, 2), (-2, 2), paint: (
@@ -74,7 +74,7 @@ function soll(gut, was, mehr) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "typstage-modell-"));
   const paket = path.join(tmp, "pkg", "preview", "typstage");
   fs.mkdirSync(paket, { recursive: true });
-  fs.symlinkSync(WURZEL, path.join(paket, "0.6.0"), "dir");
+  fs.symlinkSync(WURZEL, path.join(paket, "0.7.0"), "dir");
   const setze = (name, text, ...mehr) => {
     fs.writeFileSync(path.join(tmp, name + ".typ"), text);
     return execFileSync("typst", ["compile", "--package-path", path.join(tmp, "pkg"), ...mehr],

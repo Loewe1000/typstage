@@ -20,7 +20,7 @@
 // flies onto the section slide and becomes its heading. On paper you have to
 // tell the room where you are; here they watch it happen.
 
-#import "@preview/typstage:0.6.0": *
+#import "@preview/typstage:0.7.0": *
 
 // ── Colours ────────────────────────────────────────────────────────────────
 // The template's four, taken literally. White on sage measures 1.96 to 1 and
@@ -98,14 +98,14 @@
 })
 
 /// A heading in the template's voice: capitals, bold, no kicker rule.
-#let head(body, size: 2.1em, fill: ink) = text(
+#let head(body, size: 1.75em, fill: ink) = text(
   size: size, weight: "bold", fill: fill, upper(body),
 )
 
 /// A small rubric of the kind that stands over the template's grids.
 #let rubric(title, body) = block(width: 100%, {
   block(above: 0pt, below: 0.45em, text(weight: "bold", size: 1.05em, title))
-  text(size: 0.86em, body)
+  text(size: 0.84em, body)
 })
 
 #let filler = [Elaborate on your topic here. Lorem ipsum dolor sit amet,
@@ -132,7 +132,7 @@ dolore magna aliqua.]
       text(size: 46pt * k, weight: "bold", fill: ink,
            [#upper(s.title) <ts-title-slide-title>])
       v(10pt * k)
-      text(size: 15pt * k, fill: ink.lighten(35%),
+      text(size: 19pt * k, fill: ink.lighten(20%),
            [#s.subtitle <ts-title-slide-subtitle>])
     })
     v(26pt * k)
@@ -159,7 +159,7 @@ dolore magna aliqua.]
   surface: cream,
   border: ink,
   font: ("Inter", "Helvetica Neue", "Arial", "DejaVu Sans"),
-  size: 15pt,
+  size: 19pt,
   header: "plain",
   footer: "none",
   progress: "none",
@@ -231,19 +231,19 @@ dolore magna aliqua.]
   slide(none, note: [This is where the first agenda line lands. Do not explain
                      that it flew — they saw it.])[
     #framed(bands((0.56fr, 0.44fr),
-      plate(fill: sage, inset: 70pt)[
+      plate(fill: sage, inset: 60pt)[
         #v(1fr)
         // The same two names as on the agenda, at another size and in another
         // place. A magic move needs no more than that. Where a morph crosses
         // the slide boundary, "cover" steps aside and the two slides
         // cross-fade instead — otherwise the flyer would ride out of frame
         // with the old slide.
-        #morph(<agenda-no>, text(size: 1.1em, weight: "bold", fill: white)[1])
+        #morph(<agenda-no>, text(size: 1.4em, weight: "bold", fill: ink)[1])
         #v(6pt)
         #morph(<agenda-word>,
-               text(size: 2.6em, weight: "bold", fill: white)[INTRODUCTION])
+               text(size: 2.1em, weight: "bold", fill: ink)[INTRODUCTION])
         #v(14pt)
-        #text(size: 0.92em, fill: white)[Elaborate on your topic here.]
+        #text(size: 0.92em)[Elaborate on your topic here.]
         #v(1fr)
       ],
       plate(fill: sage, plate-art(0)),
@@ -255,18 +255,17 @@ dolore magna aliqua.]
     #framed(bands((1fr, 1fr),
       plate(fill: sage, inset: 45pt)[
         #v(1fr)
-        #block(width: 62%, height: 150pt, plate-art(5))
+        #block(width: 74%, height: 190pt, plate-art(5))
         #v(22pt)
-        #text(size: 0.92em, fill: white)[
-          I'm Rain, and I'll be sharing with you my beautiful ideas. Follow me
-          at \@reallygreatsite to learn more.
+        #text(size: 0.92em)[
+          I'm Rain, and these are my ideas. Follow me at \@reallygreatsite.
         ]
         #v(1fr)
       ],
-      plate(fill: sage, inset: 28pt)[
-        #head([Welcome to\ presentation], size: 2.1em, fill: white)
-        #v(25pt)
-        #block(width: 100%, height: 56%, plate-art(2))
+      plate(fill: sage, inset: (left: 10pt, right: 45pt, y: 45pt))[
+        #head([Welcome to\ presentation])
+        #v(1fr)
+        #block(width: 100%, height: 270pt, plate-art(2))
       ],
     ))
   ],
@@ -275,9 +274,9 @@ dolore magna aliqua.]
   slide(none)[
     #framed(bands((0.54fr, 0.46fr),
       plate(fill: sage, inset: 42pt)[
-        #head([Topic], fill: white)
+        #head([Topic])
         #v(28pt)
-        #text(size: 0.92em, fill: white, filler)
+        #text(size: 0.95em, filler)
       ],
       plate(fill: sage, plate-art(3)),
     ))
@@ -294,14 +293,15 @@ dolore magna aliqua.]
         // overview into a list. `at: 2` and not `auto`, because `auto` on a
         // slide with nothing before it means step one, and a field that is
         // there on arrival was never revealed.
-        tiles(columns: 2, gutter: 22pt, row-gutter: 18pt,
+        // Down the middle of the plate, not up against the frame.
+        std.align(horizon, tiles(columns: 2, gutter: 26pt, row-gutter: 44pt,
               at: 2, stride: 0, stagger: 90, enter: "fade-up",
-          ..range(1, 5).map(n => text(fill: white, rubric(
+          ..range(1, 5).map(n => rubric(
             [Topic #n],
             [Elaborate on your topic here. Lorem ipsum dolor sit amet,
-             consectetur adipiscing elit, sed do eiusmod tempor.],
-          ))),
-        ),
+             consectetur adipiscing elit.],
+          )),
+        )),
       ),
     ))
   ],
@@ -320,8 +320,8 @@ dolore magna aliqua.]
             at: 2, enter: "draw", duration: 1100, easing: "out-quad",
             circle(radius: 160pt, stroke: 1pt + ink),
           ))
-          place(center + horizon, block(width: 230pt, std.align(center)[
-            #head([About~us], size: 1.9em)
+          place(center + horizon, block(width: 280pt, std.align(center)[
+            #head([About~us], size: 1.75em)
             #v(6pt)
             #text(size: 0.9em)[Elaborate on your topic here.]
           ]))
@@ -351,7 +351,7 @@ dolore magna aliqua.]
   slide(none)[
     #plate(fill: cream, inset: 20pt)[
       #v(1fr)
-      #std.align(center, head([The team], size: 1.9em))
+      #std.align(center, head([The team], size: 1.75em))
       #v(16pt)
       #grid(columns: (1fr, 1fr, 1fr, 1fr), column-gutter: 14pt,
         ..(([Jane Doe], [Director]), ([Jane Doe], [Marketing]),
@@ -364,7 +364,7 @@ dolore magna aliqua.]
               pad(x: 10pt, top: 9pt, std.align(center)[
                 #text(weight: "bold", size: 0.95em, p.first())
                 #linebreak()
-                #text(size: 0.72em)[#p.last()]
+                #text(size: 0.8em)[#p.last()]
               ])
             }),
           )),
@@ -398,9 +398,9 @@ dolore magna aliqua.]
   slide(none, note: [Nothing to read out. Page on once the room has looked.])[
     #framed(bands((0.34fr, 0.66fr),
       plate(fill: cream, inset: 38pt, align: left + horizon)[
-        #head([Gallery], size: 1.9em)
+        #head([Gallery], size: 1.75em)
         #v(10pt)
-        #text(size: 0.82em, fill: ink.lighten(25%), filler)
+        #text(size: 0.84em)[Elaborate on your topic here. Lorem ipsum dolor sit amet.]
       ],
       plate(inset: 0pt, grid(
         columns: (0.85fr, 1.1fr, 0.9fr), rows: (1.1fr, 0.75fr),
@@ -415,36 +415,35 @@ dolore magna aliqua.]
                      asks for a comparison; letting them grow performs it.])[
     #framed(bands((0.78fr, 0.22fr),
       plate(fill: sage, inset: 22pt, align: center)[
-        #v(14pt)
-        #head([Market research], size: 1.9em, fill: white)
-        #v(4pt)
-        #text(size: 0.85em, fill: white)[Elaborate on the featured statistics.]
-        #v(22pt)
+        #v(26pt)
+        #head([Market research])
+        #v(-4pt)
+        #text(size: 0.9em)[Elaborate on the featured statistics.]
+        #v(6pt)
         // All three on step 2, offset through `delay`, each growing out of
         // its own centre: the difference in size comes into being before the
         // eye instead of standing there finished. That is the number itself,
         // translated into motion. Not `tiles`, because it passes on neither
         // `easing` nor `duration`, and the overshoot of "out-back" is half
         // the effect.
-        #grid(columns: (1fr, 1fr, 1fr), column-gutter: 30pt, align: bottom,
+        #grid(columns: (1fr, 1fr, 1fr), column-gutter: 16pt, align: bottom,
           ..((28, [28%]), (60, [60%]), (100, [100%])).enumerate().map(((i, s)) => {
-            let r = 60pt * s.first() / 100
+            let r = 84pt * s.first() / 100
             anim(
               at: 2, enter: "scale", easing: "out-back", duration: 700,
               delay: i * 130,
               std.align(center, {
-                box(height: 128pt, std.align(center + bottom, circle(
+                box(height: 172pt, std.align(center + bottom, circle(
                   radius: r, fill: white,
                   // Not `r * 0.52` alone: at 28 percent the number would be
-                  // nine point and the disc would look empty. The circle
-                  // carries the comparison, the number only has to stay
-                  // legible.
+                  // twelve point. The circle carries the comparison, the
+                  // number only has to stay legible.
                   std.align(center + horizon,
-                            text(size: calc.max(r * 0.52, 13pt),
+                            text(size: calc.max(r * 0.52, 16pt),
                                  weight: "bold", fill: ink, s.last())),
                 )))
                 v(10pt)
-                text(size: 0.7em, fill: white)[Elaborate here.]
+                text(size: 0.84em)[Elaborate here.]
               }),
             )
           }),
@@ -459,9 +458,9 @@ dolore magna aliqua.]
     #framed(bands((0.46fr, 0.54fr),
       plate(fill: sage, plate-art(4)),
       plate(fill: sage, inset: 44pt, align: horizon)[
-        #head([Contact us], fill: white)
+        #head([Contact us])
         #v(12pt)
-        #text(size: 0.92em, fill: white)[
+        #text(size: 0.92em)[
           123 Anywhere St., Any City, ST 12345 \
           123-456-7890 \
           hello\@reallygreatsite.com \

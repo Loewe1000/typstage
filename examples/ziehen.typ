@@ -14,7 +14,7 @@
 // view of the same number.
 
 #import "@preview/cetz:0.5.2"
-#import "@preview/typstage:0.6.0": *
+#import "@preview/typstage:0.7.0": *
 
 #let t = themes.default
 
@@ -42,6 +42,16 @@
 #let guide = t.border.darken(22%)         // axes and construction lines
 #let quiet = t.muted                      // labelling
 
+// Everything written into a drawing has one of these two sizes. A slide is
+// 842 pt wide, and below about 16 pt nobody in the back row reads it.
+#let small = 16pt
+#let large = 22pt
+
+// The three scenes and the flipbook share one measure: as wide as the column
+// beside them allows, as tall as the slide has room.
+#let WIDE = 490pt
+#let TALL = 296pt
+
 // ── The drawing ────────────────────────────────────────────────────────────
 //
 // The step response of a spring-mass-damper: where is the door at time `tt` if
@@ -50,16 +60,16 @@
 // which of the two they pull.
 
 #let SECONDS = 12.0    // seconds on show
-#let SX = 0.50      // one second in canvas units
-#let SY = 2.35      // the height at which the door is shut
+#let SX = 0.67      // one second in canvas units
+#let SY = 2.45      // the height at which the door is shut
 
 // The rectangle that holds the canvas open. Without it the canvas would grow
 // with its content, and pulling would move the whole picture instead of the
 // curve -- the manual has the case under "A drawing that moves". Whatever
 // reaches past it is clipped: an overshoot running off the top would open the
 // canvas up exactly as a missing frame would.
-#let FRAME = ((-0.85, -1.05), (6.85, 4.6))
-#let CLIP-TOP = 4.30
+#let FRAME = ((-1.05, -1.42), (8.75, 4.62))
+#let CLIP-TOP = 4.05
 #let CLIP-BOTTOM = -0.45
 
 /// Where the door is at time `tt`, as a fraction of the way from open to shut.
@@ -104,44 +114,45 @@
 
 /// The step response, drawn. `runner` puts a dot on the curve -- the one
 /// place in this deck where the clock decides instead of the key.
-#let response(w, z, note: none, runner: none) = cetz.canvas(length: 1.787cm, {
+#let response(w, z, note: none, runner: none) = cetz.canvas(length: 50pt, {
   import cetz.draw: *
 
   rect(..FRAME, stroke: rgb(0, 0, 0, 0))
 
-  line((0, CLIP-BOTTOM), (0, CLIP-TOP), stroke: 0.7pt + guide)
-  line((0, 0), (6.45, 0), stroke: 0.7pt + guide)
-  line((0, SY), (6.45, SY), stroke: (paint: rest, thickness: 0.8pt, dash: "dashed"))
-  content((0.12, SY + 0.08), text(size: 8pt, fill: rest)[shut], anchor: "south-west")
-  content((6.45, -0.12), text(size: 8pt, fill: quiet)[12 s], anchor: "north-east")
+  line((0, CLIP-BOTTOM), (0, CLIP-TOP), stroke: 1.2pt + guide)
+  line((0, 0), (8.5, 0), stroke: 1.2pt + guide)
+  line((0, SY), (8.5, SY), stroke: (paint: rest, thickness: 1.4pt, dash: "dashed"))
+  content((-0.26, SY), text(size: small, fill: t.strong)[shut], anchor: "east")
+  content((-0.26, 0), text(size: small, fill: quiet)[open], anchor: "east")
+  content((SECONDS * SX, -0.14), text(size: small, fill: quiet)[12 s], anchor: "north-east")
 
   line(..range(SAMPLES + 1).map(i => point-at(w, z, SECONDS * i / SAMPLES)),
-       stroke: 1.6pt + pulled)
+       stroke: 3pt + pulled)
 
   if runner != none {
     let p = point-at(w, z, runner)
-    line((p.at(0), 0), p, stroke: (paint: pulled.transparentize(70%), thickness: 0.8pt))
-    circle(p, radius: 0.11, fill: pulled, stroke: none)
+    line((p.at(0), 0), p, stroke: (paint: pulled.transparentize(70%), thickness: 2pt))
+    circle(p, radius: 0.18, fill: pulled, stroke: none)
   }
 
   // The scale ζ stands on. It is what the scene is really reporting: the
   // thing travelling here is the value the key pulls.
-  let dial(x) = (0.3 + x / 2.0 * 2.6, -0.68)
-  line(dial(0.0), dial(2.0), stroke: 1.0pt + guide)
+  let dial(x) = (0.55 + x / 2.0 * 4.0, -0.86)
+  line(dial(0.0), dial(2.0), stroke: 1.6pt + guide)
   for m in (0, 1, 2) {
-    line((dial(m).at(0), -0.78), (dial(m).at(0), -0.58), stroke: 1.0pt + guide)
-    content((dial(m).at(0), -0.80), text(size: 7pt, fill: quiet)[#m],
+    line((dial(m).at(0), -0.98), (dial(m).at(0), -0.74), stroke: 1.6pt + guide)
+    content((dial(m).at(0), -1.08), text(size: small, fill: quiet)[#m],
             anchor: "north")
   }
-  content((0.15, -0.68), text(size: 9pt, fill: quiet)[$zeta$], anchor: "east")
-  circle(dial(calc.min(2.0, z)), radius: 0.13, fill: pulled, stroke: none)
+  content((0.3, -0.86), text(size: large, fill: pulled)[$zeta$], anchor: "east")
+  circle(dial(calc.min(2.0, z)), radius: 0.17, fill: pulled, stroke: none)
 
   // The readout, in a box of fixed width so that one digit more shifts
   // nothing. Inside the frame that is cosmetic; at the edge it would be the
   // difference between standing still and travelling. Wide enough for the
-  // longest of them -- the pair of spring and oil needs 4.89 cm, and a box
+  // longest of them -- the pair of spring and oil needs about 300 pt, and a box
   // that made it wrap would break the line between "ζ =" and its value.
-  content((6.45, 4.4), box(width: 5.2cm, align(right, text(size: 11pt, fill: quiet, {
+  content((8.5, 4.6), box(width: 360pt, align(right, text(size: large, fill: quiet, {
     if note != none [#note #h(0.8em)]
     text(fill: pulled)[$zeta = #two-places(z)$]
   }))), anchor: "north-east")
@@ -156,26 +167,26 @@
 // The unit falls out of that, and the frame out of the unit -- not the other
 // way round.
 //
-// The frame is shifted, not widened: it used to leave that far root 7 % of the
-// width from the edge, close enough to the slide margin that the dot read as
-// about to fall off. Now it sits at 10 %. The width stays what it was, because
-// the drawing already fills its column -- the room comes from the right, where
-// nothing stands beyond the imaginary axis but the `Re` label.
+// The far root keeps about a tenth of the width from the edge: any closer, and
+// the dot reads as about to fall off the slide.
 #let UNIT = 1.91   // one unit of the complex plane
-#let ROOT-FRAME = ((-8.05, -3.215), (0.6, 3.215))
+#let ROOT-FRAME = ((-8.05, -2.67), (0.8, 2.67))
 
-#let root-locus(z) = cetz.canvas(length: 1.59cm, {
+#let root-locus(z) = cetz.canvas(length: 55.36pt, {
   import cetz.draw: *
 
   rect(..ROOT-FRAME, stroke: rgb(0, 0, 0, 0))
 
-  line((-7.6, 0), (0.45, 0), stroke: 0.7pt + guide)
-  line((0, -2.55), (0, 2.55), stroke: 0.7pt + guide)
-  content((0.45, -0.1), text(size: 8pt, fill: quiet)[Re], anchor: "north-east")
-  content((0.12, 2.55), text(size: 8pt, fill: quiet)[Im], anchor: "north-west")
+  line((-7.6, 0), (0.7, 0), stroke: 1.2pt + guide)
+  line((0, -2.5), (0, 2.5), stroke: 1.2pt + guide)
+  content((0.7, -0.1), text(size: small, fill: quiet)[Re], anchor: "north-east")
+  content((0.12, 2.6), text(size: small, fill: quiet)[Im], anchor: "north-west")
   for m in (1, 2, 3) {
-    line((-m * UNIT, -0.12), (-m * UNIT, 0.12), stroke: 0.7pt + guide)
-    content((-m * UNIT, -0.16), text(size: 7.5pt, fill: quiet)[$-#m$], anchor: "north")
+    line((-m * UNIT, -0.12), (-m * UNIT, 0.12), stroke: 1.2pt + guide)
+    // The one at −1 stands beside its tick: the circle runs through there.
+    content((-m * UNIT + if m == 1 { -0.1 } else { 0 }, -0.2),
+            text(size: small, fill: quiet)[$-#m$],
+            anchor: if m == 1 { "north-east" } else { "north" })
   }
 
   // The circle the pair travels on for as long as it is a pair: its radius is
@@ -186,7 +197,7 @@
   line(..range(41).map(i => {
     let a = (90deg + i * 4.5deg)
     (UNIT * calc.cos(a), UNIT * calc.sin(a))
-  }), stroke: (paint: rest, thickness: 0.8pt, dash: "dashed"))
+  }), stroke: (paint: rest, thickness: 1.4pt, dash: "dashed"))
 
   let poles = if z < 1.0 {
     let d = calc.sqrt(1.0 - z * z)
@@ -201,57 +212,72 @@
   }
   for pk in poles {
     line((pk.at(0), 0), pk,
-         stroke: (paint: pulled.transparentize(70%), thickness: 0.8pt))
+         stroke: (paint: pulled.transparentize(70%), thickness: 2pt))
     circle(pk, radius: 0.17, fill: pulled, stroke: none)
   }
 
-  content((-7.6, 3.15), box(width: 3.0cm,
-    text(size: 11pt, fill: pulled)[$zeta = #two-places(z)$]), anchor: "north-west")
+  content((-7.6, 2.6), box(width: 140pt,
+    text(size: large, fill: pulled)[$zeta = #two-places(z)$]), anchor: "north-west")
 })
 
 /// The mechanism itself, once and motionless: spring, oil, mass.
-#let mechanism = cetz.canvas(length: 2.15cm, {
+#let mechanism = cetz.canvas(length: 92pt, {
   import cetz.draw: *
 
-  line((0, -0.9), (0, 1.5), stroke: 1.2pt + guide)
+  line((0, -0.9), (0, 1.5), stroke: 2pt + guide)
   for i in range(6) {
-    line((0, -0.85 + i * 0.45), (-0.28, -0.6 + i * 0.45), stroke: 0.7pt + guide)
+    line((0, -0.85 + i * 0.45), (-0.2, -0.65 + i * 0.45), stroke: 1.2pt + guide)
   }
 
   // The spring: it is what shuts the door, and it is the reason there is
   // anything to oscillate with in the first place.
   let zigzag = range(13).map(i => (
     0.35 + i * 0.19,
-    1.0 + (if calc.rem(i, 2) == 0 { 0.0 } else if calc.rem(i, 4) == 1 { 0.24 } else { -0.24 }),
+    0.9 + (if calc.rem(i, 2) == 0 { 0.0 } else if calc.rem(i, 4) == 1 { 0.24 } else { -0.24 }),
   ))
-  line((0, 1.0), ..zigzag, (3.0, 1.0), stroke: 1.1pt + t.strong)
-  content((1.7, 1.62), text(size: 14pt, fill: t.strong)[$k$], anchor: "south")
+  line((0, 0.9), ..zigzag, (3.0, 0.9), stroke: 2.2pt + t.strong)
+  content((1.5, 1.24), text(size: large, fill: t.strong)[spring $k$], anchor: "south")
 
   // The oil: it shuts nothing at all. It only decides how fast.
-  line((0, -0.3), (1.1, -0.3), stroke: 1.1pt + pulled)
-  rect((1.1, -0.72), (2.0, 0.12), stroke: 1.1pt + pulled)
-  line((1.55, -0.3), (3.0, -0.3), stroke: 1.1pt + pulled)
-  line((1.55, -0.62), (1.55, 0.02), stroke: 2.2pt + pulled)
-  content((1.55, -0.9), text(size: 14pt, fill: pulled)[$c$], anchor: "north")
+  line((0, -0.3), (1.1, -0.3), stroke: 2.2pt + pulled)
+  rect((1.1, -0.68), (2.0, 0.08), stroke: 2.2pt + pulled,
+       fill: pulled.transparentize(88%))
+  line((1.55, -0.3), (3.0, -0.3), stroke: 2.2pt + pulled)
+  line((1.55, -0.58), (1.55, -0.02), stroke: 5pt + pulled)
+  content((1.55, -0.8), text(size: large, fill: pulled)[oil $c$], anchor: "north")
 
-  rect((3.0, -0.75), (3.9, 1.45), fill: t.surface, stroke: 1.2pt + guide)
-  content((3.45, 0.35), text(size: 14pt, fill: quiet)[$m$])
+  rect((3.0, -0.75), (3.95, 1.35), fill: t.surface, stroke: 2pt + guide)
+  content((3.475, 0.3), align(center, text(size: large)[door \ $m$]))
+})
+
+/// A small still of the same curve, for a card. The frame is as wide as the
+/// card and stops where the door does.
+#let still(z, height: 88pt) = cetz.canvas(length: 1pt, {
+  import cetz.draw: *
+  let (w, shut) = (290, height / 1pt * 0.62)
+  line((0, 0), (0, height / 1pt), stroke: 1.2pt + guide)
+  line((0, 0), (w, 0), stroke: 1.2pt + guide)
+  line((0, shut), (w, shut), stroke: (paint: rest, thickness: 1.4pt, dash: "dashed"))
+  content((-6, shut), text(size: small)[shut], anchor: "east")
+  content((-6, 3), text(size: small, fill: quiet)[open], anchor: "east")
+  line(..range(91).map(i => (i / 90 * w, shut * door-at(1.0, z, SECONDS * i / 90))),
+       stroke: 3pt + pulled)
 })
 
 // The right-hand column of a scene slide stands in a box of fixed height: the
 // layers arrive one after another and then stay, and without a fixed measure
 // the whole column would shift at every stop.
-#let beside(body) = box(width: 100%, height: 290pt, body)
+#let beside(body) = box(width: 100%, height: TALL, align(horizon, body))
 
 /// One line as it belongs to a stop: the value in front, the sentence behind.
 /// Four of them have to fit in the box together, because a layer stays until
 /// the end of the slide -- which is why the sentences are short.
-#let stop-line(marke, body) = block(spacing: 0.7em, grid(
-  columns: (52pt, 1fr),
-  column-gutter: 9pt,
-  text(fill: pulled, weight: "bold", size: 0.78em, marke),
-  text(size: 0.78em, body),
-))
+#let stop-line(marke, body) = block(spacing: 0.75em, {
+  set par(leading: 0.5em)
+  text(fill: pulled, weight: "bold", marke)
+  h(0.5em)
+  body
+})
 
 // ═══════════════════════════════════════════════════════════════════════════
 
@@ -272,20 +298,20 @@
   align: top,
   equal: true,
   card(title: [The one that slams])[
-    It shuts quickly, arrives faster than it left, and announces itself down
-    the whole corridor. Somebody props it open with a chair.
+    #align(center, still(0.15))
+    The whole corridor hears it.
   ],
   card(title: [The one that sticks])[
-    It shuts politely and then stops two centimetres short, every time, and the
-    latch never catches. Somebody props it open with a chair.
+    #align(center, still(2.0))
+    The latch never catches.
   ],
 )
 
 #v(0.6em)
 
 #anim(at: 2, enter: "fade-up", callout(title: [The chair is the tell])[
-  Same mechanism, same spring, same door. A door that is wrong in either
-  direction stops being a door, and the two failures are one adjustment apart.
+  Both get propped open with one. Same spring, same door: the two failures are
+  one adjustment apart.
 ])
 
 #v(1fr)
@@ -300,19 +326,17 @@
 #v(1fr)
 
 #side-by-side(
-  split: (1fr, 1.15fr),
-  gutter: 24pt,
+  split: (390pt, 1fr),
+  gutter: 32pt,
   align: horizon,
-  align(center, mechanism),
+  mechanism,
   [
-    A door closer is a spring and a cylinder of oil. The spring is what shuts
-    the door. The oil shuts nothing at all — it only resists being moved
-    quickly, and there is a screw on it.
+    The spring shuts the door. The oil shuts nothing: it only resists being
+    moved quickly, and there is a screw on it.
 
     #anim(at: 2, enter: "fade-up")[
-      Turning that screw changes nothing about the spring, the door, or the
-      room. It changes one number, and that number is the entire difference
-      between the two doors on the last slide.
+      That screw changes *one number*, and the number is the entire difference
+      between the two doors.
     ]
   ],
 )
@@ -334,7 +358,7 @@
 // and not a fraction of a running time: that is the whole difference from a
 // flipbook, and the reason the key pulls here rather than the clock.
 #side-by-side(
-  split: (392pt, 1fr),
+  split: (WIDE, 1fr),
   gutter: 22pt,
   align: top,
   scene(
@@ -342,25 +366,21 @@
     z => response(1.0, z),
     stops: (0.15, 0.4, 1.0, 2.0),
     tween: 6,
-    width: 390pt,
-    height: 290pt,
+    width: WIDE,
+    height: TALL,
   ),
   beside[
     #scene-layer("settle", 1)[
-      #stop-line[0.15][Barely any oil. It touches the frame after a second and a
-        half, then three times more.]
+      #stop-line[0.15][Barely any oil. It swings past the frame again and again.]
     ]
     #scene-layer("settle", 2)[
-      #stop-line[0.40][A quarter of the way past, once — and at the latch before
-        any calmer setting.]
+      #stop-line[0.40][A quarter of the way past, once.]
     ]
     #scene-layer("settle", 3)[
-      #stop-line[1.00][No overshoot at all, and it is the first setting with none.
-        Watch where it ends up.]
+      #stop-line[1.00][The first setting with no overshoot at all.]
     ]
     #scene-layer("settle", 4)[
-      #stop-line[2.00][Thick oil. Nothing overshoots, and nothing quite arrives
-        either.]
+      #stop-line[2.00][Thick oil. It never quite arrives.]
     ]
   ],
 )
@@ -369,17 +389,19 @@
 
 #v(1fr)
 
-The screw does not set a time, and it does not set a speed. It sets a ratio,
-and the ratio is between the oil, the spring, and what has to be moved.
+The screw sets no time and no speed. It sets a ratio.
 
-#statement(size: 2.1em, color: t.accent, above: 0.9em, below: 0.7em)[
+#statement(size: 2.6em, color: t.accent, above: 0.35em, below: 0.35em)[
   $ zeta = c / (2 sqrt(k m)) $
 ]
 
+#align(center)[
+  $c$ the oil #h(1.6em) $k$ the spring #h(1.6em) $m$ what has to be moved
+]
+
 #anim(at: 2, enter: "fade-up")[
-  Because it is a ratio it carries no units, and because it carries no units
-  the same number describes a door, a car on a bad road, and the arm a camera
-  hangs from. Nothing above was about doors.
+  A ratio has no units. So the same number describes a door, a car on a bad road
+  and the arm of a camera crane.
 ]
 
 #v(1fr)
@@ -391,26 +413,25 @@ and the ratio is between the oil, the spring, and what has to be moved.
   inevitable rather than pretty.
 ]
 
-#v(0.8em)
+#v(1fr)
 
-Write the motion down and the whole question collapses into one square root:
+Write the motion down, and the question collapses into one square root:
 
-#statement(size: 1.5em, color: t.strong, above: 0.5em, below: 0.5em)[
+#statement(size: 1.7em, color: t.strong, above: 0.2em, below: 0.4em)[
   $ s = omega (-zeta plus.minus sqrt(zeta^2 - 1)) $
 ]
 
-#text(size: 0.88em, stagger(
-  start: 2,
-  spacing: 0.6em,
-  [#text(fill: t.strong)[Under one.] What is under the root is negative, the
-   roots are a complex pair — and a complex pair is a door that comes back.],
-  [#text(fill: t.strong)[Exactly one.] The root is zero and the pair is one
-   number, twice. Nothing is left to oscillate with.],
-  [#text(fill: t.strong)[Above one.] Two real roots, moving apart, and the
-   slower of them is now in charge.],
-))
+// Three cases beside one another: which side of one is the whole question, and
+// a row of cards reads as a number line where three paragraphs do not.
+#tiles(
+  at: 2,
+  columns: (1fr, 1fr, 1fr),
+  card(title: $zeta < 1$)[*A complex pair.* The door comes back.],
+  card(title: $zeta = 1$)[*One root, twice.* Nothing left to swing with.],
+  card(title: $zeta > 1$)[*Two real roots.* The slower one is in charge.],
+)
 
-#v(0.5em)
+#v(1fr)
 
 == The roots go for a walk
 
@@ -426,7 +447,7 @@ Write the motion down and the whole question collapses into one square root:
 // values rather than 0 to 1 buys: 0.4 means here what it meant there, and the
 // source says so without the two scenes having to be laid side by side.
 #side-by-side(
-  split: (392pt, 1fr),
+  split: (WIDE, 1fr),
   gutter: 22pt,
   align: top,
   scene(
@@ -434,24 +455,21 @@ Write the motion down and the whole question collapses into one square root:
     z => root-locus(z),
     stops: (0.0, 0.4, 1.0, 2.0),
     tween: 6,
-    width: 390pt,
-    height: 290pt,
+    width: WIDE,
+    height: TALL,
   ),
   beside[
     #scene-layer("roots", 1)[
-      #stop-line[0.00][A pair on the imaginary axis. Nothing decays; the door swings
-        for ever.]
+      #stop-line[0.00][Nothing decays. The door swings for ever.]
     ]
     #scene-layer("roots", 2)[
-      #stop-line[0.40][They slide down a circle of fixed radius. The swing now dies
-        out.]
+      #stop-line[0.40][Down a circle of fixed radius: the swing dies out.]
     ]
     #scene-layer("roots", 3)[
-      #stop-line[1.00][They meet on the real axis. That happens exactly once.]
+      #stop-line[1.00][They meet on the real axis, exactly once.]
     ]
     #scene-layer("roots", 4)[
-      #stop-line[2.00][They part along it. The one creeping back toward zero sets
-        the pace.]
+      #stop-line[2.00][They part. The one near zero sets the pace.]
     ]
   ],
 )
@@ -468,27 +486,43 @@ Write the motion down and the whole question collapses into one square root:
 
 #v(1fr)
 
+// The three settings the argument is about, in one picture and enlarged around
+// the line they are all trying to reach.
+#let overshoots = cetz.canvas(length: 1pt, {
+  import cetz.draw: *
+  let (w, shut) = (400, 138)
+  line((0, 0), (0, 200), stroke: 1.2pt + guide)
+  line((0, 0), (w, 0), stroke: 1.2pt + guide)
+  line((0, shut), (w, shut), stroke: (paint: rest, thickness: 1.4pt, dash: "dashed"))
+  content((-6, shut), text(size: small)[shut], anchor: "east")
+  content((-6, 3), text(size: small, fill: quiet)[open], anchor: "east")
+  let curve(z, ..stroke) = line(
+    ..range(101).map(i => (i / 100 * w, shut * door-at(1.0, z, 9 * i / 100))),
+    stroke: (paint: pulled, thickness: 3pt) + stroke.named())
+  curve(0.4)
+  curve(0.7, paint: quiet)
+  curve(1.0, paint: t.strong)
+  content((196, 182), text(size: 18pt, fill: pulled)[$zeta = 0.4$: 25% past], anchor: "west")
+  content((272, 157), text(size: 18pt, fill: quiet)[$zeta = 0.7$: 5% past], anchor: "west")
+  content((158, 92), text(size: 18pt, fill: t.strong)[$zeta = 1$: never touches], anchor: "west")
+})
+
 #side-by-side(
-  split: (1fr, 1fr),
-  align: top,
-  equal: true,
-  card(title: [What $zeta = 1$ buys])[
-    The overshoot goes to zero, and it is the first setting at which it does.
-    One number, one promise — and the promise is about coming back, not about
-    getting there.
-  ],
-  card(title: [What it does not])[
-    At $zeta = 1$ the door never touches the frame; it only approaches it.
-    Everything that arrives in finite time overshoots: five per cent at
-    $zeta = 0.7$, a quarter at $zeta = 0.4$.
+  split: (452pt, 1fr),
+  gutter: 28pt,
+  align: horizon,
+  overshoots,
+  [
+    At $zeta = 1$ the overshoot is gone. That is all it promises.
+
+    Whatever arrives in finite time overshoots.
   ],
 )
 
 #v(0.6em)
 
 #anim(at: 2, enter: "fade-up", callout(title: [Which is why doors are set under one])[
-  A door has to latch, so it has to arrive, so it has to overshoot. How much
-  depends on who is asleep on the other side of the wall.
+  A door has to latch, so it has to arrive, so it has to overshoot.
 ])
 
 #v(1fr)
@@ -506,7 +540,7 @@ Write the motion down and the whole question collapses into one square root:
 // That is the honest shape of the claim -- ζ is not a third adjustment beside
 // the two, it is the thing both of them move.
 #side-by-side(
-  split: (392pt, 1fr),
+  split: (WIDE, 1fr),
   gutter: 22pt,
   align: top,
   scene(
@@ -517,26 +551,22 @@ Write the motion down and the whole question collapses into one square root:
                       ]),
     stops: ((1.0, 1.0), (4.0, 1.0), (4.0, 2.0)),
     tween: 6,
-    width: 390pt,
-    height: 290pt,
+    width: WIDE,
+    height: TALL,
   ),
   beside[
     #scene-layer("both", 1)[
-      #stop-line[$1 · 1$][As sold. That works out at $zeta = 0.5$, and it is a
-        reasonable door.]
+      #stop-line[$k = 1, c = 1$][As sold: #box($zeta = 0.5$).]
     ]
     #scene-layer("both", 2)[
-      #stop-line[$4 · 1$][Four times the spring. Twice as quick — and half the
-        damping, on the same oil.]
+      #stop-line[$k = 4, c = 1$][Twice as quick, and half the damping on the same oil.]
     ]
     #scene-layer("both", 3)[
-      #stop-line[$4 · 2$][Twice the oil puts $zeta$ back at $0.5$, on a door that
-        shuts in half the time.]
+      #stop-line[$k = 4, c = 2$][$zeta$ is back at $0.5$, and the door shuts in half the time.]
     ]
     #v(0.5em)
     #scene-layer("both", 3, enter: "fade-up")[
-      #text(size: 0.75em, fill: quiet)[Two adjustments, and only one of them
-        shows up in the answer.]
+      #text(fill: quiet)[Two adjustments, one number.]
     ]
   ],
 )
@@ -553,7 +583,7 @@ Write the motion down and the whole question collapses into one square root:
 #v(0.5em)
 
 #side-by-side(
-  split: (392pt, 1fr),
+  split: (WIDE, 1fr),
   gutter: 22pt,
   align: top,
   // The flipbook, for contrast, and with a late `at:`: the clock starts when
@@ -564,46 +594,44 @@ Write the motion down and the whole question collapses into one square root:
     frames: 24,
     fps: 20,
     at: "3-",
-    width: 390pt,
-    height: 290pt,
+    width: WIDE,
+    height: TALL,
   ),
-  beside(text(size: 0.88em, stagger(
+  beside(stagger(
     start: 1,
-    spacing: 0.8em,
-    [Every picture so far has been a claim about time in which time was an
-     axis, and the axis held still while you read it.],
-    [That is what a scene is: the value is yours, and the drawing waits for
-     the key.],
-    [This one does not wait. Twenty-four frames, on the browser's own clock,
-     from the moment it is uncovered.],
-  ))),
+    spacing: 0.9em,
+    [So far time was an axis, and it held still.],
+    [In a scene the value is yours. The drawing waits for the key.],
+    [This one does not wait: twenty-four frames on the browser's own clock.],
+  )),
 )
 
 == What to set it to
 
 #v(1fr)
 
-#side-by-side(
-  split: (1fr, 1.1fr),
-  gutter: 24pt,
-  align: horizon,
-  callout(title: [The whole talk])[
-    Too far below one and it argues. At one and above it dawdles, and never
-    quite shuts. The screw is worth a quarter turn and ninety seconds of your
-    afternoon.
-  ],
-  [
-    #text(size: 0.92em, stagger(
-      start: 2,
-      spacing: 0.7em,
-      [The same number is on the spec sheet of every car suspension, where the
-       answer is nearer $0.3$ — a car that never overshoots feels dead.],
-      [It is in the arm of every camera crane, where the answer is nearer $1$,
-       because a picture that comes back is a picture nobody can use.],
-      [And it is in the fade that just carried this slide in. Somebody chose
-       it, and the choice was this one.],
-    ))
-  ],
+// Three settings, each with the number in front, because the number is what the
+// talk was about.
+#let setting(number, body) = grid(
+  columns: (118pt, 1fr),
+  align: (left + horizon, left + horizon),
+  text(size: 1.7em, weight: "bold", fill: pulled, number),
+  body,
 )
+
+#stagger(
+  start: 2,
+  spacing: 0.9em,
+  setting($approx 0.3$)[*A car suspension.* One that never overshoots feels dead.],
+  setting($approx 1$)[*A camera crane.* A picture that swings back cannot be used.],
+  setting($< 1$)[*A door.* It has to reach the latch.],
+)
+
+#v(0.6em)
+
+#callout(title: [The whole talk])[
+  Too far below one and it argues. At one and above it dawdles. The screw is
+  worth a quarter turn and ninety seconds of your afternoon.
+]
 
 #v(1fr)

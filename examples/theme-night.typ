@@ -8,7 +8,7 @@
 //   typst compile theme-night.typ theme-night.html --format html --features html
 //   typst compile theme-night.typ theme-night.pdf
 
-#import "@preview/typstage:0.6.0": *
+#import "@preview/typstage:0.7.0": *
 
 // A theme is a dictionary, so its colours are available to the deck itself.
 #let t = themes.night
@@ -60,10 +60,10 @@
 // total. The total curve never moves, which is the whole point of showing
 // them one after the other rather than side by side.
 #let traffic(w, h, window: false, split: false) = {
-  let ph = h - 20pt
+  let ph = h - 26pt
   box(width: w, height: h, {
     place(top + left, rect(width: w, height: h, radius: 5pt,
-                           fill: t.surface, stroke: 0.7pt + t.border))
+                           fill: t.surface, stroke: 1pt + t.border))
     if window {
       place(top + left, dx: w * 2 / 24, dy: 1pt,
             rect(width: w * 3 / 24, height: ph,
@@ -77,19 +77,27 @@
         // Opaque, not a wash: laid over the total area a translucent amber
         // turns olive, and the split stops reading as a split.
         place(top + left, area(w, ph, batch, warn.darken(58%)))
-        place(top + left, line-of(w, ph, batch, warn, 1.1pt))
+        place(top + left, line-of(w, ph, batch, warn, 2.5pt))
       } else {
         place(top + left, area(w, ph, load, t.accent.transparentize(84%)))
       }
-      place(top + left, line-of(w, ph, load, t.accent, 1.6pt))
+      place(top + left, line-of(w, ph, load, t.accent, 3pt))
     }))
-    place(top + left, dx: 10pt, dy: 7pt, text(
-      size: 0.5em, fill: t.muted, tracking: 0.6pt,
-      upper[requests per second · one weekday · share of peak]))
+    // At the end of the day, where the curve has left the room.
+    place(top + right, dx: -12pt, dy: 11pt, align(right, text(size: 16pt, fill: t.muted)[
+      Requests per\ second, in %\ of the peak]))
+    if window {
+      place(top + left, dx: w * 2 / 24 + 6pt, dy: ph - 114pt, block(width: w * 3 / 24 - 12pt,
+        align(center, text(size: 17pt, weight: "bold", fill: t.ink)[the window])))
+    }
+    if split {
+      place(top + left, dx: w * 13 / 24, dy: ph - 42pt,
+            text(size: 17pt, weight: "bold", fill: warn)[customers' batch jobs])
+    }
     for hh in (0, 6, 12, 18, 24) {
-      let shift = if hh == 0 { -5pt } else if hh == 24 { 20pt } else { 7pt }
-      place(bottom + left, dx: w * hh / 24 - shift, dy: -3pt,
-            text(size: 0.5em, fill: t.muted,
+      let shift = if hh == 0 { -5pt } else if hh == 24 { 24pt } else { 9pt }
+      place(bottom + left, dx: w * hh / 24 - shift, dy: -6pt,
+            text(size: 16pt, fill: t.muted,
                  if hh < 10 { "0" + str(hh) } else { str(hh) }))
     }
   })
@@ -100,30 +108,30 @@
 #let node(state) = {
   let fills = (up: t.surface, out: warn.darken(62%), lost: bad.darken(62%))
   let lines = (up: t.border, out: warn, lost: bad)
-  square(size: 30pt, radius: 4pt,
-         fill: fills.at(state), stroke: 1pt + lines.at(state))
+  square(size: 54pt, radius: 4pt,
+         fill: fills.at(state), stroke: 2pt + lines.at(state))
 }
 
 // Three zones of six machines. `out` says which index is being swapped in
 // each zone; more than two out of six and the zone is drawn as lost, because
 // at that point the rollout is the outage.
 #let fleet(out) = {
-  let zones = ("eu-west-1a", "eu-west-1b", "eu-west-1c")
+  let zones = ("Zone 1a", "Zone 1b", "Zone 1c")
   let rows = ()
   for (zi, name) in zones.enumerate() {
     let down = out.at(zi)
     let left = 6 - down.len()
     let hurt = left < 5
     rows.push((
-      text(size: 0.6em, fill: t.muted, raw(name)),
-      stack(dir: ltr, spacing: 9pt, ..range(6).map(i =>
+      text(size: 20pt, fill: t.muted, name),
+      stack(dir: ltr, spacing: 10pt, ..range(6).map(i =>
         node(if not down.contains(i) { "up" }
              else if hurt { "lost" } else { "out" }))),
-      text(size: 0.6em, weight: "bold", fill: if hurt { bad } else { ok },
+      text(size: 22pt, weight: "bold", fill: if hurt { bad } else { ok },
            str(left) + " of 6 serving"),
     ))
   }
-  grid(columns: (auto, auto, auto), column-gutter: 16pt, row-gutter: 10pt,
+  grid(columns: (auto, auto, auto), column-gutter: 22pt, row-gutter: 12pt,
        align: horizon, ..rows.flatten())
 }
 
@@ -137,42 +145,40 @@
 #let latency = range(33).map(i => 186 + wobble(i))
 
 #let night-graph(w, h) = {
-  let ph = h - 18pt
+  let ph = h - 26pt
   // 22:00 to 06:00 in quarter hours; the rollout runs from 02:00 to 04:30.
   let i0 = 16
   let i1 = 26
   box(width: w, height: h, {
     place(top + left, rect(width: w, height: h, radius: 5pt,
-                           fill: t.surface, stroke: 0.7pt + t.border))
+                           fill: t.surface, stroke: 1pt + t.border))
     place(top + left, dx: w * i0 / 32, dy: 1pt,
           rect(width: w * (i1 - i0) / 32, height: ph,
                fill: t.accent.transparentize(90%), stroke: none))
     place(top + left, dy: 1pt, box(width: w, height: ph, {
       // The objective, dashed: the headroom is the reason nobody was woken.
       place(top + left, dy: ph * (1 - 250 / 400), line(
-        length: w, stroke: (paint: t.muted, thickness: 0.7pt, dash: "dashed")))
+        length: w, stroke: (paint: t.muted, thickness: 1.5pt, dash: "dashed")))
       place(top + left, area(w, ph, latency, t.accent.transparentize(88%), top: 400))
-      place(top + left, line-of(w, ph, latency, t.accent, 1.6pt, top: 400))
+      place(top + left, line-of(w, ph, latency, t.accent, 3pt, top: 400))
       // One tick per machine, in the groups of three they actually went in:
       // six waves, one machine per zone in each. Evenly spaced ticks would
       // quietly contradict the slide two before this one.
       for wave in range(6) {
         for j in range(3) {
           place(bottom + left, dx: w * (i0 + 0.5 + wave * 1.55 + j * 0.19) / 32,
-                rect(width: 1.6pt, height: 8pt, fill: t.accent, stroke: none))
+                rect(width: 3pt, height: 26pt, fill: warn, stroke: none))
         }
       }
     }))
-    place(top + left, dx: 10pt, dy: 6pt, text(
-      size: 0.5em, fill: t.muted, tracking: 0.6pt,
-      upper[p99 latency · 22:00 to 06:00]))
-    place(top + right, dx: -10pt, dy: ph * (1 - 250 / 400) - 13pt,
-          text(size: 0.5em, fill: t.muted)[objective 250 ms])
+    place(top + left, dx: 12pt, dy: 11pt, text(size: 16pt, fill: t.muted)[p99 latency])
+    place(top + right, dx: -12pt, dy: ph * (1 - 250 / 400) - 20pt,
+          text(size: 16pt, fill: t.ink)[limit: 250 ms])
     for (i, lbl) in (("22:00", 0), ("00:00", 8), ("02:00", 16),
                      ("04:00", 24), ("06:00", 32)).enumerate() {
       place(bottom + left, dx: w * lbl.at(1) / 32 - (if i == 0 { 0pt }
-              else if i == 4 { 26pt } else { 13pt }), dy: -2pt,
-            text(size: 0.5em, fill: t.muted, lbl.at(0)))
+              else if i == 4 { 44pt } else { 20pt }) + (if i == 0 { 6pt } else { 0pt }), dy: -6pt,
+            text(size: 16pt, fill: t.muted, lbl.at(0)))
     }
   })
 }
@@ -194,31 +200,28 @@
   "<style>"
   + "@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}"
   + ".b{height:100%;box-sizing:border-box;display:flex;flex-direction:column;"
-  + "gap:.5em;padding:.85em 1em;border-radius:.4em;background:"
+  + "gap:.44em;padding:.65em .9em;border-radius:.4em;background:"
   + t.surface.to-hex() + ";border:1px solid " + t.border.to-hex() + "}"
   + ".hd{display:flex;align-items:baseline;gap:.7em;padding-bottom:.5em;"
   + "border-bottom:1px solid " + t.border.to-hex() + "}"
-  + ".hd .t{font-size:.6em;font-weight:700;letter-spacing:.1em;"
-  + "text-transform:uppercase;color:" + t.muted.to-hex() + "}"
-  + ".hd .clk{margin-left:auto;font-size:.8em;font-weight:600;"
+  + ".hd .t{font-size:.7em;font-weight:700;"
+  + "color:" + t.muted.to-hex() + "}"
+  + ".hd .clk{margin-left:auto;font-size:1em;font-weight:600;"
   + "font-variant-numeric:tabular-nums;color:" + t.ink.to-hex() + "}"
-  + ".r{display:flex;align-items:center;gap:.6em;font-size:.8em}"
+  + ".r{display:flex;align-items:center;gap:.6em;font-size:.88em}"
   + ".d{width:.6em;height:.6em;border-radius:50%;flex:none;"
   + "transition:background .35s}"
   + ".k{flex:1;color:" + t.muted.to-hex() + "}"
   + ".v{font-weight:600;font-variant-numeric:tabular-nums}"
-  + ".bar{height:.45em;border-radius:.23em;overflow:hidden;background:"
+  + ".bar{flex:none;height:.6em;border-radius:.23em;overflow:hidden;background:"
   + t.border.to-hex() + "}"
   + ".bar i{display:block;height:100%;width:38%;background:" + ok.to-hex()
   + ";transition:width .7s ease,background .7s ease}"
-  + ".sub{font-size:.62em;margin-top:.25em;color:" + t.muted.to-hex() + "}"
-  + ".ft{margin-top:auto;padding-top:.5em;font-size:.62em;line-height:1.35;"
-  + "color:" + t.muted.to-hex() + ";border-top:1px solid "
-  + t.border.to-hex() + "}"
+  + ".sub{font-size:.74em;color:" + t.muted.to-hex() + "}"
   + "</style>"
   + "<div class='b'>"
-  + "<div class='hd'><span class='t'>on-call board</span>"
-  + "<span class='t' style='opacity:.55'>fleet eu-west</span>"
+  + "<div class='hd'><span class='t'>On-call board</span>"
+  + "<span class='t' style='font-weight:400'>fleet eu-west</span>"
   + "<span class='clk' id='clk'>03:02</span></div>"
   + "<div class='r'><span class='d' id='d1'></span>"
   + "<span class='k'>canary traffic</span><span class='v' id='v1'>0 %</span></div>"
@@ -234,8 +237,6 @@
   // The callback to the slide before: the bar is a share, this line is the
   // forty-three minutes it is a share of.
   + "<div class='sub' id='sp'>16 of 43 minutes spent this month</div>"
-  + "<div class='ft' id='ft'>wave 2 of 6 finished: 6 of 18 machines "
-  + "on the new build</div>"
   + "</div>"
   + "<script>(function(){"
   + "var C={ok:'" + ok.to-hex() + "',warn:'" + warn.to-hex() + "',bad:'"
@@ -255,8 +256,7 @@
   + "if(j.burn!=null){q('v4').textContent=j.burn+' %';"
   + "q('b4').style.width=j.burn+'%';"
   + "q('b4').style.background=C[j.burnState]||C.ok}"
-  + "if(j.spent)q('sp').textContent=j.spent;"
-  + "if(j.note)q('ft').textContent=j.note}"
+  + "if(j.spent)q('sp').textContent=j.spent}"
   // Without this line the frame stays dark and silent: the runtime only marks
   // a frame live once it has said hello, and sends it nothing until then.
   + "var n=0,ruf=setInterval(function(){"
@@ -271,18 +271,18 @@
 // keys go over the wire in the shape the document's JavaScript wants them.
 #let board-state(
   clock: "", canary: "", canary-light: "ok", err: "", err-light: "ok",
-  lat: "", lat-light: "ok", burn: 0, burn-light: "ok", spent: "", note: "",
+  lat: "", lat-light: "ok", burn: 0, burn-light: "ok", spent: "",
 ) = (
   clock: clock, canary: canary, canaryState: canary-light,
   err: err, errState: err-light, lat: lat, latState: lat-light,
-  burn: burn, burnState: burn-light, spent: spent, note: note,
+  burn: burn, burnState: burn-light, spent: spent,
 )
 
 // One line of narration, timestamped like the board it stands next to.
 #let beat(time, body) = block(width: 100%, {
-  block(above: 0pt, below: 0.4em,
-        text(size: 0.68em, weight: "bold", fill: t.accent, tracking: 1pt, time))
-  block(above: 0pt, below: 0pt, text(size: 0.92em, body))
+  block(above: 0pt, below: 0.6em,
+        text(size: 1.7em, weight: "bold", fill: t.accent, time))
+  block(above: 0pt, below: 0pt, body)
 })
 
 // ───────────────────────────────────────────────────────────────────────────
@@ -292,8 +292,7 @@
 #presentation(
   title-slide(
     title: [Deploying to a Fleet at 3 a.m.],
-    subtitle: [Error budgets, one node at a time, and how to tell
-               it went well],
+    subtitle: [Error budgets, one node at a time, and a quiet night],
     author: [SRE Summit · Hall 2],
     date: [30 September 2026],
   ),
@@ -310,25 +309,21 @@
     // claims about one set of numbers, which is what `alternatives` is for.
     #alternatives(
       block(width: 100%, {
-        traffic(778pt, 235pt)
-        v(0.55em)
-        text(size: 0.85em)[Requests per second across one weekday. Between
-          02:00 and 05:00 this service runs at a seventh of its peak. That is
-          a measurement, and it is the only reason anyone is awake.]
+        traffic(778pt, 256pt)
+        v(0.5em)
+        [Between 02:00 and 05:00 this service runs at *a seventh of its peak*.]
       }),
       block(width: 100%, {
-        traffic(778pt, 235pt, window: true)
-        v(0.55em)
-        text(size: 0.85em)[So the window sits on the trough. Three hours,
-          every night. When the curve moves, the window moves with it. Nobody
-          negotiates it with a calendar.]
+        traffic(778pt, 256pt, window: true)
+        v(0.5em)
+        [So we work in the trough. When the curve moves, *the window moves with
+          it*.]
       }),
       block(width: 100%, {
-        traffic(778pt, 235pt, window: true, split: true)
-        v(0.55em)
-        text(size: 0.85em)[But the trough is not empty, it is *different*.
-          At 03:00, eleven of the thirteen remaining points are customers'
-          batch jobs. The work nobody watches until morning.]
+        traffic(778pt, 256pt, window: true, split: true)
+        v(0.5em)
+        [At 03:00 traffic is at 13 % of the peak, and *11 of those 13* are
+          customers' batch jobs.]
       }),
       start: 1, enter: "fade",
     )
@@ -352,10 +347,10 @@
     ]
     #v(0.2em)
     #stagger(
-      [An SLO is a promise about a *window*, not about a request. Nothing is
-       promised about the next call anyone makes.],
-      [Whatever the promise leaves over is the budget. It belongs to whoever
-       ships. It is the licence to change a running system.],
+      [The SLO promises something about a *window*, not about the next request.],
+      callout(title: [What the promise leaves over is the budget])[
+        It belongs to whoever ships.
+      ],
       // `start: 2`, not `auto`: the morph above stands from step one without
       // moving the step cursor, so `auto` would put the first line beside the
       // formula instead of after it.
@@ -379,13 +374,13 @@
       ]
     ]
     #v(0.2em)
-    #anim(at: 2)[Three nines over a month is *43 minutes and 12 seconds*. That
-      is not a target to beat. It is a quantity to spend.]
-    #v(0.5em)
+    // The one number of the deck, so it is set like one.
+    #anim(at: 2, block(width: 100%, align(center)[
+      #text(size: 2.6em, weight: "bold")[43 min 12 s] #h(0.5em) a month, to *spend*
+    ]))
+    #v(0.3em)
     #anim(at: 3, callout(title: [The part that surprises people])[
-      A month that ends with the budget untouched is not a good month. It
-      means the fleet was left alone, and everything that was not shipped is
-      still waiting, in a bigger batch, for a riskier night.
+      An untouched budget is not a good month. The changes are still waiting.
     ])
   ],
 
@@ -394,30 +389,36 @@
     note: [Three minutes of watching per node is the number people argue
            about. It is deliberately longer than the health check.],
   )[
-    Eighteen machines, and every one of them goes through the same three moves.
-
-    #v(0.7em)
-
     // Three steps in sequence, so the audience walks the loop once with the
     // speaker instead of reading all of it while the first sentence is still
     // being said.
+    //
+    // One zone of six in every card, and only the third machine changes. It is
+    // the same drawing the next slide uses three rows of.
+    #let zone(third) = block(above: 0.2em, below: 0.7em, grid(
+      columns: (1fr,) * 6, column-gutter: 5pt,
+      ..range(6).map(i => block(width: 100%, height: 44pt, radius: 3pt,
+        ..if i == 2 { third } else { (fill: t.border, stroke: 2pt + t.border) }))))
     #tiles(
+      at: 1,
       card(number: 1, title: [Drain])[
-        Out of the load balancer, then left to finish what it holds.
+        #zone((fill: none, stroke: (paint: warn, thickness: 2pt, dash: "dashed")))
+        Out of the load balancer.
       ],
       card(number: 2, title: [Swap])[
-        New image, new process. The old one stays on disk.
+        #zone((fill: warn, stroke: 2pt + warn))
+        New image, new process.
       ],
       card(number: 3, title: [Return])[
-        Back in after three green checks, then three quiet minutes.
+        #zone((fill: ok, stroke: 2pt + ok))
+        Back after three green checks.
       ],
     )
 
-    #v(0.9em)
+    #v(0.5em)
 
     #anim(callout(title: [The rule everything else hangs on])[
-      Never two nodes of one failure domain at a time. Break that rule and the
-      rollout *is* the outage.
+      Never two nodes of one failure domain at a time.
     ], enter: "rise")
     #v(1fr)
   ],
@@ -427,58 +428,57 @@
     note: [The number to say out loud is six waves: eighteen machines, three
            at a time, a little under two hours.],
   )[
-    #v(0.7fr)
     // Same three machines out of service, arranged two ways. The picture is
     // the argument. "Three at once" is not the dangerous part, "three in one
     // place" is, and a still image could only make one of the two claims.
     #align(center, alternatives(
       block(width: 100%, {
         align(center, fleet(((0, 1, 2), (), ())))
-        v(0.7em)
-        align(center, text(size: 0.85em)[Three at once, all in one zone.
-          1a is down to half its capacity, and the next single fault there
-          takes the whole zone with it.])
+        v(0.8em)
+        align(center)[Three at once, *in one zone*: half of it is gone.]
       }),
       block(width: 100%, {
         align(center, fleet(((0,), (2,), (4,))))
-        v(0.7em)
-        align(center, text(size: 0.85em)[Three at once, one per zone. The same
-          three machines, the same six waves, and no zone ever drops below
-          five of six.])
+        v(0.8em)
+        align(center)[Three at once, *one per zone*: five of six stay up
+          everywhere.]
       }),
       start: 1, enter: "fade", align: top + left,
     ))
-    #v(1fr)
   ],
 
   section([The canary]),
 
   slide(
-    title: [One percent, and nine minutes to read it],
+    title: [One percent, nine minutes],
     note: [Nine minutes is not a round number by accident. It is where the
            error-rate sample stops being noise at this traffic level.],
   )[
-    One machine is given one percent of live traffic on the new build: one
-    percent, not one eighteenth. Nothing else about the system changes.
-
-    #v(0.6em)
-
-    // Three signals, one at a time: each of them needs a sentence from the
-    // speaker, and revealing all three at once means the room reads ahead.
-    #stagger(
-      [*Error rate*: measured against the same five minutes on the old build,
-       never against zero.],
-      [*p99 latency.* Long before the median moves, the tail shows a bad
-       build first.],
-      [*Budget burn rate.* Not how much is gone. How fast it is going
-       right now.],
+    // Two numbers and three signals. The numbers are in the title and stand
+    // there large from the start; each signal needs a sentence from the speaker,
+    // and revealing all three at once means the room reads ahead.
+    #let figure-of(big, small) = stack(spacing: 11pt,
+      text(size: 2.7em, weight: "bold", fill: t.accent, top-edge: "cap-height",
+           bottom-edge: "baseline", big),
+      text(fill: t.muted, small))
+    #let more(body) = text(size: 0.88em, fill: t.muted, body)
+    #side-by-side(
+      split: (auto, 1fr), gutter: 64pt,
+      stack(spacing: 30pt,
+        figure-of([1 %], [of live traffic]),
+        figure-of([9 min], [of evidence])),
+      stagger(
+        spacing: 1.3em,
+        [*Error rate*\ #more[against the old build]],
+        [*p99 latency*\ #more[the tail moves first]],
+        [*Budget burn rate*\ #more[how fast, not how much]],
+      ),
     )
 
-    #v(0.6em)
+    #v(0.3em)
 
     #anim(callout(title: [Why nine minutes])[
-      Under nine, the sample is noise. Over fifteen, a bad build has reached
-      enough people that the budget, not the canary, decides what happens next.
+      Less is noise. More reaches too many people.
     ])
   ],
 
@@ -491,61 +491,50 @@
            moment at the red step. People read it, and the point of the whole
            talk is that a machine noticed this before a human did.],
   )[
-    #v(0.5fr)
     #side-by-side(
-      split: (1.2fr, 1fr), gutter: 20pt,
+      split: (490pt, 1fr), gutter: 24pt,
       // The frame is named, and `bridge-job` sends it one dictionary per step
       // below. That is the reason this board is here rather than a screenshot:
       // it changes while the story is told, in the same rhythm as the words.
       embed(
         html: board-html,
-        width: 100%, height: 272pt,
+        width: 100%, height: 326pt,
         bridge: "board",
         label: [On-call status board],
         // Paper can show a sequence where a screen can only show one moment,
         // so the stand-in is the whole run rather than a photograph of one
         // step of it. `label` names the frame for anyone reading the source.
         fallback: {
-          set text(size: 0.62em)
           // `fallback-box` centres what it is given; the table wants its own
           // alignment back.
           set align(left)
+          set text(size: 20pt)
           let row(colour, ..cells) = cells.pos().map(c => text(fill: colour, c))
-          block(width: 100%, inset: 12pt, radius: 5pt, fill: t.surface,
-                stroke: 0.7pt + t.border, {
-            block(above: 0pt, below: 10pt, text(fill: t.muted, tracking: 1pt,
-                  upper[on-call board · fleet eu-west]))
-            grid(
-              columns: (auto, 1fr, 1fr, 1fr, 1fr),
-              column-gutter: 9pt, row-gutter: 7pt,
-              align: (left, right, right, right, right),
-              ..row(t.muted, [], [canary], [errors], [p99], [budget]),
-              ..row(t.ink, [03:02], [0 %], [0.02 %], [184 ms], [38 %]),
-              ..row(t.ink, [03:07], [1 %], [0.03 %], [191 ms], [38 %]),
-              ..row(bad, [03:11], [1 %], [0.90 %], [612 ms], [51 %]),
-              ..row(t.ink, [03:12], [0 %], [0.02 %], [186 ms], [51 %]),
-              ..row(t.ink, [03:40], [1 %], [0.02 %], [188 ms], [51 %]),
-            )
-          })
+          table(
+            columns: (auto, 1fr, 1fr, 1fr, 1fr),
+            align: (left, right, right, right, right),
+            inset: (x: 10pt, y: 14pt),
+            table.header([], [canary], [errors], [p99], [budget]),
+            [03:02], [0 %], [0.02 %], [184 ms], [38 %],
+            [03:07], [1 %], [0.03 %], [191 ms], [38 %],
+            ..row(bad.lighten(25%), [*03:11*], [*1 %*], [*0.90 %*], [*612 ms*], [*51 %*]),
+            [03:12], [0 %], [0.02 %], [186 ms], [51 %],
+            [03:40], [1 %], [0.02 %], [188 ms], [51 %],
+          )
         },
       ),
       // The narration replaces itself rather than piling up: the board shows
       // one moment, and so should the sentence beside it.
       alternatives(
-        beat[03:02][Two waves are done. Six machines carry the new build and
-                    nothing on this board has moved all night.],
-        beat[03:07][The canary opens. One percent of requests, and nine
-                    minutes of evidence to gather.],
-        beat[03:11][Four minutes in: errors at forty-five times baseline, the
-                    tail past 600 ms. The budget starts burning.],
-        beat[03:12][Closed. One node reverted, thirteen percent of the month
-                    spent in four minutes, and nobody was called.],
-        beat[03:40][Second attempt, holding for twenty-eight minutes. Now the
-                    rest of the fleet may follow.],
-        start: 1, enter: "fade", align: horizon + left,
+        beat[03:02][Two waves are done. Six machines run the new build.],
+        beat[03:07][The canary opens: one percent of requests.],
+        beat[03:11][Errors at 45 times the usual rate. The budget burns.],
+        beat[03:12][Closed. One node reverted, and nobody was called.],
+        beat[03:40][Second attempt, holding for 28 minutes. The rest may
+                    follow.],
+        start: 1, enter: "fade", align: top + left,
       ),
     )
-    #v(1fr)
 
     // One job per step, each carrying the *whole* state of the board. Written
     // that way on purpose: paging backwards replays the run from step one, so
@@ -555,14 +544,12 @@
       clock: "03:02", canary: "0 %", canary-light: "off",
       err: "0.02 %", lat: "184 ms", burn: 38,
       spent: "16 of 43 minutes spent this month",
-      note: "wave 2 of 6 finished: 6 of 18 machines on the new build",
     ), at: "1")
 
     #bridge-job("board", board-state(
       clock: "03:07", canary: "1 %",
       err: "0.03 %", lat: "191 ms", burn: 38,
       spent: "16 of 43 minutes spent this month",
-      note: "canary open: 9 minutes of evidence needed before wave 3",
     ), at: "2")
 
     #bridge-job("board", board-state(
@@ -570,21 +557,18 @@
       err: "0.90 %", err-light: "bad", lat: "612 ms", lat-light: "bad",
       burn: 51, burn-light: "bad",
       spent: "22 of 43 minutes spent this month",
-      note: "error rate 45× baseline, budget burning at 14× the monthly rate",
     ), at: "3")
 
     #bridge-job("board", board-state(
       clock: "03:12", canary: "0 %", canary-light: "off",
       err: "0.02 %", lat: "186 ms", burn: 51, burn-light: "warn",
       spent: "22 of 43 minutes spent this month",
-      note: "canary closed, one node reverted: 13 % of the month in 4 minutes",
     ), at: "4")
 
     #bridge-job("board", board-state(
       clock: "03:40", canary: "1 %",
       err: "0.02 %", lat: "188 ms", burn: 51, burn-light: "warn",
       spent: "22 of 43 minutes spent this month",
-      note: "second attempt holding for 28 minutes, wave 3 resumes at 03:45",
     ), at: "5")
   ],
 
@@ -593,28 +577,26 @@
     note: [Point at the ticks, not at the curve. Eighteen machines were
            replaced under a line that does not react.],
   )[
-    #night-graph(778pt, 200pt)
+    #night-graph(778pt, 184pt)
 
-    #v(0.5em)
+    #v(0.2em)
 
     // A quiet slide on purpose, between the busiest one in the deck and the
     // close. One reveal, because the callout is an interpretation of the
     // picture and should not be read before the picture is.
-    #text(size: 0.85em)[Each tick is one machine out and back: six waves of
-      three, inside the shaded hours.]
+    Each tick is one machine, out and back.
 
-    #v(0.6em)
+    #v(0.2em)
 
     #anim(at: 2, callout(title: [What was delivered])[
-      Nothing in this line. The rollout is invisible in the only signal the
-      customer has.
+      A rollout the customer cannot see.
     ])
     #v(1fr)
   ],
 
   slide(title: none)[
     #v(1fr)
-    #statement(size: 1.4em, color: t.accent)[
+    #statement(size: 1.6em, color: t.accent)[
       A good night is one you recognise only by what is missing.
     ]
     #v(0.6em)

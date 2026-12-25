@@ -1,12 +1,13 @@
 // Appearing, moving and staggering.
 
+#import "zustand.typ": theme-state
 #import "internal.typ": (auto-morph-nr, cue-basis, deck-info, nackt,
                         papier-modus, papier-schritt,
                         drift-ausweg, drift-modus,
                         drift-satz, drift-toleranz, durchsichtig,
                         fit-pruefen, fit-verbot, ist-html, im-deck, im-szene,
                         kamera-index, kamera-liste, kurve,
-                        leerer-titel, max-step,
+                        leerer-titel, listennummern, max-step,
                         name-of, offenes-ende, pin-index, pin-index-buch,
                         pin-marker, plain-text, platz-pruefen, selector, step-cursor,
                         stagger-gruppen, szene-gruppen, track,
@@ -647,22 +648,19 @@
   punkte
 }
 
-/// Nummer und Muster je Punkt, wie Typst selbst zählt: `5.` setzt die Zahl,
-/// ein `+` zählt weiter. Nur im Kontext, wegen `set enum(..)`.
-#let listennummern(rumpf, punkte) = {
-  let art = rumpf.at("numbering", default: enum.numbering)
-  let start = rumpf.at("start", default: enum.start)
-  // `reversed` zählt abwärts, ohne Startwert von der Anzahl der Punkte an.
-  let schritt = if rumpf.at("reversed", default: enum.reversed) { -1 } else { 1 }
-  let nr = if start != auto { start - schritt }
-           else if schritt == -1 { punkte.len() + 1 } else { 0 }
-  let out = ()
-  for p in punkte {
-    let eigene = if p.func() == enum.item { p.at("number", default: auto) } else { auto }
-    nr = if eigene == auto or eigene == none { nr + schritt } else { eigene }
-    out.push((nr: nr, art: art))
-  }
-  out
+/// Gestaltet das Theme Listen selbst (`setup`)? Nur im Kontext.
+#let listen-gestaltet() = theme-state.get().at("setup", default: none) != none
+
+/// Der Abstand zwischen zwei Punkten eines `stagger` oder `cue`.
+///
+/// `auto` nimmt unter einem Theme mit `setup`, was für Listen gilt, damit
+/// aufgedeckte Punkte so weit auseinanderstehen wie eine gewöhnliche Liste. Ohne
+/// `setup` bleibt es bei 0.65em. Nur im Kontext.
+#let punkt-abstand(spacing, nummeriert) = {
+  if spacing != auto { return spacing }
+  if not listen-gestaltet() { return 0.65em }
+  let g = if nummeriert { enum.spacing } else { list.spacing }
+  if g == auto { par.leading } else { g }
 }
 
 /// Reveal one after another: a list or several blocks.
@@ -718,7 +716,9 @@
 ///
 /// Set, the list keeps its reading order: a point not yet named holds its
 /// place, so nothing jumps when it arrives later.
-#let cue(name, ..items, start: auto, spacing: 0.65em, nr: auto) = context {
+#let cue(name, ..items, start: auto, spacing: auto, nr: auto) = [#context {
+  // Die Marke unten liest `seiten-lage` in `theme.typ`: Schichten einer Gruppe
+  // darf niemand zusätzlich messen, das kostet die Konvergenz.
   assert(type(name) in (str, label), message:
     "typstage: cue() wants a name as its first argument, so that "
     + "cue-layer() can point at the same group.")
@@ -845,10 +845,11 @@
     [#metadata((name: name, nr: erste + i)) <typstage-cue-punkt>]
   }
 
+  let luft = punkt-abstand(spacing, punkte.len() > 0 and punkte.first().func() == enum.item)
   for (i, b) in stuecke.enumerate() {
     // `spacing` gilt innerhalb eines Aufrufs. Zwischen zwei Aufrufen steht
     // nichts -- dort bestimmt das Layout, wo etwas hingehört.
-    if i > 0 { v(spacing, weak: true) }
+    if i > 0 { v(luft, weak: true) }
     block(anim-kern(
       if punkte.len() == 0 { b } else if punkte.at(i).func() == enum.item {
         enum(numbering: nummern.at(i).art, enum.item(nummern.at(i).nr, b))
@@ -888,7 +889,7 @@
       b + ((name): s + (erste: s.erste.slice(0, -1)))
     }
   })
-}
+} <typstage-cue>]
 
 /// Something that appears together with one point of an adaptive group.
 ///
@@ -972,7 +973,8 @@
 /// wave rather than as a sequence of keypresses.
 ///
 /// `dim` leaves the pieces already shown standing, dimmed, instead of at full
-/// strength. `spacing` is the gap between them, `enter`, `duration` and
+/// strength. `spacing` is the gap between them; on `auto` a list keeps the
+/// spacing the theme gives its lists. `enter`, `duration` and
 /// `easing` are handed on to every piece unchanged.
 ///
 /// `morph: true` lets each piece fly out of the one before it. Every piece
@@ -1000,7 +1002,7 @@
   duration: auto,
   easing: auto,
   stagger: 60,
-  spacing: 0.65em,
+  spacing: auto,
   dim: false,
   morph: false,
   name: none,
@@ -1183,16 +1185,26 @@
   } else {
 
   let numbered = punkte.at(0).func() == enum.item
-  let marks = if numbered {
-    listennummern(gegeben.first(), punkte).map(n => [#numbering(n.art, n.nr)])
+  let nummern = if numbered { listennummern(gegeben.first(), punkte) }
+  // Ein Theme mit eigenen Regeln für den Rumpf gestaltet auch Listen. Dann ist
+  // jedes Stück eine echte Liste aus einem Punkt, damit es aussieht wie derselbe
+  // Punkt ohne `stagger`.
+  let gestaltet = listen-gestaltet()
+  let marks = if gestaltet { () } else if numbered {
+    nummern.map(n => [#numbering(n.art, n.nr)])
   } else { punkte.map(_ => [•]) }
   // One shared column width so the texts line up.
-  let column = calc.max(..marks.map(m => measure(m).width.pt())) * 1pt
+  let column = calc.max(0, ..marks.map(m => measure(m).width.pt())) * 1pt
+  let luft = punkt-abstand(spacing, numbered)
 
   for (i, p) in punkte.enumerate() {
-    if i > 0 { v(spacing, weak: true) }
+    if i > 0 { v(luft, weak: true) }
     stueck(
-      grid(
+      if gestaltet {
+        if numbered {
+          enum(numbering: nummern.at(i).art, enum.item(nummern.at(i).nr, p.body))
+        } else { list(p.body) }
+      } else { grid(
         columns: (column, 1fr),
         column-gutter: 0.5em,
         // Vertical alignment stated explicitly: an `auto` alignment would
@@ -1207,7 +1219,7 @@
         // marks stood on the right and the lines still ran from the left.
         align: (end + top, std.start + top),
         marks.at(i), p.body,
-      ),
+      ) },
       i,
       boden: 2, after: ruhe, offen: not dim, dim-freiwillig: dim,
       enter: enter, duration: duration, easing: takt, delay: i * stagger,

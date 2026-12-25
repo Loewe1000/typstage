@@ -11,11 +11,11 @@
 // der Laufzeit (`tbMarkdown`) für den Browser. Wer eine Regel ändert, ändert
 // beide. Nichts davon geht durch `eval`.
 
-#import "internal.typ": (ergaenzung-stand, ist-html, name-of, nackt, track,
+#import "internal.typ": (ergaenzung-stand, ganze-schriften, ist-html, name-of, nackt, track,
                         umgebungs-block)
 #import "notes.typ": loesung-merken
 #import "surface.typ": flaechen-eintragen
-#import "themes.typ": theme-state
+#import "zustand.typ": theme-state
 
 // ── Markdown für Papier ─────────────────────────────────────────────────────
 
@@ -227,11 +227,11 @@
 // ── Schrift und Farbe für den Browser ───────────────────────────────────────
 
 // `text.font` ist mal eine Zeichenkette, mal eine Liste, und ein Eintrag der
-// Liste mal ein Wörterbuch (`(name: .., covers: ..)`). Der Browser bekommt die
-// Namen als Stapel; gemalt wird mit dem, was auf dem Rechner installiert ist.
+// Liste mal ein Wörterbuch (`(name: .., covers: ..)`), siehe
+// `ganze-schriften`. Der Browser bekommt die Namen als Stapel; gemalt wird mit
+// dem, was auf dem Rechner installiert ist.
 #let schriftstapel(f) = {
-  let namen = (if type(f) == array { f } else { (f,) })
-    .map(e => if type(e) == dictionary { e.name } else { e })
+  let namen = ganze-schriften(f)
   // Typsts eingebaute Schriften sind selten installiert. Dann soll wenigstens
   // die Art stimmen.
   let erste = lower(namen.first(default: ""))
@@ -240,6 +240,17 @@
              or "computer modern" in erste) { "serif" }
     else { "sans-serif" }
   (namen.map(n => "\"" + n.replace("\"", "") + "\"") + (art,)).join(",")
+}
+
+/// Die Schriftstärke für den Browser als Zahl, oder `none` bei der gewöhnlichen.
+/// Ein Theme darf seinen Rumpf kräftiger setzen (`klar` nimmt 500); ohne die
+/// Angabe stünde das Feld im Browser dünner und schmaler als auf Papier.
+#let gewicht-zahl(w) = {
+  let zahl = if type(w) == int { w } else {
+    (thin: 100, extralight: 200, light: 300, regular: 400, medium: 500,
+     semibold: 600, bold: 700, extrabold: 800, black: 900).at(w)
+  }
+  if zahl == 400 { none } else { zahl }
 }
 
 // ── Das Feld ────────────────────────────────────────────────────────────────
@@ -356,7 +367,7 @@
           let zweite = alt-font != none and e.at("f", default: 0) in (1, true)
           let stufe = e.at("z", default: 0)
           let stufe = if type(stufe) == int { calc.clamp(stufe, -6, 10) } else { 0 }
-          set text(font: if zweite { alt-font } else { schrift }, fill: farbe)
+          set text(font: ganze-schriften(if zweite { alt-font } else { schrift }), fill: farbe)
           tb-eingepasst(name, if t == none { default } else { t },
                         groesse * calc.pow(1.1, stufe), rand)
         }
@@ -370,6 +381,7 @@
       "tb-inset": calc.round(rand.pt(), digits: 2),
       "tb-font": schriftstapel(schrift),
       "tb-alt": if alt-font == none { none } else { schriftstapel(alt-font) },
+      "tb-weight": gewicht-zahl(text.weight),
       "tb-color": hex,
       "tb-radius": calc.round(radius.to-absolute().pt(), digits: 2),
       enter: enter,

@@ -26,7 +26,7 @@ import os, re, shutil, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 
 WURZEL = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-KOPF = '#import "@preview/typstage:0.6.0": *\n'
+KOPF = '#import "@preview/typstage:0.7.0": *\n'
 SHOW = '#show: presentation.with(handout: "handzettel" in sys.inputs)\n'
 fehler, zahl = [], 0
 
@@ -42,7 +42,7 @@ tmp = tempfile.mkdtemp(prefix="typstage-notiz-")
 pk = os.path.join(tmp, "pk")
 for raum in ("schule", "preview"):
     os.makedirs(os.path.join(pk, raum, "typstage"))
-    os.symlink(WURZEL, os.path.join(pk, raum, "typstage", "0.6.0"))
+    os.symlink(WURZEL, os.path.join(pk, raum, "typstage", "0.7.0"))
 laufnr = 0
 
 

@@ -6,8 +6,8 @@
 // overview.
 
 #import "config.typ": ohne-kommentare
-#import "internal.typ": ist-html, name-of
-#import "themes.typ": theme-state
+#import "internal.typ": ganze-schriften, ist-html, name-of
+#import "zustand.typ": theme-state
 #import "media.typ": embed
 #import "bridge.typ": bridge-job
 
@@ -342,7 +342,7 @@
   for k in still.keys() { assert(k in ("camera", "view", "visible", "pose"), message:
     "typstage: the `still` of a model knows `camera`, `view`, `visible` and `pose`, not `" + k + "`.") }
 
-  let familien = if type(schrift) == str { (schrift,) } else { schrift.map(f => if type(f) == dictionary { f.name } else { f }) }
+  let familien = ganze-schriften(schrift)
   let stapel = (familien.map(f => "'" + f + "'") + ("system-ui", "sans-serif")).join(",")
   let dokument = ("<!doctype html><meta charset=\"utf-8\"><style>" + css
     + "html,body{overflow:hidden;margin:0}body{position:absolute;inset:0;background:" + hex(grund) + "}"

@@ -28,7 +28,7 @@
 ///
 /// `strong` is the one role a palette cannot settle on its own. In
 /// `themes.default` and `themes.editorial` it is a *ground* that carries light
-/// text; in `themes.lesson` and `themes.plain` it is the color of the heading
+/// text; in `themes.lesson` and `themes.legacy.plain` it is the color of the heading
 /// *on* the paper. No single color does both once the paper turns dark, so
 /// every place that sets `strong`, or `paper`, as text asks here instead of
 /// naming a color outright.
@@ -160,8 +160,19 @@
 /// because content does not know `display`. The first attempt only fixed
 /// this one line here and overlooked the other two places; that is why
 /// the conversion now lives in a single place.
+///
+/// Und ein Datum wie `[12. Januar 2027]` ist für Typst keine Zeile, sondern
+/// ein Listenpunkt mit der Nummer 12: eine Zahl mit Punkt am Anfang eines
+/// Inhalts beginnt eine Aufzählung. Als Block gesetzt, brach er hinter dem
+/// Autor um und stand eingerückt. Hier wird er wieder zu dem, was dasteht.
 #let datum(d) = if type(d) == datetime {
   d.display("[day].[month].[year]")
+} else if type(d) != content { d } else if d.func() == enum.item {
+  let n = d.at("number", default: auto)
+  if type(n) == int [#n. #d.body] else { d.body }
+} else if d.has("children") {
+  // Auch mit Leerraum oder weiterem Text um den Punkt herum.
+  d.children.map(datum).join()
 } else { d }
 
 /// The line with author and date, as it stands under every title slide.
@@ -249,214 +260,6 @@
   }))
 }
 
-// ── lesson ─────────────────────────────────────────────────────────────────
-
-/// Centered and large, with an accent band across the full width.
-#let lesson-title-slide(t, s, geo) = {
-  let k = geo.scale
-  let m = margins(geo)
-  grund(t.paper, "title")
-  place(top + left, {
-    set rect(fill: t.accent, stroke: none)
-    [#rect(width: 100%, height: 12pt * k) <ts-title-slide-band>]
-  })
-  place(center + horizon, dy: -10pt * k, block(width: geo.width - 2 * m.left, eingepasst(
-    geo.height - 2 * titel-fuss(geo), geo.width - 2 * m.left, f => {
-    set align(center)
-    stapel(
-      text(..font-args(t.title-font), size: 38pt * k * f, weight: "bold",
-           fill: lesbar(t.paper, t.strong, t.ink),
-           [#s.title <ts-title-slide-title>]),
-      14pt * k,
-      zierlinie(130pt * k, 3pt * k, t.accent, "title"),
-      14pt * k,
-      text(size: 18pt * k, fill: t.muted, [#s.subtitle <ts-title-slide-subtitle>]),
-    )
-  })))
-  place(bottom + center, dy: -m.bottom, by-line(t, s, k))
-}
-
-/// Tinted background, wide accent bar along the start edge.
-#let lesson-section(t, s, geo) = {
-  let k = geo.scale
-  let m = margins(geo)
-  let balken = 16pt * k
-  // The tinted ground of the section slide. Lightened on a light palette,
-  // darkened on a dark one, the same switch `card` and `callout` make: an
-  // accent lightened by 88 percent is nearly white, and a full-bleed white
-  // section slide in the middle of a dark deck is a flash, not a pause.
-  grund(if t.inverted { t.accent.darken(72%) } else { t.accent.lighten(88%) },
-        "section")
-  am-anfang(top, none, {
-    set rect(fill: t.accent, stroke: none)
-    [#rect(width: balken, height: 100%) <ts-section-slide-bar>]
-  })
-  let d = s.at("depth", default: 1)
-  let eltern = s.at("parents", default: ())
-  let boden = if t.inverted { t.accent.darken(72%) } else { t.accent.lighten(88%) }
-  am-anfang(horizon, m, dx: balken,
-    block(width: geo.width - 2 * m.left - balken, {
-      let titel = text(..font-args(t.title-font),
-           size: ebenen-groesse(32pt, d, k), weight: "bold",
-           fill: lesbar(boden, t.strong, t.ink),
-           [#s.title <ts-section-slide-title>])
-      // At depth 1 the title stands as bare as before. No `block` around it:
-      // in the PDF that changes nothing, but in the HTML it adds a group and
-      // fourteen bytes, and the deck of yesterday is then no longer the deck
-      // of today.
-      if eltern.len() == 0 { titel } else {
-        stapel(ebenen-pfad(eltern, boden, t, k, t.strong, t.ink), 8pt * k, titel)
-      }
-    }))
-}
-
-// ── night ──────────────────────────────────────────────────────────────────
-
-/// Everything in the middle, nothing at the edge: in a dark room you only
-/// see the bright spots anyway.
-#let night-title-slide(t, s, geo) = {
-  let k = geo.scale
-  let m = margins(geo)
-  grund(t.paper, "title")
-  place(center + horizon, block(width: geo.width * 0.74, eingepasst(
-    geo.height - 2 * titel-fuss(geo), geo.width * 0.74, f => {
-    set align(center)
-    stapel(
-      text(..font-args(t.title-font), size: 40pt * k * f, weight: "bold",
-           fill: t.ink, [#s.title <ts-title-slide-title>]),
-      16pt * k,
-      zierlinie(90pt * k, 2pt * k, t.accent, "title"),
-      16pt * k,
-      text(size: 17pt * k, fill: t.muted, [#s.subtitle <ts-title-slide-subtitle>]),
-    )
-  })))
-  place(bottom + center, dy: -m.bottom, by-line(t, s, k))
-}
-
-/// Two accent lines, with the title in the accent color between them.
-#let night-section(t, s, geo) = {
-  let k = geo.scale
-  let d = s.at("depth", default: 1)
-  let eltern = s.at("parents", default: ())
-  grund(t.paper, "section")
-  place(center + horizon, block(width: geo.width * 0.56, {
-    set align(center)
-    let teile = (
-      zierlinie(100%, 1pt * k, t.accent, "section"),
-      18pt * k,
-      text(..font-args(t.title-font), size: ebenen-groesse(30pt, d, k),
-           weight: "bold", fill: t.accent, [#s.title <ts-section-slide-title>]),
-      18pt * k,
-      zierlinie(100%, 1pt * k, t.accent, "section"),
-    )
-    if eltern.len() > 0 {
-      teile = (ebenen-pfad(eltern, t.paper, t, k, t.accent, t.ink), 14pt * k) + teile
-    }
-    stapel(..teile)
-  }))
-}
-
-// ── plain ──────────────────────────────────────────────────────────────────
-
-/// Only text, at the start edge, far down. No stroke, no surface, no color.
-#let plain-title-slide(t, s, geo) = {
-  let k = geo.scale
-  let m = margins(geo)
-  grund(t.paper, "title")
-  am-anfang(top, m, dy: geo.height * 0.42, block(width: geo.width * 0.7, eingepasst(
-    geo.height - geo.height * 0.42 - titel-fuss(geo), geo.width * 0.7, f => {
-    stapel(
-      text(..font-args(t.title-font), size: 30pt * k * f,
-           fill: lesbar(t.paper, t.strong, t.ink),
-           tracking: 0.3pt * k, [#s.title <ts-title-slide-title>]),
-      12pt * k,
-      text(size: 15pt * k, fill: t.muted, [#s.subtitle <ts-title-slide-subtitle>]),
-    )
-  })))
-  am-anfang(bottom, m, dy: -m.bottom,
-    text(size: 10pt * k, fill: t.muted, [#{
-      s.author
-      if s.date != none [ · #datum(s.date) ]
-    } <ts-title-slide-byline>]))
-}
-
-/// The title sits where the slide title would otherwise stand, just at
-/// half height.
-#let plain-section(t, s, geo) = {
-  let k = geo.scale
-  let m = margins(geo)
-  let d = s.at("depth", default: 1)
-  let eltern = s.at("parents", default: ())
-  grund(t.paper, "section")
-  am-anfang(horizon, m, block(width: geo.width * 0.7, {
-    let teile = (
-      text(..font-args(t.title-font), size: ebenen-groesse(26pt, d, k),
-           fill: lesbar(t.paper, t.strong, t.ink),
-           tracking: 0.3pt * k, [#s.title <ts-section-slide-title>]),
-      11pt * k,
-      zierlinie(40pt * k, 0.8pt * k, t.muted, "section"),
-    )
-    if eltern.len() > 0 {
-      teile = (ebenen-pfad(eltern, t.paper, t, k, t.strong, t.ink), 9pt * k) + teile
-    }
-    stapel(..teile)
-  }))
-}
-
-// ── editorial ──────────────────────────────────────────────────────────────
-
-/// A title page: two hairlines, the title between them, the subtitle in
-/// italics below.
-#let editorial-title-slide(t, s, geo) = {
-  let k = geo.scale
-  let m = margins(geo)
-  grund(t.paper, "title")
-  place(center + horizon, dy: -8pt * k, block(width: geo.width * 0.68, eingepasst(
-    geo.height - 2 * titel-fuss(geo), geo.width * 0.68, f => {
-    set align(center)
-    stapel(
-      zierlinie(64pt * k, 0.9pt * k, t.accent, "title"),
-      18pt * k,
-      text(..font-args(t.title-font), size: 34pt * k * f,
-           fill: lesbar(t.paper, t.strong, t.ink),
-           tracking: 0.5pt * k, [#s.title <ts-title-slide-title>]),
-      12pt * k,
-      text(size: 16pt * k, style: "italic", fill: t.muted,
-           [#s.subtitle <ts-title-slide-subtitle>]),
-      20pt * k,
-      zierlinie(64pt * k, 0.9pt * k, t.accent, "title"),
-    )
-  })))
-  place(bottom + center, dy: -m.bottom,
-    text(size: 11pt * k, fill: t.muted, tracking: 1.4pt * k, [#upper({
-      s.author
-      if s.date != none [ · #datum(s.date) ]
-    }) <ts-title-slide-byline>]))
-}
-
-/// Full-bleed surface in the primary color, title in paper color on top.
-#let editorial-section(t, s, geo) = {
-  let k = geo.scale
-  let d = s.at("depth", default: 1)
-  let eltern = s.at("parents", default: ())
-  grund(t.strong, "section")
-  place(center + horizon, block(width: geo.width * 0.7, {
-    set align(center)
-    let teile = (
-      zierlinie(44pt * k, 0.9pt * k, t.accent, "section"),
-      20pt * k,
-      text(..font-args(t.title-font), size: ebenen-groesse(30pt, d, k),
-           fill: lesbar(t.strong, t.paper, t.ink, white),
-           tracking: 0.5pt * k, [#s.title <ts-section-slide-title>]),
-    )
-    if eltern.len() > 0 {
-      teile = (ebenen-pfad(eltern, t.strong, t, k, t.paper, t.ink, white),
-               16pt * k) + teile
-    }
-    stapel(..teile)
-  }))
-}
-
 
 // ═══════════════════════════════════════════════════════════════════════════
 //  The blueprint
@@ -523,6 +326,72 @@
 /// neither draws every level alike; nothing breaks, the hierarchy is simply
 /// not shown.
 ///
+/// Four optional keys shape what stands *inside* a slide. Left out, the body
+/// looks exactly as it does without them.
+///
+/// - `setup`, a function `(t, body) => content`, wraps every slide body in the theme's own
+///   `set` and `show` rules: list markers, numbering, tables, code. `t` is the
+///   theme in the colors of that slide.
+/// - `card` and `callout`, functions `(t, k) => content`, draw the two
+///   boxes. `k` carries `body`, `title` (both already labelled, `title` may be
+///   `none`), `color`, `own-color`, `fill`, `stroke`, `radius`, `inset`,
+///   `width` as given (`auto` where the deck said nothing), and for a card
+///   `number`, for a callout `kind` and `icon`. `color` is always resolved.
+///   `meaning` is what the box means where the deck said so, by `kind` or by
+///   the first word of its title: a kind from `callout-kinds`, `"task"` or
+///   `none`. `callout(title: [Achtung])` arrives with `"warning"`.
+/// - `body-position` says where a body stands that leaves room. A ratio shares
+///   the room out: `0%` at the top, `50%` in the middle, and a body that fills
+///   its room does not move; one that holds a `v(1fr)` only gets a little air
+///   under the head. A length is air below the title,
+///   the same on every slide and on one with a `v(1fr)` too, so all bodies begin
+///   on one line; where it gets tight, this air gives way first. With a length,
+///   a body with a `place` that is not anchored at the bottom stays at the top,
+///   because such coordinates count from the corner.
+///
+/// Further optional keys, each without effect unless a theme sets it. Lengths
+/// are measured on the default canvas and scale with the slide.
+///
+/// - `margin` is the margin of the slides, a length or a dictionary with the
+///   sides `presentation(margin: ..)` takes, for a theme whose drawing needs
+///   more room on one side: `(right: 44pt)`. A side it does not name keeps the
+///   usual 32pt. A `margin:` of the deck replaces it as a whole.
+/// - `lead`, a function `(t, body) => content`, sets a slide that holds nothing but one or two
+///   lines of running text, usually larger. What appears step by step does not
+///   count as running text.
+/// - `short-body` is the text size of a body that is one short sentence and
+///   nothing else, relative to `size`: the closing line of a talk. It counts
+///   characters where `lead` measures lines; a theme with `lead` ignores it.
+/// - `roomy` is a ratio of at least `100%`: the type size of a body that even
+///   then fills no more than about half the slide. A slide with a `place`, or
+///   with anything that resolves only during layout (a reveal, a gap), keeps its
+///   size.
+/// - `title-size-long` is the size of a title that does not fit on one line at
+///   `title-size`.
+/// - `title-inset` is for a theme whose `header` is a function: by how much
+///   narrower than the text area it sets the title, `0pt` for the full width.
+///   With it the package can measure a title of several lines, moves the body
+///   down and hands the header the extra height as `slide.title-extra`.
+/// - `side`, a dictionary `(width: .., gap: ..)`, sets the title in a column beside the body.
+///   Only with a `header` function, which learns from `slide.side` whether the
+///   title is in the column. Without it the header draws the title above, in
+///   `band-height`. That happens by itself where the title has a word too long
+///   for the column or more than three lines, where the body does not fit
+///   beside it, where a table would break more often, and on a slide with a
+///   `cue` group; `#title-above` does it
+///   by hand.
+/// - `back-fill` is the color of the link back to the contents on a section
+///   slide, a color or `p => ..`. `none` means the accent. `back-paper`, likewise,
+///   is a patch of color behind the link where the theme draws a pattern there.
+/// - `setup-notes`, a function `body => content`, wraps the footnotes at the bottom of a
+///   slide, which `setup` does not reach.
+/// - `foot-cover` set to `true` puts paper under the footer of a slide that has grown
+///   beyond its frame, so that in the browser the content disappears below the
+///   footer instead of running through it.
+/// - `derive-inverted` set to `true` asks `derive` once more on an inverted slide, with
+///   the colors turned around, for a theme that measures its colors against the
+///   paper.
+///
 /// Comments must NOT go into the parameter list: tidy splits it at the
 /// commas and expects a colon in every piece; the API reference breaks
 /// on that.
@@ -558,6 +427,22 @@
   subject-accent: false,
   derive: none,
   math-font: none,
+  setup: none,
+  card: none,
+  callout: none,
+  body-position: 0%,
+  lead: none,
+  short-body: 100%,
+  roomy: 100%,
+  title-size-long: none,
+  title-inset: none,
+  side: none,
+  back-fill: none,
+  back-paper: none,
+  setup-notes: none,
+  foot-cover: false,
+  derive-inverted: false,
+  margin: none,
 ) = {
   // A typo in one of these three would otherwise simply do nothing: the
   // footer would stay missing, and nobody would know why.
@@ -572,6 +457,40 @@
            + "or \"none\"")
   assert(box in ("bar", "label"),
          message: "typstage: theme(box: ..) is \"bar\" or \"label\"")
+  for (name, wert, form) in (("setup", setup, "(t, body)"), ("card", card, "(t, k)"),
+                             ("callout", callout, "(t, k)"), ("lead", lead, "(t, body)")) {
+    assert(wert == none or type(wert) == function, message: "typstage: theme("
+      + name + ": ..) is none or a function " + form + " => content")
+  }
+  assert((type(body-position) == ratio and body-position >= 0% and body-position <= 100%)
+           or type(body-position) == length,
+         message: "typstage: theme(body-position: ..) is a ratio from 0% (top, the "
+           + "default) to 100% (bottom), or a length such as 30pt below the title")
+  assert(type(roomy) == ratio and roomy >= 100%,
+         message: "typstage: theme(roomy: ..) is a ratio of at least 100%")
+  assert(type(short-body) == ratio and short-body > 0%,
+         message: "typstage: theme(short-body: ..) is a ratio of the text size, "
+           + "100% by default")
+  for (name, wert) in (("title-size-long", title-size-long), ("title-inset", title-inset)) {
+    assert(wert == none or type(wert) == length,
+           message: "typstage: theme(" + name + ": ..) is none or a length such as 26pt")
+  }
+  assert(margin == none or type(margin) in (length, dictionary),
+         message: "typstage: theme(margin: ..) is none, a length or a dictionary "
+           + "such as (right: 44pt)")
+  if type(margin) == dictionary {
+    // Prüft die Namen der Seiten, wie beim Rand des Decks.
+    let _ = margins((margin: margin))
+    assert(margin.values().all(l => type(l) == length),
+           message: "typstage: theme(margin: (..)) takes a length for every side")
+  }
+  assert(setup-notes == none or type(setup-notes) == function,
+         message: "typstage: theme(setup-notes: ..) is none or a function body => content")
+  assert(side == none or (type(side) == dictionary and side.keys().sorted() == ("gap", "width")),
+         message: "typstage: theme(side: ..) is none or (width: .., gap: ..)")
+  assert(side == none or type(header) == function,
+         message: "typstage: theme(side: ..) needs a header function that draws the "
+           + "title into the column")
   (
   paper: paper, ink: ink, strong: strong, accent: accent, muted: muted,
   surface: surface, border: border, inverted: inverted,
@@ -584,181 +503,13 @@
   title-slide: title-slide, section: section,
   class: class, subject-accent: subject-accent,
   derive: derive, math-font: math-font,
+  setup: setup, card: card, callout: callout, body-position: body-position,
+  lead: lead, short-body: short-body, roomy: roomy, title-size-long: title-size-long,
+  title-inset: title-inset, side: side, back-fill: back-fill,
+  back-paper: back-paper, setup-notes: setup-notes,
+  foot-cover: foot-cover, derive-inverted: derive-inverted, margin: margin,
   )
 }
-
-
-// ═══════════════════════════════════════════════════════════════════════════
-//  The five
-// ═══════════════════════════════════════════════════════════════════════════
-
-/// The bundled themes: `themes.default`, `themes.lesson`, `themes.night`,
-/// `themes.plain`, `themes.editorial`.
-///
-/// They are made for different occasions, not the same slide in five
-/// colors: the title sits sometimes in a bar, sometimes free, sometimes
-/// under a line; the progress indicator grows, or is missing
-/// entirely.
-#let themes = (
-  // The talk in a bright hall. The look typstage has always had, and the
-  // default: dark title bar, orange progress.
-  default: theme(),
-
-  // The classroom. Larger text, no bar: the title sits on the paper and
-  // is underlined by a bold stroke; below, a marker travels along its
-  // track, so the class can see how far into the lesson they are.
-  // Modeled on German maths textbooks. The colors were not chosen but
-  // measured from a sample page of "Fundamente der Mathematik" (Cornelsen,
-  // 10th grade): the vermilion of the headings and the note boxes, the
-  // cyan blue of the examples and the header line, plus the two tints.
-  // What carries meaning there is neither size nor boldness, but *color
-  // as meaning*: warm for "this you must know", cool for "this is what it
-  // looks like". That is why the heading here is smaller than before and
-  // the line beneath it a hairline instead of a bar.
-  lesson: theme(
-    paper: white,
-    ink: rgb("#16181c"),
-    // Slightly deeper than the measured #d8391a: on a screen a vermilion
-    // glows stronger than on paper.
-    strong: rgb("#c1361c"),
-    accent: rgb("#2b7fb8"),
-    muted: rgb("#767b84"),
-    // The tint of the note box. Measured it was #fdf0df; on a slide such
-    // a box covers many times the area it has in the book, and the same
-    // saturation quickly looks garish there. Hence lighter.
-    surface: rgb("#fdf6ee"),
-    border: rgb("#f0e2d2"),
-    font: ("Source Sans 3", "Source Sans Pro", "Open Sans", "DejaVu Sans"),
-    size: 20pt,
-    title-size: 24pt,
-    // Semibold instead of bold. The heading already stands in its own
-    // color and its own size; boldness would be a third signal for the
-    // same thing.
-    weight: 600,
-    // Written as the palette's `strong` rather than as the color itself. The
-    // value is the same one; said this way the heading follows into any
-    // palette instead of staying vermilion on a dark ground.
-    title-fill: p => lesbar(p.paper, p.strong, p.ink),
-    // No line under the title. In the book, the colored line belongs to
-    // the page's running header, not to the heading; placed underneath it
-    // turns two things into one in two colors. The heading carries its
-    // hierarchy in its color; it needs nothing more.
-    rule-size: 0pt,
-    head-gap: 26pt,
-    // Header instead of footer: slide number on the left, section on the
-    // right, a hairline underneath, exactly like the running header of a
-    // textbook page. That drops both at the bottom. The number already
-    // stands at the top, and the traveling progress stroke never
-    // explained anything the header does not say better: it names the
-    // chapter you are in, not merely the fraction.
-    header: "run",
-    // The hairline under the running header. Same value as the default, said
-    // out loud so it follows a palette.
-    rule-fill: p => p.accent,
-    footer: "none",
-    progress: "none",
-    box: "label",
-    title-slide: lesson-title-slide,
-    section: lesson-section,
-  ),
-
-  // The dimmed room. Deep background, light text, cool accent; the
-  // progress sits as a thin line along the top edge, where it does not
-  // dazzle.
-  night: theme(
-    paper: rgb("#0f1319"),
-    ink: rgb("#e6ebf2"),
-    strong: rgb("#2c3644"),
-    accent: rgb("#5ec8f2"),
-    muted: rgb("#8f9bab"),
-    surface: rgb("#1a212b"),
-    border: rgb("#2e3947"),
-    inverted: true,
-    font: ("Inter", "Helvetica Neue", "DejaVu Sans"),
-    size: 19pt,
-    title-size: 24pt,
-    header: "plain",
-    // The cyan carries the title on the deck's own dark ground, 9.77 to 1.
-    // On an inverted slide the ground becomes this palette's ink, and there
-    // the same cyan measures 1.59 to 1 -- the pairing the contrast report
-    // lists as night's failing one. So it is asked for rather than named, and
-    // on the dark ground the answer is still the cyan, byte for byte.
-    title-fill: p => lesbar(p.paper, p.accent, p.ink),
-    head-gap: 16pt,
-    footer: "number",
-    progress: "top",
-    title-slide: night-title-slide,
-    section: night-section,
-  ),
-
-  // As little as possible. White, black, one gray: no color, no surface,
-  // no progress. The title is small and leaves the body plenty of room;
-  // what you see is the content.
-  plain: theme(
-    paper: white,
-    ink: black,
-    strong: luma(12%),
-    accent: luma(12%),
-    muted: luma(55%),
-    surface: white,
-    border: luma(86%),
-    font: ("Helvetica Neue", "Arial", "DejaVu Sans"),
-    size: 18pt,
-    title-size: 17pt,
-    weight: "medium",
-    tracking: 0.8pt,
-    header: "plain",
-    // luma(30%) written as a step off the ink, because `black.lighten(30%)`
-    // *is* luma(30%) to the byte. On a dark palette the same expression walks
-    // the other way and lifts the title off the ground instead of sinking it.
-    title-fill: p => p.ink.lighten(30%),
-    head-gap: 34pt,
-    foot-gap: 20pt,
-    footer: "number",
-    progress: "none",
-    title-slide: plain-title-slide,
-    section: plain-section,
-  ),
-
-  // With character: laid paper, an old-style serif, hairlines. The title
-  // sits above a fine line, the page number centered under a second one:
-  // a book, not a slide.
-  editorial: theme(
-    paper: rgb("#f7f2e6"),
-    ink: rgb("#2a2622"),
-    strong: rgb("#7b2d26"),
-    accent: rgb("#b4894a"),
-    muted: rgb("#8a7f70"),
-    surface: rgb("#fffdf7"),
-    border: rgb("#ded2ba"),
-    font: ("Iowan Old Style", "Charter", "Libertinus Serif"),
-    title-font: ("Optima", "Palatino", "Libertinus Serif"),
-    // 20pt, not 18pt. Nominally, editorial was tied with plain as the
-    // smallest theme, but in reality it was the smallest by far: Iowan
-    // sets its x-height at 0.48 of the font size, Inter at 0.55. Measured
-    // on a rendered "x", that was 8.64pt against 10.44pt in night and
-    // 11.64pt in default, so a quarter smaller than the largest theme,
-    // even though the number next to it differed by only six points. At
-    // 20pt it is 9.60pt, the same as in lesson (9.72pt). The title grows
-    // along with it, otherwise its ratio to the body would fall from 1.33
-    // to 1.2.
-    size: 20pt,
-    title-size: 26pt,
-    weight: "regular",
-    tracking: 0.5pt,
-    header: "plain",
-    title-fill: p => lesbar(p.paper, p.strong, p.ink),
-    rule-size: 0.9pt,
-    rule-fill: p => p.border,
-    head-gap: 22pt,
-    foot-gap: 30pt,
-    footer: "center",
-    footer-rule: 0.7pt,
-    progress: "none",
-    title-slide: editorial-title-slide,
-    section: editorial-section,
-  ),
-)
 
 
 /// The theme with a palette laid over it, and optionally inverted.
@@ -782,12 +533,22 @@
   // `accent:`, `class:` und eine Palette sie mitnehmen; was die Palette
   // selbst nennt, bleibt ihres.
   let ableiten = t.at("derive", default: none)
-  if type(ableiten) == function {
-    for (name, wert) in ableiten(farben) {
-      if name not in p { farben.insert(name, wert) }
+  let abgeleitet(farben) = {
+    if type(ableiten) == function {
+      for (name, wert) in ableiten(farben) {
+        if name not in p { farben.insert(name, wert) }
+      }
     }
+    farben
   }
-  if invert { farben = invert-palette(farben) }
+  farben = abgeleitet(farben)
+  if invert {
+    farben = invert-palette(farben)
+    // Ein Theme, das seine Farben am Papier misst, muss sie am dunklen Grund
+    // neu messen. Nur auf Wunsch: Wer in `derive` eine helle Karte festlegt,
+    // bekäme sie sonst auf der dunklen Folie zurück.
+    if t.at("derive-inverted", default: false) { farben = abgeleitet(farben) }
+  }
   let aufloesen(v) = if type(v) == function { v(farben) } else { v }
   t + farben + (
     title-fill: aufloesen(t.title-fill),
@@ -795,15 +556,8 @@
     // it. Resolved here rather than in `theme()` so that it follows a palette
     // instead of freezing the accent the theme was built with.
     rule-fill: if t.rule-fill == none { farben.accent } else { aufloesen(t.rule-fill) },
+    // Bleibt `none` stehen, ist es beim Zeichnen der Akzent.
+    back-fill: aufloesen(t.at("back-fill", default: none)),
+    back-paper: aufloesen(t.at("back-paper", default: none)),
   )
 }
-
-
-/// The theme currently being set under.
-///
-/// `card` and `callout` sit *inside* the slide body and know nothing
-/// about the presentation on their own. Without this state, every card
-/// would have to be handed its colors; this way it fetches them itself.
-/// `presentation` writes it once, right at the start, and anyone using a
-/// card outside a presentation gets the default.
-#let theme-state = state("typstage-theme", mit-palette(themes.default, (:)))

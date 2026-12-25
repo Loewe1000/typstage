@@ -12,10 +12,13 @@
 //   A  small 81/87 = 93 %   large 192/263 = 73 %   all 273/350 = 78 %
 //   B  small 234/270 = 87 % large  55/80  = 69 %   all 289/350 = 83 %
 //
-// `themes.plain` is used as it comes. The talk is a table talk: the slides
-// carry few words and large numbers, and the design has nothing to add.
+// The deck stands in `themes.legacy.plain`, the barest of the looks from before
+// 0.7.0: white paper, black type, no colour of its own. The talk is a table
+// talk, and the design has nothing to add. Three entries are changed below, so
+// that the last row can read it: the type is larger, the title is bold, and a
+// box is a tinted field with its caption inside.
 
-#import "@preview/typstage:0.6.0": *
+#import "@preview/typstage:0.7.0": *
 
 // Two hues and a grey, fixed once here and handed to every helper below.
 // A colour in this deck always names "one of the two things being compared":
@@ -32,7 +35,7 @@
 // be wrapped in `anim` (`#pause` is not seen inside a table cell), and the
 // identical spec puts the numbers in the same place on both slides that carry
 // them. That is what makes the swap on the turning slide legible.
-#let cols = (215pt, 1fr, 1fr)
+#let cols = (200pt, 1fr, 1fr)
 
 // A percentage with a thin space before the sign. At 1.7em a full word space
 // pulls the sign off its number far enough that the pair stops reading as one
@@ -45,41 +48,54 @@
 // of "better" anywhere in the deck, and watching it change columns is the
 // whole point of the slide it was built for.
 #let rate(value, sub, colour, best: false) = align(center, block(
-  width: 168pt,
+  width: 230pt,
   radius: 5pt,
-  fill: if best { colour.lighten(90%) } else { none },
-  inset: (x: 6pt, y: 8pt),
+  fill: if best { colour.lighten(88%) } else { none },
+  inset: (x: 6pt, y: 11pt),
   align(center, {
-    set block(spacing: 3pt)
-    block(text(size: 1.7em, fill: if best { colour } else { quiet },
+    set block(spacing: 13pt)
+    block(text(size: 2.2em, fill: if best { colour } else { quiet },
                weight: if best { "bold" } else { "regular" }, pc(value)))
-    block(text(size: 0.6em, fill: quiet, tracking: 0.4pt, sub))
+    block(text(size: 0.76em, fill: luma(35%), sub))
   }),
 ))
+
+// All 350 patients of one treatment, one dot each: filled for a success, open
+// for a stone that stayed. Counting is not needed; the two fields are the same
+// size, and the open rows at the bottom are the difference.
+#let field(successes, colour) = {
+  let step = 7.6pt
+  box(width: 35 * step, height: 10 * step, {
+    for i in range(350) {
+      let good = i < successes
+      place(dx: calc.rem(i, 35) * step + 1pt, dy: calc.quo(i, 35) * step + 1pt,
+        circle(radius: 2.6pt, fill: if good { colour } else { none },
+               stroke: 0.9pt + if good { colour } else { luma(60%) }))
+    }
+  })
+}
 
 // One composition bar: the light part is the easy cases, the dark part the
 // hard ones, and the counts sit inside their own segment so no legend is
 // needed. A ratio is a length, and a length is the one thing a reader takes
 // in without arithmetic.
 #let bar(small, small-share, large, large-share) = block(width: 100%, stack(dir: ltr,
-  block(width: small-share, height: 34pt, fill: luma(84%), inset: (x: 10pt),
-        align(horizon, text(size: 0.62em, fill: luma(25%), tracking: 0.3pt,
-                            [#small small]))),
-  block(width: large-share, height: 34pt, fill: luma(30%), inset: (x: 10pt),
-        align(horizon, text(size: 0.62em, fill: white, tracking: 0.3pt,
-                            [#large large]))),
+  block(width: small-share, height: 62pt, fill: luma(84%), inset: (x: 14pt),
+        align(horizon, text(size: 0.9em, fill: luma(15%), [#small small]))),
+  block(width: large-share, height: 62pt, fill: luma(30%), inset: (x: 14pt),
+        align(horizon, text(size: 0.9em, fill: white, [#large large]))),
 ))
 
 #let head-row = grid(
   columns: cols, column-gutter: 12pt, align: bottom,
   [],
-  align(center, text(size: 0.72em, fill: hue-a, tracking: 1.2pt, upper[Treatment A])),
-  align(center, text(size: 0.72em, fill: hue-b, tracking: 1.2pt, upper[Treatment B])),
+  align(center, text(weight: "bold", fill: hue-a)[Treatment A]),
+  align(center, text(weight: "bold", fill: hue-b)[Treatment B]),
 )
 
 #let data-row(label, a, a-sub, b, b-sub, best: none) = grid(
   columns: cols, column-gutter: 12pt, align: horizon,
-  text(size: 0.92em, label),
+  label,
   rate(a, a-sub, hue-a, best: best == "a"),
   rate(b, b-sub, hue-b, best: best == "b"),
 )
@@ -89,9 +105,9 @@
 // set by hand rather than left to the content: the pooled reading has one row
 // and the split reading has two, and if the box grew the header line would
 // slide upwards and take the eye with it.
-#let panel(body, caption) = block(width: 100%, height: 214pt, {
+#let panel(body, caption) = block(width: 100%, height: 285pt, {
   body
-  place(bottom + left, text(size: 0.78em, fill: quiet, caption))
+  place(bottom + left, text(size: 0.84em, fill: luma(35%), caption))
 })
 
 // The scatter plot for the flipbook, drawn in plain Typst.
@@ -114,26 +130,26 @@
                  (0.74, 0.43), (0.58, 0.32))
 
 #let cloud(u, both: false) = {
-  let w = 430pt
-  let h = 248pt
+  let w = 452pt
+  let h = 300pt
   let pad = 20pt
   let px(x) = pad + x * (w - 2 * pad)
   let py(y) = h - pad - y * (h - 2 * pad)
   let fade(c, a) = c.transparentize(100% * (1 - a))
   let pooled-alpha = if both { 1.0 } else { 1.0 - u }
   let group-alpha = if both { 1.0 } else { u }
-  let dot(x, y, c) = place(top + left, dx: px(x) - 3.4pt, dy: py(y) - 3.4pt,
-                           circle(radius: 3.4pt, fill: c, stroke: none))
+  let dot(x, y, c) = place(top + left, dx: px(x) - 5.5pt, dy: py(y) - 5.5pt,
+                           circle(radius: 5.5pt, fill: c, stroke: none))
   let seg(x1, y1, x2, y2, c, a) = place(top + left,
     line(start: (px(x1), py(y1)), end: (px(x2), py(y2)),
-         stroke: 2.2pt + fade(c, a)))
+         stroke: 4pt + fade(c, a)))
 
   block(width: w, height: h, {
     // The axis box, so the eye has something fixed to judge the slopes
     // against while the lines swing.
     place(top + left, dx: pad, dy: pad,
           rect(width: w - 2 * pad, height: h - 2 * pad,
-               fill: none, stroke: 0.6pt + luma(86%)))
+               fill: none, stroke: 1pt + luma(80%)))
     // The dots do not move; they only take on their group's colour. That is
     // the honest way to show it. Anything that shifted a point would make
     // the reversal an artefact of the drawing.
@@ -147,7 +163,8 @@
 }
 
 #show: presentation.with(
-  theme: themes.plain,
+  theme: themes.legacy.plain + (size: 23pt, title-size: 28pt, weight: "bold",
+                                tracking: 0pt, box: "label"),
   title: [Two treatments, one reversal],
   subtitle: [Simpson's paradox, and which of the two numbers to believe],
   author: [Statistics seminar],
@@ -180,20 +197,24 @@
   the setup has to be believed.
 ]
 
-A hospital compared several ways of removing kidney stones. Take two of them.
+A hospital compared ways of removing kidney stones. Take two.
 
-#v(0.5em)
+#v(0.7em)
+
+// The colours are introduced here, with the two treatments they stand for.
+#let side(colour, title, body) = card(title: title, color: colour, width: 100%, body)
 
 #stagger(
-  [*Treatment A*: open surgery. 350 patients.],
-  [*Treatment B*: a puncture instead of a cut. 350 patients.],
-  [*Success* means the stones were gone afterwards. 562 of the 700 succeeded.],
+  spacing: 0.9em,
+  side(hue-a, [Treatment A: open surgery], [350 patients]),
+  side(hue-b, [Treatment B: a puncture instead of a cut], [350 patients]),
+  [*Success* means the stones were gone. It worked for 562 of the 700.],
 )
 
-#v(1.1em)
+#v(0.7em)
 
-#text(size: 0.66em, fill: quiet)[
-  Charig, Webb, Payne and Wickham, British Medical Journal 292 (1986), 879–882.
+#text(size: 0.7em, fill: quiet)[
+  Charig, Webb, Payne, Wickham, British Medical Journal 292 (1986), 879–882.
 ]
 
 == The obvious answer
@@ -206,14 +227,14 @@ A hospital compared several ways of removing kidney stones. Take two of them.
 
 #grid(
   columns: cols, column-gutter: 12pt, align: horizon,
-  text(size: 0.9em)[All 350 patients],
-  anim(rate([78], [273 of 350], hue-a), enter: "fade-up"),
-  anim(rate([83], [289 of 350], hue-b, best: true), enter: "fade-up"),
+  [All 350 patients.\ One dot each.],
+  anim(align(center, { rate([78], [273 of 350], hue-a); v(8pt); field(273, hue-a) }), enter: "fade-up"),
+  anim(align(center, { rate([83], [289 of 350], hue-b, best: true); v(8pt); field(289, hue-b) }), enter: "fade-up"),
 )
 
-#v(1.2em)
+#v(0.7em)
 
-#anim(statement(size: 1.25em)[Five points apart, on 700 patients. Take B.],
+#anim(statement(size: 1.2em)[Five points apart, on 700 patients. Take B.],
       enter: "fade-up")
 
 = A second look
@@ -252,14 +273,15 @@ A hospital compared several ways of removing kidney stones. Take two of them.
       data-row([Large stones], [73], [192 of 263], [69], [55 of 80],
                best: "a")
     },
-    [Every patient counted once.],
+    [The same patients, sorted by the size of their stone.],
   ),
 )
 
 == Nothing was recomputed
 
 #statement(size: 1.3em)[
-  Same 700 patients. Same 562 successes. Different grouping.
+  Same 700 patients. Same 562 successes. \
+  Different grouping.
 ]
 
 #v(0.6em)
@@ -267,10 +289,9 @@ A hospital compared several ways of removing kidney stones. Take two of them.
 // `at: 2` rather than `auto`: the first automatic step of a slide is the
 // slide's arrival, so `auto` here would put the box on screen together with
 // the sentence above it. The sentence needs to be read first.
-#anim(at: 2, callout(title: [Both at once], color: quiet)[
-  B is better over all patients. A is better among the small stones, and A is
-  better among the large stones. There is no third group and no rounding
-  trick. Every one of these four statements is true.
+#anim(at: 2, card(title: [Both at once], color: quiet)[
+  B is ahead over all patients. A is ahead among the small stones, and ahead
+  among the large ones. No third group, no rounding trick.
 ], enter: "fade-up")
 
 == Who got which treatment
@@ -281,15 +302,15 @@ A hospital compared several ways of removing kidney stones. Take two of them.
 ]
 
 #stagger(
-  spacing: 2.2em,
+  spacing: 1.2em,
   {
-    text(size: 0.78em, fill: hue-a, tracking: 1.2pt, upper[Treatment A])
-    v(5pt)
+    text(weight: "bold", fill: hue-a)[Treatment A]
+    v(2pt)
     bar([87], 24.9%, [263], 75.1%)
   },
   {
-    text(size: 0.78em, fill: hue-b, tracking: 1.2pt, upper[Treatment B])
-    v(5pt)
+    text(weight: "bold", fill: hue-b)[Treatment B]
+    v(2pt)
     bar([270], 77.1%, [80], 22.9%)
   },
 )
@@ -304,7 +325,7 @@ A hospital compared several ways of removing kidney stones. Take two of them.
 
 // Source of the morph. Target is the next slide. A morph only reaches its
 // neighbour, so these two slides have to stay adjacent.
-#align(center, morph(<rate>, text(size: 2.4em,
+#align(center, morph(<rate>, text(size: 3em,
   $#pin(<num>, [273]) / #pin(<den>, [350])$)))
 
 #v(1.4em)
@@ -320,24 +341,24 @@ A hospital compared several ways of removing kidney stones. Take two of them.
 // targets, so 273 visibly tears into 81 and 192 while 350 tears into 87 and
 // 263. That split is the argument. Pooling is not a mistake in the
 // arithmetic, it is a choice about how to group the very same counts.
-#align(center, morph(<rate>, text(size: 2.4em,
+#align(center, morph(<rate>, text(size: 3em,
   $(#pin(<num>, [81]) + #pin(<num>, [192])) / (#pin(<den>, [87]) + #pin(<den>, [263]))$)))
 
 #v(1.1em)
 
-#anim(at: 2, statement(size: 1.1em)[
+#anim(at: 2, statement(size: 1.3em)[
   $78 thin % = 87/350 dot 93 thin % + 263/350 dot 73 thin %$
 ], enter: "fade-up")
 
-#anim(at: 3, align(center, text(size: 0.95em)[
-  A's own rate of 73 % gets three quarters of the weight, because three
-  quarters of A's patients were the hard cases.
-]), enter: "fade-up")
+#anim(at: 3, align(center)[
+  The 73 % counts three times as much, \
+  because three quarters of A's patients were hard cases.
+], enter: "fade-up")
 
 == The same shape without a table
 
 #side-by-side(
-  split: (1.35fr, 1fr),
+  split: (452pt, 1fr), gutter: 24pt,
   align: horizon,
   // Twenty points, two clusters, three least-squares lines, all of them
   // computed once and written into the code below as endpoints. A still
@@ -346,20 +367,19 @@ A hospital compared several ways of removing kidney stones. Take two of them.
   // `pingpong` keeps it turning both ways, which is also what a viewer needs
   // in order to believe that no point moved.
   flipbook(
-    frames: 26, fps: 26, pingpong: true, width: 430pt, height: 248pt,
+    frames: 26, fps: 26, pingpong: true, width: 452pt, height: 300pt,
     still: cloud(1.0, both: true),
     t => cloud(calc.clamp((t - 0.18) / 0.5, 0.0, 1.0)),
   ),
   {
     stagger(
-      [Within the left cluster the line rises.],
-      [Within the right cluster it rises too.],
-      [Over all twenty points it falls.],
+      [On the *left* the line rises.],
+      [On the *right* it rises too.],
+      [Over *all* points it falls.],
     )
     v(0.7em)
-    anim(text(size: 0.9em, fill: quiet)[
-      No point is added, removed or moved. Only the question of what counts as
-      one group changes.
+    anim(text(size: 0.84em, fill: luma(35%))[
+      No point moves. Only what counts as one group changes.
     ], enter: "fade")
   },
 )
@@ -374,27 +394,25 @@ A hospital compared several ways of removing kidney stones. Take two of them.
   equal: true,
   align: top,
   card(title: [If you run the hospital], color: quiet)[
-    "What share of our patients recovered last year?" That is the pooled
-    number. 83 % against 78 % is the honest record of what happened,
-    assignment habits included.
+    Who recovered last year? \
+    Pooled: *83 %* against *78 %*
   ],
   card(title: [If you are the patient], color: quiet)[
-    "My stone is large. What should I be given?" The split number: 73 %
-    against 69 %. The pooled figure is about other people's stones.
+    What helps with a large stone? \
+    Split: *73 %* against *69 %*
   ],
 )
 
 #v(0.7em)
 
-#anim(at: 2, callout(title: [The rule], color: quiet)[
-  Split by something that influenced *which treatment was given*, and the
-  split numbers are the ones to act on. Split by something the treatment
-  itself caused, and splitting destroys the answer.
+#anim(at: 2, card(title: [The rule], color: hue-a)[
+  Split by what decided *which treatment was given*. \
+  Never split by something the treatment itself caused.
 ], enter: "fade-up")
 
 ==
 
-#statement(size: 1.5em)[
+#statement(size: 1.35em)[
   Which number is right is not a question about the data.\
   It is a question about how the data came about.
 ]

@@ -15,7 +15,7 @@
 // And `overflow: "error"`: a talk about design that shipped a slide running
 // off its own canvas would be arguing against itself.
 
-#import "@preview/typstage:0.6.0": *
+#import "@preview/typstage:0.7.0": *
 
 // ── The palette ────────────────────────────────────────────────────────────
 // Five of the eight entries. `surface`, `border` and `inverted` are not named
@@ -49,6 +49,10 @@
   border: themes.default.border, inverted: themes.default.inverted,
 ) + p
 
+// Listings run at one size throughout. `raw` starts from 0.8 em of what stands
+// around it, so the number is larger than the type it gives: about 17 pt.
+#let listing(body) = text(size: 0.9em, raw(lang: "typ", block: true, body))
+
 // ── Seven rules, and the whole look of this deck ────────────────────────────
 // They stand *here*, above `#show: presentation`, because that is the one
 // place that reaches everything: the slide ground, the chrome layer with
@@ -64,7 +68,7 @@
 #show label("ts-slide-number"): set text(size: 0.8em, tracking: 0.08em)
 #show label("ts-title-slide-byline"): set text(size: 0.9em, tracking: 0.06em)
 #show label("ts-statement"): set text(fill: p.strong, weight: 500)
-#show label("ts-slide-progress"): set rect(fill: p.strong)
+#show label("ts-slide-footer-rule"): set rect(fill: p.strong)
 #show label("ts-card"): set block(stroke: 1.2pt + p.strong)
 #show label("ts-callout"): set block(radius: 0pt)
 
@@ -85,11 +89,11 @@
   // be the first thing to break that promise.
   transition: "fade",
   // The link back to the contents at the foot of every section slide. The
-  // theme sets it in the accent, and this accent on the dark green of a
-  // section slide is under three to one -- a deck about contrast cannot ship
-  // that. A `text` inside the body beats the theme's colour; the slide "The
-  // way back is measured too" prints both numbers.
-  section-back: back => text(fill: p.paper)[#back.word],
+  // theme sets it in the colour that reads on its section ground, and this
+  // deck says white in so many words. A `text` inside the body beats the
+  // theme's colour; the slide "The way back is measured too" prints what
+  // white and the ink measure on the accent.
+  section-back: back => text(fill: white)[#back.word],
   style: it => { set par(justify: false); it },
 )
 
@@ -106,7 +110,7 @@
 ]
 
 #v(1fr)
-#contents()
+#text(size: 1.15em, contents())
 #v(1fr)
 
 === A theme says how, a palette says what
@@ -121,12 +125,16 @@
 #side-by-side(
   split: (1fr, 1fr), align: top,
   card(title: [The design])[
-    Where the title bar ends and the body begins. How far the rule sits under
-    the heading. What a section slide *is*.
+    Where the title ends and the body begins. How far the rule sits below the
+    heading. What a section slide *is*.
   ],
   card(title: [The colour])[
-    Eight entries: ground, text, the strong tone, the accent, the muted grey,
-    the card surface, the hairline, and whether it is dark.
+    Eight entries: seven colours, and whether the ground is dark.
+
+    #grid(columns: (1fr,) * 7, column-gutter: 5pt,
+      ..("paper", "ink", "strong", "accent", "muted", "surface", "border").map(k =>
+        rect(width: 100%, height: 30pt, fill: merged.at(k),
+             stroke: 0.8pt + p.muted)))
   ],
 )
 
@@ -146,10 +154,17 @@
 
 #v(1fr)
 
+// One chip per entry, out of the merged palette and not out of the listing
+// beside it: what is shown is what the deck runs on.
+#let chip(key) = grid(
+  columns: (44pt, 1fr), column-gutter: 12pt, align: horizon,
+  rect(width: 100%, height: 26pt, fill: merged.at(key), stroke: 0.8pt + p.muted),
+  raw(key),
+)
+
 #side-by-side(
-  split: (1.15fr, 1fr), align: top,
-  text(size: 0.72em, raw(lang: "typ",
-    "#show: presentation.with(
+  split: (410pt, 1fr), gutter: 30pt, align: horizon,
+  listing("#show: presentation.with(
   theme: themes.default,
   palette: (
     paper:  rgb(\"#f5f3ee\"),
@@ -158,24 +173,24 @@
     accent: rgb(\"#41836a\"),
     muted:  rgb(\"#5f6b62\"),
   ),
-)")),
-  [
-    That is this deck, and the whole of its colour. `surface` and `border` are
-    not named and keep the theme's own white and light grey. The green edge on
-    a card is a label's doing, not a palette's.
-
-    #v(0.4em)
-
-    A key that is not one of the eight is refused by name. Silently doing
-    nothing is the one thing a colour setting must never do.
-  ],
+)"),
+  grid(
+    columns: (1fr, 1fr), column-gutter: 14pt, row-gutter: 10pt,
+    grid.cell(colspan: 2)[*Changed by this deck*],
+    ..("paper", "ink", "strong", "accent", "muted").map(chip),
+    [],
+    grid.cell(colspan: 2)[#v(0.3em) *Kept from the theme*],
+    ..("surface", "border").map(chip),
+    grid.cell(colspan: 2)[#v(0.3em) A key that is not one of the eight is refused
+      by name.],
+  ),
 )
 
 #v(1fr)
 
 == Contrast is arithmetic
 
-=== What the eye reports and what the number says
+=== What the eye says, what the number says
 
 #speaker-note[
   Read the swatch out loud before showing the number: "would you call that
@@ -190,30 +205,26 @@
 #let sage = rgb("#aebdb3")
 
 #side-by-side(
-  split: (1fr, 1.25fr), align: horizon,
-  block(width: 100%, fill: sage, inset: 14pt,
-        align(center, text(fill: white, size: 1.1em)[White on sage]),
-  ),
+  split: (1fr, 1fr), gutter: 30pt, align: horizon,
+  block(width: 100%, height: 170pt, fill: sage,
+        align(center + horizon, text(fill: white, size: 2em)[White on sage])),
   [
-    A luminance rule calls this light -- Typst's own `color.luma` reports
-    72.6 percent for it. So white on it must be fine.
+    Typst's `color.luma` calls this ground
+    #calc.round(luma(sage).components().first() / 1%, digits: 1) percent light.
+    So white on it must be fine?
 
-    #v(0.5em)
-
-    #statement(size: 1.5em)[
+    #statement(size: 2.6em, above: 0.1em, below: 0.1em)[
       #calc.round(contrast(white, sage), digits: 2) : 1
     ]
 
-    #v(0.2em)
-
-    Body text wants 4.5.
+    #align(center)[Body text wants 4.5 : 1.]
   ],
 )
 
-#anim([The two questions are not the same one. "Does this look light" is
-       answered by lightness; "can this be read on it" is answered by a ratio
-       of two luminances, and only that second question is the one a slide
-       asks.], at: 2, enter: "fade-up")
+#anim(callout(title: [Two questions, not one])[
+  "Does this look light" is about lightness. "Can this be read on it" is a ratio
+  of two luminances, and only that one matters on a slide.
+], at: 2, enter: "fade-up")
 
 #v(1fr)
 
@@ -233,12 +244,12 @@
 // `text(size: .., table(..))`: a table handed to `text` as an argument
 // arrives in a slide body with its rows collapsed into one paragraph.
 #[
-#set text(size: 0.78em)
+#set text(size: 0.88em)
 #table(
   columns: (auto, auto, auto, 1fr),
   stroke: none,
   align: (left, right, right, left),
-  inset: (x: 6pt, y: 4pt),
+  inset: (x: 6pt, y: 5pt),
   // A plain row, not `table.header`: the table never breaks across a page
   // here, and the header would only make the paged export complain.
   text(fill: p.muted)[Pair], text(fill: p.muted)[Measured],
@@ -248,15 +259,15 @@
     text(fill: if f.ok { p.accent } else { rgb("#b3261e") }, weight: "bold",
          str(calc.round(f.ratio, digits: 2))),
     str(f.min),
-    text(fill: p.muted, f.role),
+    // The report names every use; the first one is enough on a slide.
+    text(fill: p.muted, f.role.split(",").first()),
   )).flatten()
 )
 ]
 
 #anim(callout(title: [A report, not a gate])[
-  It measures and changes nothing. Only the five bundled palettes are held to
-  these seven pairs, by an assertion in the package. Four of the five bundled
-  *themes* do not pass them, and that is deliberate.
+  It measures and changes nothing. Only the bundled palettes are held to these
+  seven pairs; the bundled *themes* deliberately are not.
 ], at: 2, enter: "fade-up")
 
 === Two grounds, one accent
@@ -268,11 +279,10 @@
 
 #v(1fr)
 
-#let swatch(name, colour, ground, glyph) = card(title: name)[
-  #block(width: 100%, fill: ground, stroke: 0.5pt + merged.border, inset: 10pt,
-         align(center, text(fill: colour, weight: "bold", size: 1.1em)[#glyph]))
-  #v(0.4em)
-  #align(center, text(size: 1.1em, weight: "bold",
+#let swatch(name, colour, ground, glyph, high: 62pt) = card(title: name)[
+  #block(width: 100%, height: high, fill: ground, stroke: 0.5pt + merged.border,
+         align(center + horizon, text(fill: colour, weight: "bold", size: 1.5em)[#glyph]))
+  #align(center, text(size: 1.4em, weight: "bold",
     str(calc.round(contrast(colour, ground), digits: 2)) + " : 1"))
 ]
 
@@ -282,15 +292,14 @@
   swatch([The same on the ink], p.accent, p.ink, [Aa]),
 )
 
-#anim([An inverted slide turns ground and text around, so the accent has to
-       survive both. Anything that manages it sits in the middle.],
+#anim([An inverted slide swaps ground and text. The accent has to survive both.],
       at: 2, enter: "fade-up")
 
 #anim(callout(title: [The colour that only ever had one ground])[
-  `themes.night`'s cyan measures
+  `themes.legacy.night`'s cyan measures
   #calc.round(contrast(rgb("#5ec8f2"), rgb("#0f1319")), digits: 2) on its dark
   paper and #calc.round(contrast(rgb("#5ec8f2"), rgb("#e6ebf2")), digits: 2) on
-  its own ink. Nothing about the colour says so. The arithmetic does.
+  its own ink.
 ], at: 3, enter: "fade-up")
 
 #v(1fr)
@@ -299,29 +308,28 @@
 
 #speaker-note[
   Every section slide of this deck carries a link back to the contents at its
-  foot. In the accent it would stand on the section's dark green at the ratio
-  on the left; the deck sets it in the paper colour instead, one line at the
-  top of the file.
+  foot. In the ink it would stand on the green at the ratio on the left; in
+  white it stands at the one on the right, one line at the top of the file.
 ]
 
 #v(1fr)
 
 // The same `swatch` as on the slide before, on the section slide's ground:
-// that is `strong` under `themes.default`. Measured here, not quoted.
+// under `themes.default` that is the accent, darkened where white would not
+// read on it. Measured here, not quoted.
 #side-by-side(
   split: (1fr, 1fr), align: top,
-  swatch([The accent on a section slide], p.accent, p.strong,
+  swatch([The ink on the accent], p.ink, p.accent,
          [Back to contents]),
-  swatch([The paper, as this deck sets it], p.paper, p.strong,
+  swatch([White on the accent], white, p.accent,
          [Back to contents]),
 )
 
-#anim(text(size: 0.56em, raw(lang: "typ",
-  "#show: presentation.with(\n  section-back: back => text(fill: p.paper)[#back.word],\n)")),
+#anim(listing(
+  "#show: presentation.with(\n  section-back: back => text(fill: white)[#back.word],\n)"),
   at: 2, enter: "fade-up")
 
-#anim([The theme keeps the place and the link; the words and their colour
-       come from the deck. A `text` of your own inside the body wins.],
+#anim([Without it, the theme picks a colour that reads. Your own `text` wins.],
       at: 2, enter: "fade-up")
 
 #v(1fr)
@@ -339,39 +347,31 @@
 ]
 
 #v(1fr)
-#contents(highlight: true)
+#text(size: 1.15em, contents(highlight: true))
 #v(1fr)
 
 === Every shape the package draws carries one
 
 #speaker-note[
-  Point at the screen while saying this. The progress bar under them is one of
-  the seven, and it is green because of a line, not because of a theme.
+  Point at the screen while saying this. The rule at the foot is one of the
+  seven, and it is dark green because of a line, not because of a theme.
 ]
 
 #v(1fr)
 
-#side-by-side(
-  split: (1fr, 1.1fr), align: top,
-  // Je Regel eine Zeile, wie oben im echten Deck auch. Umbrochen -- der
-  // Doppelpunkt am Zeilenende, der Rumpf darunter -- ist es kein gueltiges
-  // Typst mehr ("expected expression"), und die Hervorhebung fiel deshalb auf
-  // reinen Text zurueck. Ein Listing, das man nicht abtippen kann, ist kein
-  // Beispiel.
-  text(size: 0.56em, raw(lang: "typ",
-    "#show label(\"ts-slide-title\"): set text(weight: 500)
-#show label(\"ts-slide-progress\"): set rect(fill: p.strong)
-#show label(\"ts-callout\"): set block(radius: 0pt)")),
-  [
-    Three of the seven rules this deck wears: the title above you, the bar at
-    the bottom edge, the square corners of the note below.
+// Je Regel eine Zeile, wie oben im echten Deck auch. Umbrochen -- der
+// Doppelpunkt am Zeilenende, der Rumpf darunter -- ist es kein gueltiges
+// Typst mehr ("expected expression"), und die Hervorhebung fiel deshalb auf
+// reinen Text zurueck. Ein Listing, das man nicht abtippen kann, ist kein
+// Beispiel.
+#listing("#show label(\"ts-slide-title\"): set text(weight: 500)
+#show label(\"ts-slide-footer-rule\"): set rect(fill: p.strong)
+#show label(\"ts-callout\"): set block(radius: 0pt)")
 
-    #v(0.3em)
+Three of the seven rules this deck wears: the title above, the rule at the foot,
+the square corners of the note below.
 
-    The names run `ts-`, then the *place*, then the *part* -- `slide`,
-    `title-slide`, `card`, `callout`, `statement`.
-  ],
-)
+The names run `ts-`, then the *place*, then the *part*.
 
 #anim(callout(title: [No theme was harmed])[
   Not a key of `themes.default` was changed to get here.
@@ -396,9 +396,16 @@
 
 #let area-inside = {
   set rect(fill: merged.border)
-  [#rect(width: 100%, height: 12pt) <inside-area>]
+  [#rect(width: 100%, height: 22pt) <inside-area>]
 }
-#let area-outside = [#rect(width: 100%, height: 12pt, fill: merged.border) <outside-area>]
+#let area-outside = [#rect(width: 100%, height: 22pt, fill: merged.border) <outside-area>]
+
+// Single lines in a card: without the grey field of a listing, which would be a
+// box in the box.
+#let code(..lines) = block(above: 0.7em, below: 0.7em, {
+  set text(size: 0.95em, features: (calt: 0, liga: 0))
+  lines.pos().map(z => if z == "" { hide[x] } else { raw(lang: "typ", z) }).join(linebreak())
+})
 
 // The four rules stand inside a content block, so they hold for this slide
 // and no further. Every one of them asks for the same green.
@@ -411,30 +418,22 @@
 #side-by-side(
   split: (1fr, 1fr), align: top,
   card(title: [Label inside the call])[
-    #text(size: 0.56em, raw(lang: "typ", "text(fill: grey, [#[..] <l>])"))
-    #v(0.2em)
+    #code("text(fill: gray, [#[..] <l>])")
     #align(center, type-inside)
-    #v(0.35em)
-    #text(size: 0.56em, raw(lang: "typ", "set rect(fill: gray)\n[#rect(width: 100%) <l>]"))
-    #v(0.2em)
+    #code("set rect(fill: gray)", "[#rect() <l>]")
     #area-inside
   ],
   card(title: [Label around the call])[
-    #text(size: 0.56em, raw(lang: "typ", "[#text(fill: gray)[Wort] <l>]"))
-    #v(0.2em)
+    #code("[#text(fill: gray)[..] <l>]")
     #align(center, type-outside)
-    #v(0.35em)
-    #text(size: 0.56em, raw(lang: "typ", "\n[#rect(width: 100%, fill: gray) <l>]"))
-    #v(0.2em)
+    #code("[#rect(fill: gray) <l>]", "")
     #area-outside
   ],
 )
 ]
 
 #anim(callout(title: [An explicit argument beats a rule])[
-  A `show` rule can only put a `set` rule *around* what it matched, and where
-  the colour arrived as a constructor argument further in, the rule never gets
-  past it.
+  A `show` rule sits *around* what it matched. An argument sits further in.
 ], at: 2, enter: "fade-up")
 
 === Where the rule has to stand
@@ -450,19 +449,17 @@
 #side-by-side(
   split: (1fr, 1fr), align: top,
   card(title: [Above the show rule])[
-    Everything: the slide ground, the chrome with title, footer and progress,
-    the title slide, every section slide, and every moving piece.
+    *Everything:* the slide ground, title and footer, the title slide,
+    every section slide.
   ],
   card(title: [Inside #raw(lang: "typ", "style:")], color: p.muted)[
-    The slide *body* only. Measured one rule at a time: exactly the 13 that
-    stand in a body take effect -- card, callout, statement, and the stand-in
-    for a video. Every other label stays silent, without a warning.
+    *The slide body only:* card, callout, statement, the stand-in for a video.
+    Every other label stays silent, without a warning.
   ],
 )
 
-#anim([`style:` is still the right place for typography that concerns the
-       whole body. For labels there is one place, and it is the line above
-       `#show: presentation`.], at: 2, enter: "fade-up")
+#anim([`style:` is right for the typography of the body. For labels there is one
+       place: the line above `#show: presentation`.], at: 2, enter: "fade-up")
 
 #v(1fr)
 
@@ -478,18 +475,16 @@
 #v(1fr)
 
 #statement[
-  A page one leafs through shows an overrun. A talk one clicks through shows
-  it at the projector.
+  A printed page shows an overrun at your desk. \ A talk shows it at the projector.
 ]
 
-#anim([`overflow: "error"` measures every body against the room the theme
-       gives it and stops with *every* offending slide at once. This deck is
-       built with it.], at: 2, enter: "fade-up")
+#anim([`overflow: "error"` stops the build and names *every* slide that runs
+       over. This deck is built with it.], at: 2, enter: "fade-up")
 
 #anim(callout(title: [Three things])[
-  Colour is a palette and arrangement is a theme; keep them apart. Contrast is
-  a ratio, so measure it instead of arguing about it. And every shape on a
-  slide already has a name -- reach for it before you reach for a fork.
+  - Colour is a palette, arrangement is a theme.
+  - Contrast is a ratio, so measure it.
+  - Every shape on a slide already has a name.
 ], at: 3, enter: "fade-up")
 
 #v(1fr)

@@ -6,7 +6,7 @@
 //   typst compile theme-default.typ theme-default.html --format html --features html
 //   typst compile theme-default.typ theme-default.pdf
 
-#import "@preview/typstage:0.6.0": *
+#import "@preview/typstage:0.7.0": *
 
 // A theme is a dictionary, so its colours are available to our own drawings.
 #let t = themes.default
@@ -14,7 +14,7 @@
 // Three meaning colours, fixed once here and handed to every drawing and card
 // that needs them. Nothing below reaches for a colour of its own.
 #let ring = rgb("#3a6ea5") // a satellite and the range ring it draws
-#let sky = rgb("#eef2f7") // the panel the map view sits on
+#let sky = rgb("#eef2f7") // the panel every drawing sits on
 #let fix = t.accent // a candidate position, and the fix
 #let faster = rgb("#6f8f57") // a clock that runs fast (gravity)
 #let slower = rgb("#8a5a9e") // a clock that runs slow (speed)
@@ -43,20 +43,18 @@
 // placed. `calc.sqrt` will not take a length, and carrying units through the
 // geometry below would mean converting back and forth at every step.
 
-#let map-w = 372.0
-#let map-h = 232.0
+#let map-w = 500.0
+#let map-h = 316.0
 
 // Three satellites and the receiver. The receiver's position is chosen first;
 // the ranges then follow from it, so the rings meet exactly by construction
 // and no radius has to be tuned by hand.
 //
-// The positions are picked so that each ring stays mostly inside the frame and
-// visibly *encircles* its own satellite. A first attempt put the satellites in
-// the corners; the ranges were then over 130pt in a 200pt frame, only a shallow
-// arc of each ring survived the clipping, and the drawing read as three loose
-// curves that happened to cross rather than as three distances.
-#let sats = ((108.0, 68.0), (268.0, 70.0), (180.0, 189.0))
-#let me = (187.0, 117.0)
+// The positions are picked so that every ring fits inside the panel and
+// visibly *encircles* its own satellite: cut off at the edge, the rings read as
+// three loose curves that happen to cross rather than as three distances.
+#let sats = ((152.0, 118.0), (336.0, 116.0), (248.0, 230.0))
+#let me = (250.0, 156.0)
 
 #let dist(a, b) = calc.sqrt(
   calc.pow(b.at(0) - a.at(0), 2) + calc.pow(b.at(1) - a.at(1), 2),
@@ -86,9 +84,25 @@
 // `dot` inside every equation further down, and `c dot.op Delta t` then fails
 // with "cannot access fields on user-defined functions".
 #let mark(p, solid: false) = place(
-  dx: (p.at(0) - 6.5) * 1pt,
-  dy: (p.at(1) - 6.5) * 1pt,
-  circle(radius: 6.5pt, fill: if solid { fix } else { none }, stroke: 2.2pt + fix),
+  dx: (p.at(0) - 9) * 1pt,
+  dy: (p.at(1) - 9) * 1pt,
+  circle(radius: 9pt, fill: if solid { fix } else { white }, stroke: 3pt + fix),
+)
+
+// Words on a drawing sit on a white patch: a ring may run underneath.
+#let tag(size: 18pt, colour: t.ink, body) = box(
+  fill: white, inset: (x: 9pt, y: 6pt), radius: 3pt,
+  text(size: size, weight: 500, fill: colour, body),
+)
+
+#let numbered(p, n) = place(
+  dx: (p.at(0) - 15) * 1pt,
+  dy: (p.at(1) - 15) * 1pt,
+  circle(
+    radius: 15pt, inset: 0pt, fill: ring, stroke: 3pt + sky,
+    align(center + horizon, text(size: 17pt, weight: "bold", fill: white,
+      top-edge: "bounds", bottom-edge: "bounds", str(n))),
+  ),
 )
 
 /// The panel itself.
@@ -109,7 +123,7 @@
         place(
           dx: (s.at(0) - r) * 1pt,
           dy: (s.at(1) - r) * 1pt,
-          circle(radius: r * 1pt, fill: none, stroke: 1.6pt + ring),
+          circle(radius: r * 1pt, fill: none, stroke: 3pt + ring),
         )
       }
     }
@@ -117,20 +131,8 @@
     if fix-at != none { mark(fix-at, solid: true) }
     // The satellites go on top of their own rings: a ring passing through the
     // marker of another satellite would read as the two touching.
-    for i in range(rings) {
-      let s = sats.at(i)
-      place(
-        dx: (s.at(0) - 8) * 1pt,
-        dy: (s.at(1) - 8) * 1pt,
-        circle(
-          radius: 8pt,
-          fill: ring,
-          stroke: 2.5pt + sky,
-          align(center + horizon, text(size: 9pt, weight: "bold", fill: white, str(i + 1))),
-        ),
-      )
-    }
-    if readout != none { place(bottom + left, dx: 11pt, dy: -10pt, readout) }
+    for i in range(rings) { numbered(sats.at(i), i + 1) }
+    if readout != none { place(bottom + left, dx: 12pt, dy: -12pt, readout) }
   },
 )
 
@@ -142,38 +144,71 @@
 == What a satellite actually sends
 
 #speaker-note[
-  The last point is the one people miss: the satellite is not answering a
-  question. It is shouting into the dark, and the arithmetic happens entirely
-  in the listener's pocket.
+  The point people miss: the satellite is not answering a question. It is
+  shouting into the dark, and the arithmetic happens entirely in the listener's
+  pocket. Its orbit is good to a metre or two, its time comes from an atomic
+  clock on board.
 ]
 
-#stagger(
-  [#text(fill: t.strong, weight: "bold")[Where I am.] Its own orbit, good to a
-   metre or two, refreshed every couple of hours.],
-  [#text(fill: t.strong, weight: "bold")[What time it is.] The instant the
-   message left, read off an atomic clock on board.],
-  [Subtract the second from your own clock and you have a travel time. Multiply
-   by the speed of light and you have a distance: a *range*.],
-)
+// The message, drawn once across the whole slide. The parts have a fixed place
+// in one box and arrive as `anim`s: `place` takes up no room, so nothing that
+// already stands is moved. Explicit `at:` on each, because inside a `place`
+// the automatic step cursor has no reliable order to run in.
+#let satellite = box(width: 104pt, height: 56pt, {
+  let panel = grid(columns: (15pt,) * 2, rows: (17pt,) * 2, gutter: 2pt,
+                   ..range(4).map(_ => rect(width: 100%, height: 100%, fill: ring, stroke: none)))
+  place(horizon + left, rect(width: 100%, height: 4pt, fill: t.ink, stroke: none))
+  place(horizon + left, panel)
+  place(horizon + right, panel)
+  place(center + horizon, rect(width: 28pt, height: 50pt, fill: t.ink, stroke: none))
+})
+#let phone = box(width: 62pt, height: 112pt, fill: t.ink, radius: 9pt, inset: 6pt, {
+  place(rect(width: 100%, height: 100%, radius: 4pt, fill: white, stroke: none))
+  place(center + horizon, circle(radius: 9pt, fill: fix, stroke: none))
+})
 
-#v(0.9em)
+#box(width: 778pt, height: 226pt, fill: sky, clip: true, {
+  // Wavefronts: circles about the satellite, seen through a window between the
+  // sender and the listener.
+  place(dx: 158pt, dy: 12pt, box(width: 490pt, height: 148pt, clip: true,
+    for i in range(2, 11) {
+      let r = 40pt + i * 52pt
+      place(dx: 88pt - 158pt - r, dy: 74pt - r,
+            circle(radius: r, stroke: 2.5pt + ring.lighten(52%)))
+    }))
+  place(dx: 36pt, dy: 58pt, satellite)
+  place(dx: 672pt, dy: 30pt, phone)
+  place(dx: 200pt, dy: 30pt, anim(at: 2, enter: "fade",
+    tag(size: 22pt)[*Where I am:* my own orbit]))
+  place(dx: 200pt, dy: 94pt, anim(at: 3, enter: "fade",
+    tag(size: 22pt)[*What time it is:* my atomic clock]))
+  place(dx: 88pt, dy: 170pt, anim(at: 4, enter: "fade", box(width: 615pt, height: 44pt, {
+    place(horizon, line(length: 100%, stroke: 3pt + fix))
+    for x in (0pt, 612pt) {
+      place(horizon, dx: x, line(length: 26pt, angle: 90deg, stroke: 3pt + fix))
+    }
+    place(center + horizon, box(fill: sky, inset: (x: 14pt), text(
+      size: 24pt, weight: "bold", fill: fix)[range = travel time × speed of light]))
+  })))
+})
+
+#v(6pt)
 
 #anim(
-  callout(title: [Worth noticing])[
-    Nothing in the broadcast is about you. The satellite does not know you are
-    listening, and every receiver on the planet reads the same words.
+  callout(title: [Nothing in it is about you])[
+    The satellite does not know you are listening.
   ],
+  at: 5,
   enter: "rise",
 )
 
 == Each range is a ring
 
 #speaker-note[
-  Say out loud that this is a flat slice. Spheres come on the next slide.
-  Nobody is confused by the simplification if it is named.
+  Say out loud that this is a flat slice, schematic and not to scale. Spheres
+  come on the next slide. Nobody is confused by the simplification if it is
+  named.
 ]
-
-#v(1fr)
 
 // Two `alternatives` on the same `start:`. The picture and the sentence about
 // it change together, on one step. Written as one alternatives each rather
@@ -181,6 +216,7 @@
 // with one more constraint: same box, same place, nothing around it moving.
 #side-by-side(
   split: (auto, 1fr),
+  gutter: 24pt,
   alternatives(
     start: 1,
     align: center + horizon,
@@ -191,50 +227,74 @@
     // that while both are still visible.
     map-frame(rings: 3, candidates: (ghost,), fix-at: me),
   ),
-  text(size: 0.78em, alternatives(
+  alternatives(
     start: 1,
-    align: left + horizon,
-    [One range. You are somewhere on this ring, and the ring says nothing about
-     where.],
-    [A second ring crosses the first in *two* places. Two candidates, no way to
-     choose.],
-    [A third ring passes through exactly one of them. That point is you.],
-  )),
+    [*One range.* You are somewhere on this ring.],
+    [*Two ranges.* The rings cross in two places. Which one is you?],
+    [*Three ranges.* Only one of the two crossings lies on all three rings.
+
+     #text(size: 1.3em, weight: "bold", fill: fix)[That is you.]],
+  ),
 )
-
-#v(0.7em)
-
-#align(center, text(size: 0.62em, fill: t.muted)[
-  A flat slice through the problem. Schematic, not to scale.
-])
-
-#v(1fr)
 
 == Two answers, one of them absurd
 
-// A quiet slide between the construction and the flipbook. It carries the lift
-// from flat to solid, which is a step of *understanding* rather than of
-// sequence. An animation here would only invite the audience to watch instead
-// of think.
-
-#v(1fr)
-
-Lift that into three dimensions and every ring becomes a sphere.
-
-#v(0.5em)
-
-Two spheres meet in a circle. Three spheres meet that circle in two points.
-One of those points sits thousands of kilometres above the ground, travelling
-at a speed nothing on Earth travels at. Throw it away.
-
-#v(1em)
-
-#card(title: [So we are finished])[
-  Three satellites, three ranges, one position. The receiver needs no
-  transmitter, no subscription and no help from the ground.
+#speaker-note[
+  The lift from flat to solid: every ring becomes a sphere, and three spheres
+  still leave two points. They are mirror images in the plane of the three
+  satellites, which is why one is on the ground and the other far out in space.
 ]
 
-#v(1fr)
+// A quiet slide between the construction and the flipbook, with no steps: it
+// carries a step of *understanding* rather than of sequence, and an animation
+// here would only invite the audience to watch instead of think.
+//
+// Seen edge-on, the plane through the three satellites is a line, and the two
+// points that have the right distance to all three are mirror images in it. The
+// second one is computed from that rather than placed by eye.
+#let in-space = {
+  let (w, h) = (440.0, 316.0)
+  let (a, b) = ((70.0, 172.0), (370.0, 136.0))
+  let you = (236.0, 262.0)
+  let (dx, dy) = (b.at(0) - a.at(0), b.at(1) - a.at(1))
+  let along = ((you.at(0) - a.at(0)) * dx + (you.at(1) - a.at(1)) * dy) / (dx * dx + dy * dy)
+  let foot = (a.at(0) + along * dx, a.at(1) + along * dy)
+  let far = (2 * foot.at(0) - you.at(0), 2 * foot.at(1) - you.at(1))
+  let on(f) = (a.at(0) + f * dx, a.at(1) + f * dy)
+  let p(q) = (q.at(0) * 1pt, q.at(1) * 1pt)
+  box(width: w * 1pt, height: h * 1pt, fill: sky, clip: true, {
+    // The Earth: only its uppermost part reaches into the picture.
+    place(dx: (w / 2 - 420) * 1pt, dy: 260pt, circle(radius: 420pt, fill: ring.lighten(62%)))
+    place(line(start: p(on(-0.16)), end: p(on(1.16)),
+               stroke: (paint: t.muted, thickness: 2pt, dash: "dashed")))
+    for f in (0.0, 0.42, 1.0) {
+      for q in (you, far) {
+        place(line(start: p(on(f)), end: p(q), stroke: 1.6pt + ring.lighten(25%)))
+      }
+    }
+    for (i, f) in (0.0, 0.42, 1.0).enumerate() { numbered(on(f), i + 1) }
+    mark(far)
+    mark(you, solid: true)
+    place(dx: (far.at(0) + 16) * 1pt, dy: (far.at(1) - 16) * 1pt, tag[far out in space])
+    place(dx: (you.at(0) + 16) * 1pt, dy: (you.at(1) + 4) * 1pt,
+          text(size: 20pt, weight: "bold", fill: t.ink)[you])
+  })
+}
+
+#side-by-side(
+  split: (auto, 1fr),
+  gutter: 24pt,
+  in-space,
+  [
+    In space every ring becomes a *sphere*. Three spheres meet in *two* points.
+
+    One is on the ground. Throw the other away.
+
+    #card(title: [So we are finished?])[
+      Three satellites, three ranges, one position.
+    ]
+  ],
+)
 
 
 = The clock in your pocket
@@ -244,7 +304,8 @@ at a speed nothing on Earth travels at. Throw it away.
 #speaker-note[
   Let the loop run twice before saying anything. The rings only agree for a
   fraction of a second each time round, and that is the whole slide: agreement
-  is a knife-edge in one number nobody has measured.
+  is a knife-edge in one number nobody has measured. Your phone keeps time with
+  a quartz crystal, and a millisecond off is nothing unusual.
 ]
 
 // The bias sweeps through zero and back, twice per loop. Written from a sine
@@ -265,36 +326,27 @@ at a speed nothing on Earth travels at. Throw it away.
   let label = sign + "0." + (if n < 10 { "0" + str(n) } else { str(n) }) + " ms"
   map-frame(
     rings: 3,
-    bias: 46.0 * ms,
+    bias: 56.0 * ms,
     fix-at: if agree { me } else { none },
-    readout: box(
-      fill: white,
-      inset: (x: 7pt, y: 4pt),
-      radius: 4pt,
-      text(size: 0.45em, fill: if agree { fix } else { t.muted },
-           "your clock: " + label),
-    ),
+    readout: tag(colour: if agree { fix } else { t.ink }, "your clock: " + label),
   )
 }
 
-#v(1fr)
-
 #side-by-side(
   split: (auto, 1fr),
+  gutter: 24pt,
   flipbook(clock-frame, frames: 26, fps: 12, width: map-w * 1pt, height: map-h * 1pt,
            still: clock-frame(0.25)),
-  text(size: 0.78em)[
-    Your phone keeps time with a quartz crystal. It is wrong by something like
-    a millisecond.
+  [
+    Your phone's clock is off by about a millisecond.
 
-    #statement(size: 1.1em, color: fix)[$1 "ms" times c approx 300 "km"$]
+    #block(above: 1.1em, below: 1.1em, text(size: 1.25em, fill: fix, weight: "bold")[
+      1 ms × #emph[c] ≈ 300 km
+    ])
 
-    The same error goes into all three ranges at once, so all three rings grow
-    or shrink together. Then no point lies on all of them.
+    All three rings grow or shrink together, and *no point* lies on all of them.
   ],
 )
-
-#v(1fr)
 
 == Three unknowns
 
@@ -303,130 +355,132 @@ at a speed nothing on Earth travels at. Throw it away.
   move on.
 ]
 
-#v(1fr)
-
 // Source of the morph. The three coordinates are pinned so that each flies to
 // its own place on the next slide instead of to whichever letter happens to be
 // nearest. The tuple grows a fourth entry, so everything after `x` shifts.
-#statement(color: fix)[
+#statement(color: fix, size: 2.5em, above: 0pt)[
   #morph(<unknowns>, $ (#pin(<x>, $x$), #pin(<y>, $y$), #pin(<z>, $z$)) $)
 ]
 
-#v(0.4em)
-
 // The equation flies too, and it is the more important of the two: the claim
 // is that the next slide shows the *same* equation, not a new one.
-#align(center, morph(<ranges>, inline: false, $
+#align(center, text(size: 1.2em, morph(<ranges>, inline: false, $
   sqrt((x - x_i)^2 + (y - y_i)^2 + (z - z_i)^2) = c dot.op Delta t_i
-$))
+$)))
 
-#v(0.6em)
+#v(0.7em)
 
 // `at: 2`, not `auto`. A morph does not consume a step. It has to stand from
 // the moment the slide is entered, or there would be nothing for the previous
-// slide to fly to, so `auto` here would resolve to step 1 and the sentence
-// would arrive together with the formula it comments on.
-//
-// Held to 76% of the width: at full width the sentence broke after "is the"
-// and left "truth." alone on a centred second line.
-#anim(align(center, block(width: 76%, text(size: 0.8em)[
-  Three satellites, #box($i = 1, 2, 3$): three equations, three unknowns, and
-  a solution: as long as #box($Delta t_i$) is the truth.
-])), at: 2)
-
-#v(1fr)
+// slide to fly to, so `auto` here would resolve to step 1 and the box would
+// arrive together with the formula it comments on.
+#anim(callout(title: [Three satellites, three equations])[
+  Solved, as long as the travel time #box($Delta t_i$) is the truth.
+], at: 2)
 
 == Four unknowns
 
 #speaker-note[
   The turn of the talk. Let the flight finish before the sentence: the point is
-  that only one thing changed, and it is not the geometry.
+  that only one thing changed, and it is not the geometry. A phone that has
+  solved for b is holding atomic time as a by-product.
 ]
-
-#v(1fr)
 
 // Target of the morph. `b` has no pin and no counterpart, so it simply appears
 // where the others come to rest, which is exactly the reading we want: the
 // tuple did not change, it grew.
-#statement(color: fix)[
+#statement(color: fix, size: 2.5em, above: 0pt)[
   #morph(<unknowns>, $ (#pin(<x>, $x$), #pin(<y>, $y$), #pin(<z>, $z$), b) $)
 ]
 
-#v(0.4em)
-
-#align(center, morph(<ranges>, inline: false, $
+#align(center, text(size: 1.2em, morph(<ranges>, inline: false, $
   sqrt((x - x_i)^2 + (y - y_i)^2 + (z - z_i)^2) = c dot.op (Delta t_i - b)
-$))
+$)))
 
-#v(0.6em)
+#v(0.7em)
 
 // A step of its own, after the flight has landed: the whole point is that only
 // the unknowns changed, and a sentence appearing mid-flight would compete with
 // the one thing worth watching.
 #anim(
-  callout(title: [The fourth satellite])[
-    It does not sharpen your position. It solves for #box($b$), the error in
-    your own clock. And a phone that has done this is holding atomic time as a
-    by-product.
+  callout(title: [What the fourth satellite is for])[
+    It solves for #box($b$), the error of your own clock.
   ],
   at: 2,
   enter: "rise",
 )
-
-#v(1fr)
 
 
 = The clocks in orbit
 
 == Two effects, opposite signs
 
-#v(1fr)
+#speaker-note[
+  Twenty thousand kilometres up the field is weaker, and a clock there runs
+  fast. The satellite also circles at 3.9 km/s, and a moving clock runs slow.
+  They do not cancel: gravity wins by a factor of six.
+]
 
-// A grid rather than two anims: the tiles are a comparison, and a comparison
-// wants both halves built the same way. They arrive one after the other so the
-// second lands as a contradiction of the first.
-#tiles(
-  columns: 2,
-  card(title: [Gravity], color: faster)[
-    Twenty thousand kilometres up the field is weaker, and a clock there ticks
-    *faster*, by about #text(fill: faster, weight: "bold")[+45 µs] a day.
-  ],
-  card(title: [Speed], color: slower)[
-    The same satellite circles at #box[3.9 km/s], and a moving clock ticks
-    *slower*,
-    by about #text(fill: slower, weight: "bold")[−7 µs] a day.
-  ],
+// Bars to scale, nine points to the microsecond, on one common zero line. Two
+// numbers in two boxes would have to be compared by reading; here the second
+// bar is plainly the shorter one, and the third is what is left.
+#let clock-row(name, why, value, colour, width: 9pt) = box(width: 778pt, height: 74pt, {
+  let zero = 330pt
+  place(horizon, stack(spacing: 9pt,
+    text(size: 25pt, weight: "bold", fill: colour, name),
+    text(size: 19pt, fill: t.muted, why)))
+  let long = calc.abs(value) * width
+  let from = if value < 0 { zero - long } else { zero }
+  place(horizon, dx: from, rect(width: long, height: 50pt, fill: colour, stroke: none))
+  // The number stands inside a bar that has room for it, beside a short one.
+  let number = text(size: 30pt, weight: "bold", {
+    if value < 0 { sym.minus } else { "+" }
+    str(calc.abs(value)) + " µs"
+  })
+  if long > 200pt {
+    place(horizon, dx: from, box(width: long, inset: (right: 16pt),
+      align(right, text(fill: white, number))))
+  } else { place(horizon, dx: zero + 14pt, text(fill: colour, number)) }
+  place(dx: zero, line(length: 100%, angle: 90deg, stroke: 2pt + t.ink))
+})
+
+#stack(
+  anim(clock-row([Gravity], [weaker up there: runs fast], 45, faster.darken(12%)), at: 1),
+  anim(clock-row([Speed], [3.9 km/s: runs slow], -7, slower), at: 2),
+  anim(clock-row([Together], [per day], 38, fix), at: 3),
 )
 
-#v(0.8em)
+#v(0.4em)
 
-#anim(statement(size: 1.3em, color: fix)[$+45 - 7 = +38 "µs" slash "day"$])
-
-#anim(align(center, text(size: 0.8em)[
-  They do not cancel. Gravity wins by a factor of six, and the satellites'
-  clocks run away from yours.
-]))
-
-#v(1fr)
+#anim(at: 4)[
+  A satellite's clock gains *38 millionths of a second* on yours, every day.
+]
 
 == The correction is a factory setting
 
-#v(1fr)
+#speaker-note[
+  The relativity correction for the orbit is not code that runs somewhere. It
+  was tuned into the oscillator before launch.
+]
 
-#anim(statement(size: 1.35em, color: fix)[
-  $38 "µs" times c approx 11 "km"$
-])
+#statement(size: 2.2em, color: fix, above: 0pt, below: 0.2em)[
+  *38 µs × #emph[c] ≈ 11 km*
+]
 
-#anim(align(center, text(size: 0.85em)[
-  Every day, if nobody did anything about it.
-]))
+#anim(align(center)[Every day, if nobody did anything about it.])
 
-#v(0.9em)
+#v(0.8em)
 
-#anim(callout(title: [And nobody does, in flight])[
-  The oscillator on each satellite is built to run at 10.229 999 995 43 MHz, so
-  that from the ground it is heard at 10.23 MHz. The relativity correction is
-  not code that runs somewhere. It was ground into the crystal before launch.
-], enter: "rise")
+// `stride: 0`: the two numbers are one comparison and arrive together.
+#tiles(
+  stride: 0,
+  columns: 2,
+  card(title: [Built to run at])[
+    #text(size: 1.18em, weight: "bold")[10.229 999 995 43 MHz]
+  ],
+  card(title: [Heard on the ground at], color: faster)[
+    #text(size: 1.18em, weight: "bold")[10.23 MHz]
+  ],
+)
 
-#v(1fr)
+#anim[The correction is set before launch, in the clock itself.]

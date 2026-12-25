@@ -4,7 +4,7 @@
 
 /// Version of the runtime. It goes into the asset file names so a CDN can hold
 /// several releases side by side and no browser serves a stale one from cache.
-#let runtime-version = "0.6.0"
+#let runtime-version = "0.7.0"
 
 /// Default slide geometry. 16:9 on an A4-width canvas, so a slide and a
 /// handout page carry text at the same physical size. `presentation` takes
@@ -22,9 +22,19 @@
 ///
 /// Only the *ratio* really changes the layout, and that is the point: 4:3 is
 /// `height: width * 3 / 4`.
-#let canvas(width: auto, height: auto, margin: auto) = {
+///
+/// `eigen` ist der Rand, den das Theme mitbringt (`theme(margin: ..)`), oder
+/// `none`. Er tritt an die Stelle der Vorgabe und wächst mit `scale`; nennt das
+/// Deck selbst einen Rand, gilt allein der.
+#let canvas(width: auto, height: auto, margin: auto, eigen: none) = {
   let w = if width == auto { slide-width } else { width }
   let k = w / slide-width
+  let margin = if margin != auto or eigen == none { margin } else if type(eigen) != dictionary {
+    eigen * k
+  } else {
+    // Eine Seite, die das Theme nicht nennt, behält die Vorgabe.
+    ((rest: slide-margin) + eigen).pairs().map(((s, l)) => (s, l * k)).to-dict()
+  }
   (
     width: w,
     height: if height == auto { w * 9 / 16 } else { height },

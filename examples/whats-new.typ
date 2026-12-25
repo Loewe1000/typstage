@@ -1,10 +1,10 @@
-// New in typstage 0.6: one short lesson, and then the desk behind it.
+// New in typstage 0.7: one short lesson, and then the desk behind it.
 //
 //   typst compile whats-new.typ whats-new.html --format html --features html
 //   typst compile whats-new.typ whats-new.pdf
 //   typst compile whats-new.typ handout.pdf --input handout=2
 //
-// On Typst Universe 0.6.0 follows 0.3.0. This deck shows what came in between,
+// On Typst Universe 0.7.0 follows 0.3.0. This deck shows what came in between,
 // to somebody who has a few minutes and a browser. It is not a reference: that
 // is `tour.typ` for the functions and the manual for the rest. One thing per
 // slide, and wherever it can be, the thing itself and not a picture of it. At
@@ -13,25 +13,26 @@
 //
 // The first seven slides after the title are a lesson: is this die fair? The
 // class guesses, throws, collects, and finds out how far a fair die strays. The
-// others show what the person at the desk has, with pictures of that same
-// lesson. All numbers are invented.
+// next show what the person at the desk has, with pictures of that same lesson,
+// and the last ones the looks of 0.7: the themes, the classroom themes, the
+// kinds of box. All numbers are invented.
 //
 // What only exists once somebody has typed or drawn it -- a filled chart, the
 // speaker view, the PDF of a lesson -- stands here as a recording of this very
 // deck. How they were made is written down in `medien/PROVENANCE.md`.
 
-#import "@preview/typstage:0.6.0": *
+#import "@preview/typstage:0.7.0": *
 
 #set text(lang: "en")
 
-// White paper, a serif, no bar: the recordings have a white ground as well and
-// lie on the slide without a frame. Red is for what the reader can do, blue for
-// data, amber for the twos among them; nothing else is coloured. The font is the one Typst brings along, so
-// the deck looks the same on every machine.
-#let red = rgb("#c1361c")
-#let blue = rgb("#2b7fb8")
+// The theme is `lesson`, as it comes with the package; only the title slide is
+// drawn here, because the 480 throws belong on it. Red is for what the reader
+// can do, blue for data, amber for the twos among them; nothing else is coloured.
+#let look = themes.lesson + (body-position: 20pt)
+#let red = rgb("#b3321a")
+#let blue = look.accent
 #let amber = rgb("#f0a202")
-#let grey = rgb("#676c75")
+#let grey = look.muted
 
 // ── The 480 throws ──────────────────────────────────────────────────────────
 
@@ -69,43 +70,34 @@
 #let key(k) = box(inset: (x: 6pt), outset: (y: 4pt), radius: 4pt, stroke: 0.8pt + red.lighten(35%),
   text(size: 0.86em, k))
 
-// The title slide: under the question every single throw, the twos in amber.
+// The title slide: the field of the theme, and under it every single throw, the
+// twos in amber.
 #let opening(t, s, geo) = {
   let k = geo.scale
   place(top + left, rect(width: geo.width, height: geo.height, fill: t.paper))
-  place(top + left, dx: 34pt * k, dy: 42pt * k, {
-    set par(leading: 0.5em)
-    text(size: 46pt * k, fill: t.ink, weight: "bold")[#s.title <ts-title-slide-title>]
-    v(20pt * k, weak: true)
-    text(size: 23pt * k, fill: grey)[#s.subtitle <ts-title-slide-subtitle>]
-  })
-  place(bottom + left, dx: 34pt * k, dy: -26pt * k, text(size: 19pt * k, fill: t.ink)[
-    typstage turns one Typst file into slides for the browser and a PDF. \
-    First a short lesson to try out, then the desk behind it. #text(fill: red)[Page on with #key[→]]])
+  place(top + left, rect(width: geo.width, height: 118pt * k, fill: t.accent, inset: (x: 34pt * k, y: 0pt),
+    align(left + horizon, text(size: 58pt * k, fill: white, weight: 700)[#s.title <ts-title-slide-title>])))
+  place(top + left, dx: 34pt * k, dy: 134pt * k,
+    text(size: 25pt * k, fill: t.ink)[#s.subtitle <ts-title-slide-subtitle>])
+  place(bottom + left, dx: 34pt * k, dy: -22pt * k, text(size: 21pt * k, fill: t.ink)[
+    First a short lesson to try out, then the desk behind it, then the new looks.
+    #text(fill: red)[Page on with #key[→]]])
   let w = geo.width - 68pt * k
   let h = 212pt * k
   for (i, p) in loose.enumerate() {
-    place(top + left, dx: 34pt * k + w * (p.at(0) + 0.3) / wide, dy: 146pt * k + h * p.at(1) / 21,
-      circle(radius: 3.7pt * k, fill: if faces.at(i) == 1 { amber } else { blue }, stroke: none))
+    place(top + left, dx: 34pt * k + w * (p.at(0) + 0.3) / wide, dy: 184pt * k + h * p.at(1) / 21,
+      circle(radius: 4pt * k, fill: if faces.at(i) == 1 { amber } else { blue }, stroke: none))
   }
 }
-
-#let look = themes.plain + palettes.textbook + (
-  ink: rgb("#16181c"), muted: grey, border: rgb("#d9dce1"), surface: rgb("#fbf8f3"),
-  font: "Libertinus Serif", title-font: "Libertinus Serif",
-  size: 23pt, title-size: 36pt, weight: "bold", tracking: 0pt,
-  title-fill: p => p.ink, rule-size: 0pt, head-gap: 24pt, foot-gap: 26pt,
-  footer: "number", progress: "none",
-  title-slide: opening,
-)
+#let look = look + (title-slide: opening)
 
 // The foot of a slide, always in the same place: in grey how it is written, in
 // red what to try. A slide has one of the two, or both.
 #let foot(code: none, ..try) = {
   v(1fr)
   set block(spacing: 0pt)
-  if code != none { block(text(size: 14.5pt, fill: grey, raw(code))) }
-  if code != none and try.pos().len() > 0 { v(13pt) }
+  if code != none { block(text(size: 18.5pt, fill: grey, raw(code))) }
+  if code != none and try.pos().len() > 0 { v(11pt) }
   for t in try.pos() { block(text(size: 20pt, fill: red, t)) }
 }
 
@@ -122,14 +114,14 @@
 #let desk = (2360, 1640)   // the speaker view, in pixels
 #let room = (2560, 1440)   // the talk window
 #let hair = 0.8pt + look.border
-#let small(body) = text(size: 17pt, fill: grey, body)
+#let small(body) = text(size: 18pt, fill: grey, body)
 
 #let sheets = sys.inputs.at("handout", default: none)
 
 #show: presentation.with(
   theme: look,
-  title: [New in typstage 0.6],
-  subtitle: [480 throws of one die. The 2 (amber) came up 85 times, the 1 only 76. Is it loaded?],
+  title: [New in typstage 0.7],
+  subtitle: [480 throws of one die. The 2 (amber) came up 85 times. Is it loaded?],
   transition: "fade",
   transition-duration: 420,
   duration: 520,
@@ -240,10 +232,10 @@ Does every number come up exactly that often? #gap("exactly", width: 9em)
     #piece("whats-new/values-desk.png", desk, (1432, 112), (908, 730), radius: 7pt,
       "The value sheet in the speaker view: four groups complete, group 5 being typed")
     #v(10pt, weak: true)
-    #small[At the desk, while group 5 is being typed.]
+    #small[At the desk: group 5 comes in.]
   ],
   [
-    #piece("whats-new/values-room.png", room, (88, 296), (1290, 778),
+    #piece("whats-new/values-room.png", room, (85, 282), (1270, 750),
       "The same table in the room: ticks for groups 1 to 4, no numbers")
     #v(10pt, weak: true)
     #small[On the wall at the same moment.]
@@ -273,7 +265,7 @@ Until you press "Result" there is time for a guess.
     #piece("whats-new/result-room.png", room, (1400, 300), (1072, 760),
       "Bar chart after Result: the bars between 15.8 and 17.7 per cent, a dashed line at one sixth")
     #v(10pt, weak: true)
-    #small[After "Result", recorded with invented numbers.]
+    #small[After "Result". The numbers are invented.]
   ],
 )
 
@@ -415,7 +407,7 @@ return {
 
 #solution[Here stands what only you should know: `#solution[..]` in the deck.]
 
-#side-by-side(split: (1.28fr, 1fr), gutter: 30pt, align: top,
+#side-by-side(split: (1.2fr, 1fr), gutter: 30pt, align: top,
   piece("whats-new/desk.png", desk, (0, 0), desk, radius: 9pt,
     "The speaker view of the slide before: the sorted dots with a ring drawn round the twos, the note with step 2 enlarged, the next step, and the bar"),
   [
@@ -504,20 +496,17 @@ return {
   Typst; the pages here come from that command. Notes and solutions are never in it.
 ]
 
+// Three of the pages, one of them large enough to read.
 #let page(n, alt) = box(stroke: hair, image("medien/whats-new/lesson-" + str(n) + ".png", width: 100%, alt: alt))
-#side-by-side(split: (1fr, 150pt), gutter: 24pt, align: top,
-  grid(columns: (1fr,) * 3, column-gutter: 14pt, row-gutter: 14pt,
-    page(1, "The text box with three ideas of the class"),
-    page(2, "The slide with the gaps filled"),
-    page(3, "The six bars drawn by hand"),
-    page(4, "The slide with the filled table and chart"),
+#v(-6pt)
+#grid(columns: (2.08fr, 1fr), column-gutter: 14pt,
+  page(4, "The slide with the filled table and chart"),
+  stack(spacing: 13pt,
     page(5, "The task with the highlighter"),
     page(6, "The board with the number line")),
-  text(size: 20pt)[This is our lesson: what stood on the wall, with every text,
-    stroke, value and board.],
 )
 
-#foot[In the speaker view: "More", then "Lesson as PDF …".]
+#foot[All that stood on the wall. In the speaker view: "More", then "Lesson as PDF …".]
 
 // ── Around it ───────────────────────────────────────────────────────────────
 
@@ -528,18 +517,88 @@ return {
 ]
 
 // The one recording that is not from this lesson: a die has no second quantity.
-#side-by-side(split: (1.75fr, 1fr), gutter: 30pt, align: top,
-  piece("pult-result-line.png", room, (60, 400), (2440, 900),
-    "Five measurements of a spring as a table and as points, with the line s = 2.90 F"),
-  [
-    #set text(size: 21pt)
-    A spring, a resistor, a cooling cup: type the pairs, press "Result".
+#v(-10pt)
+#align(center, block(width: 590pt,
+  piece("pult-result-line.png", room, (80, 340), (2400, 935),
+    "Five measurements of a spring as a table and as points, with the line s = 2.90 F")))
 
-    The line of best fit waits under "Details", "Line".
+Type the pairs, press "Result". The line of best fit is under "Details".
+
+#foot(code: "#let spring = collection(\"Spring\", multiple: true,\n  fields: (number-field(\"F\", unit: [N]), number-field(\"s\", unit: [cm])))\n#scatter-chart(spring, fit: \"proportional\")")
+
+== Five new looks for any talk <looks>
+
+#speaker-note[
+  The old themes are kept under `themes.legacy`. They get no new features.
+]
+
+// Pieces of `assets/themes.png`, the picture the README shows: one slide in all
+// five. `bau-themenbild.py` makes it, so it never shows an old look.
+#let shots(file, full, size, at, names, width, gap: 8pt) = grid(
+  columns: (width,) * 3, column-gutter: 16pt, row-gutter: gap,
+  ..names.zip(at).map(((name, (x, y))) => {
+    let k = width / size.at(0)
+    set block(spacing: 5pt)
+    block(width: width, height: size.at(1) * k, clip: true, stroke: hair,
+      place(top + left, dx: -x * k, dy: -y * k, image("../assets/" + file,
+        width: full.at(0) * k, height: full.at(1) * k, alt: "The same slide in the theme " + name)))
+    block(text(size: 19pt, name))
+  }))
+
+#shots("themes.png", (1988, 1873), (940, 528), ((36, 36), (1012, 36), (36, 1261)),
+  ("default", "lesson", "stage"), 230pt)
+#v(4pt)
+#side-by-side(split: (476pt, 1fr), gutter: 24pt, align: top,
+  shots("themes.png", (1988, 1873), (940, 528), ((1012, 648), (36, 648)), ("editorial", "night"), 230pt),
+  [
+    #set text(size: 22pt)
+    This deck is set in `lesson`.
+
+    An old deck keeps its look: `theme: "legacy.lesson"`
+  ])
+
+
+== Nine that match your worksheets <classroom>
+
+#speaker-note[
+  The worksheets come from the Typst package `arbeitsblatt`; its themes have the
+  same names. The class code sets the subject colour and the line above the title.
+]
+
+#side-by-side(split: (536pt, 1fr), gutter: 24pt, align: top,
+  shots("themes-classroom.png", (2000, 1325), (626, 353),
+    ((31, 31), (687, 31), (1343, 31), (31, 462), (687, 462), (1343, 462), (31, 894), (687, 894), (1343, 894)),
+    ("klar", "atlas", "skizze", "labor", "kontur", "leiste", "riso", "bauhaus", "siegel"), 160pt, gap: 5pt),
+  [
+    #set text(size: 22pt)
+    Same name, same look: the package `arbeitsblatt` has these nine for paper.
+
+    #strong[#subject-line("PH-09")] \
+    One code sets this line and the colour of the subject.
+
+    #text(size: 18.5pt, fill: grey, raw("theme: \"labor\",\nclass: \"PH-09\""))
   ],
 )
 
-#foot(code: "#let spring = collection(\"Spring\", multiple: true,\n  fields: (number-field(\"F\", unit: [N]), number-field(\"s\", unit: [cm])))\n#data-table(spring)  #scatter-chart(spring, fit: \"proportional\")")
+== A box says what it is <boxes>
+
+#speaker-note[
+  Colour, symbol and caption come from `kind:`. A `title:` of your own replaces
+  the caption. The words follow the language of the deck.
+]
+
+#v(1fr)
+#grid(columns: (1fr, 1fr), column-gutter: 18pt, row-gutter: 14pt,
+  callout(kind: "question")[Is 85 a lot?],
+  callout(kind: "experiment")[Six groups, 80 throws each.],
+  callout(kind: "tip")[Write your guess down first.],
+  callout(kind: "warning")[80 each time is not normal.],
+  callout(kind: "memo")[$480 / 6 = 80$],
+  callout(kind: "conclusion")[85 is no evidence.],
+)
+
+#foot(code: "#callout(kind: \"question\")[Is 85 a lot?]")[
+  Fifteen kinds in all. Set `lang: "de"`, and "Remember" reads "Merke".]
 
 == A theme for riddles: siegel <siegel>
 
@@ -549,7 +608,7 @@ return {
 ]
 
 #let shot(name, alt) = box(stroke: hair, image("medien/whats-new/" + name + ".png", width: 100%, alt: alt))
-#side-by-side(split: (1.62fr, 1fr), gutter: 26pt, align: top,
+#side-by-side(split: (1.35fr, 1fr), gutter: 26pt, align: top,
   shot("siegel-1", "The title slide in siegel: parchment, a cipher disk, the title once more in Caesar's cipher"),
   [
     Under the title stands:
@@ -580,7 +639,7 @@ return {
     #sheet("teacher", "The teacher's handout: the slide with its gaps filled, under it the note and the solution")
   ],
   [
-    *For the class:* gaps and room to write
+    *For the class:* gaps, room to write
     #v(10pt, weak: true)
     #sheet("students", "The students' handout: the same slide with empty gaps, under it ruled lines")
   ],
@@ -595,18 +654,18 @@ return {
   upgrade".
 ]
 
-#text(size: 25pt, raw("#import \"@preview/typstage:0.6.0\": *", lang: "typ"))
-#v(6pt)
+#text(size: 25pt, raw("#import \"@preview/typstage:0.7.0\": *", lang: "typ"))
+#v(2pt)
 
 *Coming from 0.3.0?* Usually this line is all you change.
 
 #[
   #set text(size: 21pt)
   #set list(spacing: 0.75em)
-  - *New names* such as `gap`, `shape` and `model`: import a package that has the
-    same one after typstage.
-  - *Mistakes that used to pass* stop the build and say what to write instead,
-    text beside the list in `stagger` for example.
+  - *The old look* is one word away: `theme: "legacy.lesson"`.
+  - *New names* such as `gap` and `model`: import a package that has the same
+    one after typstage.
+  - *Mistakes that used to pass* stop the build and say what to write instead.
   - *Esc* only closes. The overview opens with #key[o].
 ]
 

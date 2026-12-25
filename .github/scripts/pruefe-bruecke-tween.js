@@ -27,7 +27,7 @@ const fs = require("fs"), os = require("os"), path = require("path");
 const WURZEL = path.resolve(__dirname, "..", "..");
 const LIVE = process.argv.includes("--live");
 
-const DECK = `#import "@preview/typstage:0.6.0": *
+const DECK = `#import "@preview/typstage:0.7.0": *
 #show: presentation.with(transition: "none")
 == GeoGebra
 #geogebra(height: 150pt)
@@ -56,7 +56,7 @@ const DECK = `#import "@preview/typstage:0.6.0": *
 `;
 
 // Nur die Schritte zählen: Tween zuletzt, zwei hintereinander, Text danach.
-const LETZTER = `#import "@preview/typstage:0.6.0": *
+const LETZTER = `#import "@preview/typstage:0.7.0": *
 #show: presentation.with(transition: "none")
 ` + [["geogebra", "ggb"], ["desmos", "dsm"]].map(([rahmen, k]) => ["", `#${k}-tween("a", at: 3, to: 4)`, "#pause\n#pause\nText"]
   .map((danach) => `== ${k}\n#${rahmen}(${k === "dsm" ? "api-key: demo-key, " : ""}height: 150pt)\n#${k}-tween("a", at: 2, to: 3)\n${danach}\n`).join("")).join("");
@@ -94,7 +94,7 @@ function soll(gut, was, wert) {
   try {
     const paket = path.join(tmp, "pkg", "preview", "typstage");
     fs.mkdirSync(paket, { recursive: true });
-    fs.symlinkSync(WURZEL, path.join(paket, "0.6.0"), "dir");
+    fs.symlinkSync(WURZEL, path.join(paket, "0.7.0"), "dir");
     const baue = (name, quelle, rahmen) => {
       const ziel = path.join(tmp, name + ".html");
       fs.writeFileSync(path.join(tmp, name + ".typ"), quelle);

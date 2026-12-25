@@ -31,10 +31,10 @@ tmp = tempfile.mkdtemp(prefix="typstage-loesung-")
 pk = os.path.join(tmp, "pk")
 for raum in ("schule", "preview"):
     os.makedirs(os.path.join(pk, raum, "typstage"))
-    os.symlink(WURZEL, os.path.join(pk, raum, "typstage", "0.6.0"))
+    os.symlink(WURZEL, os.path.join(pk, raum, "typstage", "0.7.0"))
 
 # Mit `ohne=1` fallen allein die Lösungen weg, sonst ist es dasselbe Deck.
-DECK = r'''#import "@preview/typstage:0.6.0": *
+DECK = r'''#import "@preview/typstage:0.7.0": *
 #set text(lang: "de")
 #set math.equation(numbering: "(1)")
 #show: presentation.with(title: [Leck],
@@ -171,7 +171,7 @@ def teil_papier():
 
 
 def teil_meldungen():
-    kopf = '#import "@preview/typstage:0.6.0": *\n#show: presentation.with()\n== A\n'
+    kopf = '#import "@preview/typstage:0.7.0": *\n#show: presentation.with()\n== A\n'
     faelle = {
         "Fußnote": ("#solution[x#footnote[y]]", "a footnote cannot stand in solution()"),
         "Fußnote im Feld": ('#textbox("a", solution: [x#footnote[y]])', "a footnote cannot stand in textbox(solution: …)"),

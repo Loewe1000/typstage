@@ -26,7 +26,7 @@
 // Klage aufhören zu klagen, und dann wäre der stille Verlust zurück, den
 // niemand bemerkt.
 
-#import "@preview/typstage:0.6.0": *
+#import "@preview/typstage:0.7.0": *
 
 #show: presentation.with(
   title: [Verloren, aber nicht stillschweigend],

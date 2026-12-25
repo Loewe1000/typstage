@@ -1,4 +1,6 @@
-#import "@preview/typstage:0.6.0": *
+#import "@preview/typstage:0.7.0": *
+
+#set text(lang: "de")
 
 #show: presentation.with(
   title: [Der Satz des Pythagoras],

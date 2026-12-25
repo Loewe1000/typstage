@@ -114,10 +114,13 @@ const GGB = `window.GGBApplet = function (p) {
     const krumm = eins("A", { kopf: "room: (clock: (step: duration(milliseconds: 5500)))" });
     soll(krumm.klage !== null, "und weiterhin keine krumme");
 
-    const ohne = hoehe(eins("OBEN steht Text.").datei, "OBEN");
+    // Ohne die Luft unter dem Titel, die mit der Höhe des Rumpfs geht, und ohne
+    // die größere Schrift für einen einzelnen Satz.
+    const fest = { kopf: "theme: themes.default + (body-position: 0%, lead: none)" };
+    const ohne = hoehe(eins("OBEN steht Text.", fest).datei, "OBEN");
     const mit = hoehe(eins(`#side-by-side(equal: true)[OBEN steht Text.
 
-#card[Kurz]][#card[#lorem(40)]]`).datei, "OBEN");
+#card[Kurz]][#card[#lorem(40)]]`, fest).datei, "OBEN");
     soll(Math.abs(ohne - mit) < 1, "Text über einer Karte beginnt mit `equal: true` am Rumpf", [ohne, mit]);
 
     for (const [art, auf] of [["stagger", "#stagger["], ["cue", `#cue("c")[`]]) {
@@ -131,15 +134,16 @@ const GGB = `window.GGBApplet = function (p) {
       soll(g.klage === null && g.text.includes("zwei"), `und \`${art}\` mit einer Liste allein baut`, g.klage);
     }
 
+    // Der Punkt hinter der Zahl ist Sache des Themes.
     const start = eins("#stagger[\n5. fünf\n+ sechs\n]").text;
-    soll(/5\. fünf/.test(start) && /6\. sechs/.test(start), "`stagger` behält den Startwert", start);
+    soll(/5\.? fünf/.test(start) && /6\.? sechs/.test(start), "`stagger` behält den Startwert", start);
     const muster = eins(`#set enum(numbering: "a)")\n#stagger[\n+ eins\n+ zwei\n]`).text;
     soll(/a\) eins/.test(muster) && /b\) zwei/.test(muster), "und die Nummerierung", muster);
     const cue = eins(`#cue("c")[\n3. drei\n+ vier\n]`).text;
-    soll(/3\. drei/.test(cue) && /4\. vier/.test(cue), "`cue` behält die Nummern", cue);
+    soll(/3\.? drei/.test(cue) && /4\.? vier/.test(cue), "`cue` behält die Nummern", cue);
 
     const ab = eins(`#set enum(reversed: true)\n#stagger[\n+ eins\n+ zwei\n]`).text;
-    soll(/2\. eins/.test(ab) && /1\. zwei/.test(ab), "`reversed` zählt abwärts", ab);
+    soll(/2\.? eins/.test(ab) && /1\.? zwei/.test(ab), "`reversed` zählt abwärts", ab);
     const klammer = eins(`#speaker-note[$underbrace(a + b, "Summe") = c$]`, { art: "html" }).text;
     soll(/data-note="[^"]*Summe/.test(klammer), "die Beschriftung einer Klammer steht in der Notiz",
       (/data-note="([^"]*)"/.exec(klammer) || [])[1]);

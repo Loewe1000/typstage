@@ -20,7 +20,7 @@
 // vision slide step forward one at a time and step back again instead of
 // standing there together. A manifesto asserts in sequence.
 
-#import "@preview/typstage:0.6.0": *
+#import "@preview/typstage:0.7.0": *
 
 // ── Two colours; the deck has no more ──────────────────────────────────────
 #let cream = rgb("#fffcf9")
@@ -97,7 +97,7 @@ They can inform, persuade, teach, or spark discussion.]
     text(size: 52pt * k, weight: "bold", fill: red,
          [#s.title <ts-title-slide-title>])
     v(10pt * k)
-    text(size: 16pt * k, fill: red,
+    text(size: 22pt * k, fill: red,
          [#s.subtitle <ts-title-slide-subtitle>])
   }))
   place(bottom + left, dx: 45pt * k, dy: -45pt * k, {
@@ -105,7 +105,7 @@ They can inform, persuade, teach, or spark discussion.]
     [#rect(width: geo.width - 90pt * k, height: 1pt * k) <ts-title-slide-rule>]
   })
   place(bottom + right, dx: -45pt * k, dy: -55pt * k,
-        text(size: 12pt * k, fill: red, [#s.author <ts-title-slide-byline>]))
+        text(size: 15pt * k, fill: red, [#s.author <ts-title-slide-byline>]))
 }
 
 /// The red plate: full bleed, one word, one full stop.
@@ -141,7 +141,7 @@ They can inform, persuade, teach, or spark discussion.]
   surface: cream,
   border: red,
   font: ("Iowan Old Style", "Charter", "Libertinus Serif"),
-  size: 16pt,
+  size: 21pt,
   header: "plain",
   footer: "none",
   progress: "none",
@@ -174,7 +174,7 @@ They can inform, persuade, teach, or spark discussion.]
                      second line here has not understood the deck.])[
     #plate(align: center + horizon)[
       #block(width: 70%, std.align(center,
-        title-text([Write a short introduction here.], size: 1.9em)))
+        title-text([Write a short introduction here.], size: 1.8em)))
     ]
   ],
 
@@ -200,10 +200,10 @@ They can inform, persuade, teach, or spark discussion.]
   slide(none)[
     #bands((1fr, 0.72fr),
       plate(inset: (left: 48pt, right: 24pt), align: left + horizon)[
-        #title-text([Welcome to\ presentation], size: 2.05em)
+        #title-text([Welcome to\ presentation], size: 1.7em)
         #v(12pt)
         #body-text([I'm Rain, and I'll be sharing with you my beautiful ideas.
-                    Follow me at \@reallygreatsite to learn more. #copy])
+                    Follow me at \@reallygreatsite to learn more.])
       ],
       plate(inset: (top: 44pt, right: 48pt, bottom: 38pt), plated(1)),
     )
@@ -217,7 +217,7 @@ They can inform, persuade, teach, or spark discussion.]
       plate(inset: 48pt, align: left + horizon)[
         #set par(leading: 0.28em)
         #title-text([Our company was\ created with the\ vision to be the best\
-                     in the industry.], size: 1.85em)
+                     in the industry.], size: 1.45em)
       ],
       // The dividing rule, drawing itself.
       plate(align: center + horizon, divider),
@@ -232,8 +232,8 @@ They can inform, persuade, teach, or spark discussion.]
             ([What we do?], [Describe the value your company creates.]),
             ([Why we do it?], [Explain the purpose that guides the team.]),
           ).map(q => block(width: 100%, {
-            block(above: 0pt, below: 0.35em, title-text(q.first(), size: 1.1em))
-            body-text(q.last(), size: 0.82em)
+            block(above: 0pt, below: 0.35em, title-text(q.first(), size: 1.15em))
+            body-text(q.last(), size: 0.84em)
           })),
         )
       ],
@@ -247,12 +247,12 @@ They can inform, persuade, teach, or spark discussion.]
   slide(none)[
     #bands((1fr, 1fr),
       plate(inset: 45pt, align: left + horizon)[
-        #std.align(center, title-text([Mission], size: 2.05em))
+        #std.align(center, title-text([Mission], size: 1.7em))
         #v(16pt)
         #body-text(copy)
       ],
       plate(fill: red, inset: 45pt, align: left + horizon)[
-        #std.align(center, text(size: 2.05em, weight: "bold", fill: cream)[Vision])
+        #std.align(center, text(size: 1.7em, weight: "bold", fill: cream)[Vision])
         #v(16pt)
         #text(size: 0.92em, fill: cream, copy)
       ],
@@ -268,7 +268,7 @@ They can inform, persuade, teach, or spark discussion.]
                      first: here stands who we are, there stands what we do.])[
     #bands((0.98fr, 4pt, 0.97fr),
       plate(inset: 48pt, align: left + horizon,
-            title-text([Meet the team], size: 2.05em)),
+            title-text([Meet the team], size: 1.7em)),
       plate(align: center + horizon, divider),
       plate(inset: (left: 24pt, right: 48pt), align: left + horizon)[
         #stagger(spacing: 14pt, start: 3, enter: "fade-left",
@@ -276,15 +276,15 @@ They can inform, persuade, teach, or spark discussion.]
              ("Shoulder to shoulder", "we build it", 1),
              ("At the desk", "we write it down", 3))
             .map(zeile => grid(
-              columns: (72pt, 1fr), column-gutter: 14pt, align: horizon,
-              block(width: 72pt, height: 72pt, plated(zeile.at(2))),
+              columns: (96pt, 1fr), column-gutter: 14pt, align: horizon,
+              block(width: 96pt, height: 96pt, plated(zeile.at(2))),
               // Zwei Blöcke mit gesetztem Abstand, kein `linebreak`: der
-              // Zeilenumbruch ließ Name und Zeile darunter über die ganzen 72
-              // Punkte der Reihe auseinanderlaufen -- oben der Name, unten die
+              // Zeilenumbruch ließ Name und Zeile darunter über die ganze Höhe
+              // der Reihe auseinanderlaufen -- oben der Name, unten die
               // Zeile, dazwischen Luft. Dieselbe Form wie auf der Zahlenfolie.
               block(width: 100%, {
                 block(above: 0pt, below: 0.3em,
-                      title-text(zeile.at(0), size: 1.07em))
+                      title-text(zeile.at(0), size: 1.1em))
                 block(above: 0pt, below: 0pt,
                       body-text(zeile.at(1), size: 0.8em))
               }),
@@ -305,7 +305,7 @@ They can inform, persuade, teach, or spark discussion.]
     #bands((0.82fr, 1fr),
       plate(inset: (top: 44pt, left: 48pt, bottom: 38pt), plated(2)),
       plate(inset: (left: 30pt, right: 48pt), align: left + horizon)[
-        #title-text([One project], size: 2.05em)
+        #title-text([One project], size: 1.7em)
         #v(12pt)
         #body-text(copy)
         #v(18pt)
@@ -335,7 +335,7 @@ They can inform, persuade, teach, or spark discussion.]
                      it does not hand them round as a table.])[
     #bands((1.05fr, 4pt, 0.91fr),
       plate(inset: 48pt, align: left + horizon)[
-        #title-text([Market research], size: 2.05em)
+        #title-text([Market research], size: 1.7em)
         #v(12pt)
         #body-text(copy)
       ],
@@ -352,8 +352,8 @@ They can inform, persuade, teach, or spark discussion.]
              ([−12%], [Elaborate on the statistic here.]))
             .map(pair => block(width: 100%, {
               block(above: 0pt, below: 0.3em,
-                    title-text(pair.first(), size: 1.75em))
-              body-text(pair.last(), size: 0.82em)
+                    title-text(pair.first(), size: 2em))
+              body-text(pair.last(), size: 0.84em)
             })),
         )
       ],
@@ -364,7 +364,7 @@ They can inform, persuade, teach, or spark discussion.]
   slide(none, note: [First the field, then the curve, then the mark. Three
                      stages, and the third one is the claim.])[
     #plate(inset: (top: 42pt, left: 48pt, right: 48pt, bottom: 34pt))[
-      #title-text([Market research], size: 2.05em)
+      #title-text([Market research], size: 1.7em)
       #v(4pt)
       #body-text(copy)
       #v(18pt)
@@ -372,7 +372,7 @@ They can inform, persuade, teach, or spark discussion.]
       // function is called once per stage and asked what is already due;
       // whatever is not yet due is set out of air and still takes up its
       // room. That is why nothing shifts when the curve arrives.
-      #build(from => block(width: 100%, height: 210pt, {
+      #build(from => block(width: 100%, height: 230pt, {
         let w = 100%
         // Axes: there from the start.
         place(bottom + left, line(length: w, stroke: 0.8pt + red))
@@ -382,7 +382,7 @@ They can inform, persuade, teach, or spark discussion.]
         // the same colour with no opacity, not `none`: the curve is set and
         // measured, it just cannot be seen.
         place(bottom + left, curve(
-          stroke: 2pt + from(2, red),
+          stroke: 4pt + from(2, red),
           curve.move((4%, -12%)),
           curve.line((22%, -26%)),
           curve.line((40%, -20%)),
@@ -393,7 +393,7 @@ They can inform, persuade, teach, or spark discussion.]
         // And the mark from stage three.
         place(bottom + left, dx: 74%, dy: -84%,
               from(3, block(inset: 6pt, fill: cream,
-                            title-text([+88%], size: 1.15em))))
+                            title-text([+88%], size: 1.5em))))
       }), steps: 3)
     ]
   ],
@@ -406,7 +406,7 @@ They can inform, persuade, teach, or spark discussion.]
         #title-text([“], size: 2.8em)
         #v(-14pt)
         #title-text([Write an original statement or\ inspiring quote.],
-                    size: 1.9em)
+                    size: 1.7em)
         #v(12pt)
         #body-text([Include a credit, citation, or supporting message],
                    size: 0.85em)
@@ -417,7 +417,7 @@ They can inform, persuade, teach, or spark discussion.]
   // ── 13 Contact ───────────────────────────────────────────────────────────
   slide(none)[
     #plate(inset: 48pt, align: left + horizon)[
-      #title-text([Contact us], size: 2.05em)
+      #title-text([Contact us], size: 1.7em)
       #v(16pt)
       #body-text([
         123 Anywhere St., Any City, ST 12345 \

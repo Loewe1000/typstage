@@ -8,7 +8,8 @@
 #import "palettes.typ": contrast
 #import "notes.typ": loesung-merken, privat-pruefen
 #import "richtung.typ": am-ende
-#import "themes.typ": font-args, theme-state
+#import "themes.typ": font-args
+#import "zustand.typ": theme-state
 
 // ── Raster ──────────────────────────────────────────────────────────────────
 

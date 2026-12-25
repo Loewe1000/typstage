@@ -29,15 +29,28 @@
 // white space under it. `#v(1fr)` at both ends centres one; a pure `fr` spacer
 // is passed through untouched even where it stands next to tracked elements.
 
-#import "@preview/typstage:0.6.0": *
+#import "@preview/typstage:0.7.0": *
 
 // Two meaning colours, declared once here and passed in wherever they are
 // needed. This deck's theme keeps none of its own. `live` marks the parts of a
 // slide that actually move, so even a still screenshot says which half of the
 // slide is alive; `done` is its counterpart on the bridged lamp.
-#let t = themes.default + palettes.textbook
+// `body-position` is the air under a title. The theme gives 48pt; here it is
+// less, because most slides carry a drawing and centre it themselves.
+#let t = themes.default + palettes.textbook + (body-position: 16pt)
 #let live = t.accent
 #let done = rgb("#3f7d3a")
+
+// A listing in the size the last row needs. `size` is what the letters measure
+// on the slide: `raw` sets them at 0.88 of the text around, so that is undone.
+// Several lines stand on one field; the theme tints inline code line by line.
+#let code(lang, body, size: 16pt) = {
+  set par(leading: 0.6em)
+  let satz = text(size: size / 0.88, raw(lang: lang, body))
+  if not body.contains("\n") { return satz }
+  show highlight: it => it.body
+  block(fill: t.surface, inset: (x: 7pt, y: 8pt), satz)
+}
 
 #show: presentation.with(
   theme: t,
@@ -57,7 +70,10 @@
   // The style hook reaches slides *and* the moving parts. A tracked element is
   // typeset a second time, in a frame of its own, and that frame never sees a
   // `#set` rule written in the document, so shared typography has to go here.
-  style: it => { set par(justify: false); it },
+  style: it => {
+    set par(justify: false)
+    it
+  },
   // What reaches the room, as against what only the speaker sees. Every entry
   // is at work in this deck, and the section "In the room" shows each one: the
   // clock reads in fives, `a` sounds the horn, the bell is what the video on
@@ -70,10 +86,8 @@
     pointer: (size: 3%),
   ),
   // The link back to the contents at the foot of every section slide, in this
-  // deck's own words: the default word and the slide it leads to. In white,
-  // because the theme sets it in the accent and this deck's accent is blue on
-  // a red section ground; the slide about `section-back` prints both numbers.
-  section-back: back => text(fill: white)[#back.word · slide #back.contents.number],
+  // deck's own words: the default word and the slide it leads to.
+  section-back: back => [#back.word · slide #back.contents.number],
   // For the PDF of a lesson: with `--input typstage-annotations=7a.json` the
   // strokes and texts of that class are set into it. Without the input this
   // line does nothing. The slide "On paper" quotes the call.
@@ -94,7 +108,7 @@
 
 #v(1fr)
 
-#contents(highlight: true)
+#text(size: 30pt, contents(highlight: true))
 
 #v(1fr)
 
@@ -107,47 +121,98 @@
   how it is made is the next one.
 ]
 
+// One file on the left, three things it turns into on the right, drawn: a
+// browser window, a pile of pages, a sheet with room to write.
+#let grau(w, h: 7pt) = rect(width: w, height: h, fill: t.border, stroke: none)
+#let blatt(w, h, body) = box(width: w, height: h, fill: white,
+  stroke: 1.5pt + t.muted, body)
+#let mini(w, h) = blatt(w, h, {
+  place(dx: 8%, dy: 14%, rect(width: 46%, height: 10%, fill: live, stroke: none))
+  for (i, b) in (70%, 58%, 64%).enumerate() {
+    place(dx: 8%, dy: 38% + i * 16%, rect(width: b, height: 6%, fill: t.border, stroke: none))
+  }
+})
+#let ausgabe(bild, was, wie) = align(center, {
+  box(height: 150pt, align(center + horizon, bild))
+  v(8pt, weak: true)
+  strong(was)
+  linebreak()
+  text(size: 18pt, fill: t.muted, wie)
+})
+
 #v(1fr)
 
-// `align: top` rather than the default `horizon`: two boxes of unequal height
-// would otherwise hang from their middles and their title bars would not line
-// up, which reads as a mistake.
-#side-by-side(
-  split: (1fr, 1fr), align: top,
-  card(title: [What goes in])[
-    One `.typ` file. Headings cut it into slides: `=` opens a section, `==` a
-    slide, a bare `==` one with no title bar.
-  ],
-  callout(title: [What comes out])[
-    An animated talk as a single HTML file, a slide deck as PDF (one page per
-    slide, or with `pages: "step"` one per step), and with `handout: 3` a
-    handout with room to write.
-  ],
+#grid(columns: (236pt, 44pt, 1fr, 1fr, 1fr), column-gutter: 6pt, align: center + horizon,
+  align(start, blatt(236pt, 200pt, pad(16pt, code("typ",
+    "= A section\n== A slide\nOne point.\n#pause\nAnd another.", size: 18pt)))),
+  curve(stroke: 4pt + live, curve.move((0pt, 0pt)), curve.line((30pt, 0pt)),
+        curve.move((18pt, -11pt)), curve.line((31pt, 0pt)), curve.line((18pt, 11pt))),
+  ausgabe(box(width: 156pt, height: 110pt, {
+    place(rect(width: 100%, height: 100%, fill: t.surface, stroke: 1.5pt + t.muted, radius: 5pt))
+    for i in range(3) { place(dx: 8pt + i * 11pt, dy: 6pt, circle(radius: 3pt, fill: t.muted, stroke: none)) }
+    place(dx: 10pt, dy: 20pt, mini(136pt, 78pt))
+    place(dx: 112pt, dy: 66pt, polygon(fill: live, stroke: none, (0pt, 0pt), (20pt, 11pt), (0pt, 22pt)))
+  }), [A talk], [HTML, it moves]),
+  ausgabe(box(width: 150pt, height: 110pt, {
+    for i in (2, 1, 0) { place(dx: i * 12pt, dy: 20pt - i * 10pt, mini(126pt, 78pt)) }
+  }), [Slides], [PDF, a page each]),
+  ausgabe(blatt(104pt, 146pt, {
+    for i in range(3) {
+      place(dx: 8pt, dy: 10pt + i * 45pt, mini(50pt, 32pt))
+      for k in range(3) { place(dx: 64pt, dy: 16pt + i * 45pt + k * 10pt, line(length: 32pt, stroke: 1pt + t.muted)) }
+    }
+  }), [A handout], [PDF, `handout: 3`]),
 )
 
-#anim([The HTML carries the slides; linked videos and web embeds load separately.],
+#v(1fr)
+
+#anim([The HTML carries every slide. Only videos and web embeds load from outside.],
       at: 2, enter: "fade-up")
 
 #v(1fr)
 
 == Typst sets, the browser moves
 
+#let satz = $a^2 + b^2 = c^2$
+#let feld-breite = 372pt
+#let buehne(body) = box(width: feld-breite, height: 150pt, fill: t.surface, body)
+
 #v(1fr)
 
-#statement(size: 1.3em)[
-  Every slide is typeset by Typst and embedded as SVG.
-]
+#side-by-side(
+  split: (1fr, 1fr), align: top,
+  align(center)[
+    // The place of the formula, to the point: that is what Typst decides.
+    #buehne({
+      let s = text(size: 44pt, top-edge: "bounds", bottom-edge: "bounds", satz)
+      place(center + horizon, context {
+        let m = measure(s)
+        box(width: m.width, height: m.height, {
+          s
+          for y in (-13pt, m.height) { place(top + left, dy: y, dx: -30pt, line(length: m.width + 60pt, stroke: 1pt + t.muted)) }
+          for x in (0pt, m.width) { place(top + left, dx: x, dy: -30pt, line(length: m.height + 60pt, angle: 90deg, stroke: 1pt + t.muted)) }
+        })
+      })
+    })
 
-// Three steps, each a consequence of the one above it. Shown at once they would
-// be three claims competing for the same glance.
-#anim([The arrangement is therefore the same as in the PDF, down to the point.
-       Motion happens afterwards, and only to what asked for it.],
-      at: "2-", enter: "fade-up")
+    *Typst* places every sign and writes the slide as SVG.
+  ],
+  anim(align(center)[
+    #buehne({
+      for (i, anteil) in (84%, 66%).enumerate() {
+        place(left + horizon, dx: 16pt + i * 56pt, dy: 42pt - i * 38pt,
+              text(size: 44pt, fill: live.transparentize(anteil), satz))
+      }
+      place(left + horizon, dx: 128pt, dy: -36pt, text(size: 44pt, fill: live, satz))
+    })
 
-#anim(callout(title: [Which is why the style hook exists])[
-  A moving element is typeset a second time, in a frame of its own, and that
-  frame does not see the document's `#set` rules. Everything beyond size,
-  colour, font, style, alignment and language belongs in `style:`.
+    The *browser* moves it, and only what asked for it.
+  ], at: "2-", enter: "fade-up"),
+)
+
+#anim(callout(title: [So shared typography goes into `style:`])[
+  A moving piece is set in a frame of its own. That frame does not see the
+  document's `#set` rules.
 ], at: "3-", enter: "fade-up")
 
 #v(1fr)
@@ -159,22 +224,20 @@
 #side-by-side(
   split: (1fr, 1fr), align: top,
   card(title: [As headings])[
-    #text(size: 0.72em, raw(lang: "typ",
-      "#show: presentation.with(title: [My talk])\n\n= A section\n== A slide\nOne point.\n#pause\nAnd another."))
+    #code("typ",
+      "#show: presentation.with(\n  title: [My talk])\n\n= A section\n== A slide\nOne point.\n#pause\nAnd another.")
 
-    The way for talks that are written by hand. This deck uses it.
+    For talks written by hand.
   ],
   card(title: [As arguments])[
-    #text(size: 0.72em, raw(lang: "typ",
-      "#presentation(\n  title-slide(title: [My talk]),\n  section([A section]),\n  slide(title: [A slide],\n        note: [Say this])[One point.],\n)"))
+    #code("typ",
+      "#presentation(\n  title-slide(title: [My talk]),\n  section([A section]),\n  slide(title: [A slide],\n        note: [Say this],\n        [One point.]),\n)\n")
 
-    The way for computed talks -- slides out of a loop.
-    `theme-night.typ` next door does it that way.
+    For talks a script puts together.
   ],
 )
 
-#anim([Pick one and stay with it. In the heading form, `speaker-note[…]` does
-       what `note:` does in the call.], at: 2, enter: "fade-up")
+#anim([Stay with one of the two. This deck is written in headings.], at: 2, enter: "fade-up")
 
 #v(1fr)
 
@@ -187,21 +250,32 @@
 // steps inside a slide.
 #transition("zoom")
 
+// Every row is said twice: the strip in the middle draws on which steps the
+// piece is there, and the tile on the right *is* that piece. The last one
+// stands on step 1, goes away on step 2 and comes back on step 3.
+#let takt(..da) = grid(columns: (46pt,) * 3, column-gutter: 6pt,
+  ..range(1, 4).map(n => box(width: 46pt, height: 46pt,
+    fill: if n in da.pos() { live } else { none },
+    stroke: 1.5pt + if n in da.pos() { live } else { t.border },
+    align(center + horizon, text(weight: 700, top-edge: "cap-height", bottom-edge: "baseline",
+      fill: if n in da.pos() { white } else { t.muted }, str(n))))))
+#let stueck(body) = box(width: 260pt, height: 58pt, fill: t.surface, stroke: 1.5pt + live,
+  align(center + horizon, strong(body)))
+
 #v(1fr)
 
-#stagger(
-  card(title: [at: auto])[The next free step, starting at 2 even for the first
-    element. Use explicit `at: 1` to show it immediately. Consecutive reveals number
-    themselves, so nothing has to be renumbered when one is inserted.],
-  card(title: [at: 3, the same as at: 3-])[A bare number means "from here
-    on". Both are one selection, written two ways.],
+#grid(columns: (1fr, auto, 260pt), column-gutter: 34pt, row-gutter: 18pt,
+  align: start + horizon,
+  text(fill: t.muted)[What you write], text(fill: t.muted)[The steps], text(fill: t.muted)[The piece],
+  code("typ", "anim[..]", size: 24pt), takt(2, 3), anim(stueck[The next free step], at: auto),
+  code("typ", "anim(at: 3)[..]", size: 24pt), takt(3), anim(stueck[From step 3 on], at: 3),
+  code("typ", "anim(at: \"1,3\")[..]", size: 24pt), takt(1, 3),
+  anim(stueck[Here, gone, here again], at: "1,3", enter: "fade-left"),
 )
 
-// This line is the demonstration: it stands on step 1, goes away on step 2 and
-// comes back on step 3. Spelled out it would need a sentence; shown it needs
-// none.
-#anim([And `at: "1,3"` means: here, gone, here again.],
-      at: "1,3", enter: "fade-left")
+#v(1fr)
+
+Without `at:` the pieces number themselves, also after you insert one.
 
 #v(1fr)
 
@@ -210,17 +284,28 @@
 #v(1fr)
 
 #side-by-side(
-  split: (1fr, 1fr), align: top,
-  stagger[
-    - Written as a list. One step per point.
-    - `stagger` sets the bullets itself.
-    - Left to the list, they would stand there before their point arrives.
-  ],
-  stagger(
-    card(title: [As blocks])[Instead of a list, any pieces at all.],
-    card(title: [stride: 0])[All on the same step, spread only by `stagger:` in
-      milliseconds, a wave instead of a sequence.],
-  ),
+  split: (1fr, 1fr), gutter: 40pt, align: horizon,
+  {
+    code("typ", "#stagger[\n  - ..\n  - ..\n]", size: 18pt)
+    v(12pt)
+    stagger[
+      - Write a list.
+      - Every point is one step.
+      - The bullets wait for their points.
+    ]
+  },
+  {
+    // `stride: 0` puts all five on one step; `stagger:` is the delay between
+    // two of them. The bars stand below each other, because a stagger sets
+    // its pieces as a column.
+    code("typ", "#stagger(stride: 0, stagger: 90,\n  bar, bar, bar, bar, bar)", size: 18pt)
+    v(12pt)
+    stagger(stride: 0, stagger: 90, spacing: 9pt,
+      ..(330pt, 280pt, 230pt, 180pt, 130pt).map(b =>
+        block(width: b, height: 24pt, fill: live)))
+    v(10pt)
+    [One keypress, a wave of any pieces.]
+  },
 )
 
 #v(1fr)
@@ -240,25 +325,27 @@
 #v(1fr)
 
 #side-by-side(
-  split: (1fr, 1fr), align: horizon,
+  split: (1.35fr, 1fr), gutter: 34pt, align: horizon,
   build(from => {
-    let w = 260pt
-    let h = 150pt
-    let a = (24pt, h - 24pt)
-    let b = (w - 24pt, h - 24pt)
-    let c = (w - 24pt, 26pt)
+    let w = 420pt
+    let h = 280pt
+    let a = (30pt, h - 34pt)
+    let b = (w - 34pt, h - 34pt)
+    let c = (w - 34pt, 20pt)
+    let name(x, y, body, ..stil) = place(dx: x, dy: y, text(size: 30pt, ..stil, body))
     box(width: w, height: h, {
-      place(line(start: a, end: b, stroke: 3pt + t.muted))
-      place(line(start: b, end: c, stroke: from(2, 3pt + t.muted)))
-      place(line(start: a, end: c, stroke: from(3, 3.5pt + live)))
-      place(dx: 74pt, dy: 44pt, from(3, text(size: 0.8em, fill: live)[c]))
+      place(line(start: a, end: b, stroke: 5pt + t.muted))
+      name(w / 2 - 10pt, h - 30pt, $a$)
+      place(line(start: b, end: c, stroke: from(2, 5pt + t.muted)))
+      place(dx: w - 58pt, dy: h - 58pt, rect(width: 24pt, height: 24pt, stroke: from(2, 2pt + t.muted)))
+      place(dx: w - 24pt, dy: h / 2 - 24pt, from(2, text(size: 30pt, $b$)))
+      place(line(start: a, end: c, stroke: from(3, 6pt + live)))
+      place(dx: w / 2 - 34pt, dy: h / 2 - 62pt, from(3, text(size: 34pt, fill: live, $c$)))
     })
-  }, steps: 3),
+  }, steps: 3, start: 1),
   stagger[
-    - `steps` is said, not guessed: what the drawing does with its question is
-      nobody's business from outside.
-    - Exactly one stage is drawn at a time. Three layers stacked would paint
-      the same axes and labels three times over, and the ink adds up.
+    - `steps: 3` asks the drawing three times what is due.
+    - Only one stage is drawn at a time, so no line is printed twice.
   ],
 )
 
@@ -278,75 +365,97 @@
   class clock.
 ]
 
+// f(x) = 1.5 sin x + 0.9 between 0.5 and 5.9. In that window it crosses zero
+// twice, turns twice and is steepest at pi.
+#let graph = (w: 420pt, h: 250pt)
+#let gx(x) = (x - 0.2) / 5.9 * graph.w
+#let gy(y) = graph.h * (1 - (y + 1.1) / 3.9)
+#let gf(x) = 1.5 * calc.sin(x) + 0.9
+#let marke-bei(x) = place(dx: gx(x) - 9pt, dy: gy(gf(x)) - 9pt,
+  circle(radius: 9pt, fill: live, stroke: 2pt + white))
+#let tangente(x, m, r) = place(line(start: (gx(x - r), gy(gf(x) - m * r)),
+  end: (gx(x + r), gy(gf(x) + m * r)), stroke: 4pt + live))
+
 #v(1fr)
 
+// The group has to stand before its layers in the source, because a layer
+// looks up which step its point was given. Each layer rides along with its own
+// point, wherever the room puts it.
 #side-by-side(
-  split: (1.15fr, 1fr), align: top,
-  cue("reading")[
-    - Where the curve crosses zero.
+  split: (1fr, 420pt), gutter: 30pt, align: horizon,
+  text(size: 26pt, cue("reading")[
+    - Where it crosses zero.
     - Where it turns.
     - Where it is steepest.
-  ],
-  stagger[
-    - Unset, the points keep their reading order, so a late one does not push
-      the others down when it arrives.
-    - `cue-layer` hangs a sentence, a formula or a drawing on one of the
-      points. It shares that point's step, wherever the room puts it.
-  ],
+  ]),
+  box(width: graph.w, height: graph.h, {
+    place(line(start: (0pt, gy(0)), end: (graph.w, gy(0)), stroke: 2pt + t.muted))
+    let punkte = range(0, 91).map(i => { let x = 0.5 + i * 0.06; (gx(x), gy(gf(x))) })
+    place(curve(stroke: 4pt + t.ink, curve.move(punkte.first()), ..punkte.slice(1).map(curve.line)))
+    let ebene(n, body) = place(top + left, cue-layer("reading", n,
+      box(width: graph.w, height: graph.h, body)))
+    ebene(1, { marke-bei(3.785); marke-bei(5.640) })
+    ebene(2, { for x in (calc.pi / 2, 3 * calc.pi / 2) { tangente(x, 0, 0.6); marke-bei(x) } })
+    ebene(3, { tangente(calc.pi, -1.5, 0.75); marke-bei(calc.pi) })
+  }),
 )
 
-// The layer belongs to the second point and rides along with it. The group has
-// to stand before its layers in the source, because a layer looks up which
-// step its point was given.
-#cue-layer("reading", 2,
-  align(center, text(size: 0.9em, fill: live)[
-    The turning point is the one they name first.
-  ]))
+#v(1fr)
+
+A digit shows the point just named, `cue-layer` marks it in the drawing.
 
 #v(1fr)
 
 == pause: for slides that simply unfold
 
-// Long enough to fill its own height, so no centring pair here. A single
-// `#v(1fr)` would push the whole body to the bottom rather than centre it.
-No `anim`, no step numbers: everything after a `#pause` arrives one step later.
-This slide holds two of them, and you have just crossed the first.
+#v(1fr)
+
+#text(size: 26pt)[Everything after a `#pause` arrives one step later. You have just
+crossed the first.]
 
 #pause
 
-#callout(title: [Where it does not reach])[
-  `#pause` is read at the top level of a slide body. Inside a grid cell or a
-  table the content is a field of an element, not part of the body. There it is
-  not seen, and `anim` has to do the work.
+#callout(kind: "warning", title: [Where it does not reach])[
+  Inside a grid cell, a table or a card, `#pause` is not seen. Take `anim` there.
 ]
 
 #pause
 
-That is the whole of it: two markers, three steps, and not a number anywhere.
-For anything finer (a piece that comes back later, two that arrive together),
-reach for `anim`.
-
-== alternatives: one place, changing content
+#text(size: 26pt)[Two markers, three steps, and not a number anywhere.]
 
 #v(1fr)
+
+== alternatives: one place, changing content
 
 // Three versions in the same box, each replacing the one before. The box is as
 // large as the largest of them, so nothing around it jumps, which is the whole
 // reason to reach for this instead of three separate `anim`s.
-#alternatives(
-  card(title: [First version])[One replaces the one before it, in exactly the
-    same place. Nothing around it moves, because the space reserved is that of
-    the largest version.],
-  card(title: [Second version])[For the same statement in several passes, or
-    for a drawing that changes step by step while its caption stays put.],
-  card(title: [Third version])[`inline: true` turns the whole thing into a
-    change in the middle of a running line.],
-)
-
-#anim([Three cards, one place. Only the last one reaches the PDF. Printed, all
-       three would lie on top of one another.], at: 4, enter: "fade-up")
+#let geteilt(n, bruch) = align(center, {
+  let w = 620pt
+  box(width: w, height: 120pt, {
+    for i in range(n) {
+      place(dx: i * w / n, rect(width: w / n, height: 120pt, stroke: 2.5pt + t.ink,
+        fill: if i < n / 2 { live } else { t.surface }))
+    }
+  })
+  v(6pt)
+  block(text(size: 34pt, bruch))
+})
 
 #v(1fr)
+
+// `start: 1`, so the slide does not open empty.
+#align(center, alternatives(start: 1,
+  geteilt(2, $1/2$),
+  geteilt(4, $1/2 = 2/4$),
+  geteilt(8, $1/2 = 2/4 = 4/8$),
+))
+
+#v(1fr)
+
+#anim([Three versions in one place. Paper shows the last.], at: 3, enter: "fade-up")
+
+#v(0.5fr)
 
 = Moving
 
@@ -359,17 +468,17 @@ reach for `anim`.
 
 #v(1fr)
 
-#statement(size: 1.4em, color: live)[
+#statement(size: 2.4em, color: live)[
   #morph(<identity>, $ e^(i pi) + 1 = 0 $)
 ]
 
-#anim([The same formula stands on the next slide once more. It does not appear
-       there anew. It flies across and grows on the way, and the flight is what
-       says "this is that formula, not a second one".],
+#v(0.5fr)
+
+#anim([On the next slide it stands again. It does not appear there anew, it
+       *flies* across and grows on the way.],
       at: "2-", enter: "fade-up")
 
-#anim([Source and target have to sit on *adjacent* slides; the flight is made
-       out of the change between exactly two. Longer chains are built link by
+#anim([The two have to sit on *adjacent* slides. Longer chains are built link by
        link.], at: "3-", enter: "fade-up")
 
 #v(1fr)
@@ -383,15 +492,13 @@ reach for `anim`.
 
 #v(1fr)
 
-#align(center, morph(<identity>, text(size: 2.4em, fill: live)[$ e^(i pi) + 1 = 0 $]))
+#align(center, morph(<identity>, text(size: 5em, fill: live)[$ e^(i pi) + 1 = 0 $]))
 
 #v(1fr)
 
-#anim(align(center, block(width: 64%,
-  text(size: 0.9em, fill: t.muted)[
-    Whatever transition a slide asks for, a morph overrides it with a
-    cross-fade: otherwise the flight would ride on a moving stage.
-  ])), at: "2-", enter: "fade")
+#anim(align(center, block(width: 76%)[
+    While it flies, the slides cross-fade, whatever transition they ask for.
+  ]), at: "2-", enter: "fade")
 
 #v(0.5fr)
 
@@ -401,17 +508,16 @@ reach for `anim`.
 
 #v(1fr)
 
-Glyphs are paired by their outline, and where that is ambiguous, by proximity.
-Usually that is right. Where it is not (because the same letter occurs twice
-and the wrong two find each other), the piece gets a name instead.
-
-#statement(size: 1.4em)[
+#statement(size: 2.6em)[
   #morph(<sum>, $ #pin("a", $a$) + #pin("b", $b$) = c $)
 ]
 
-#anim([On the next slide the same equation is solved for #box($c$). Watch the
-       two named terms swap sides: pinned, they take the long way round instead
-       of the short one.], at: "2-", enter: "fade-up")
+#v(0.5fr)
+
+Glyphs find each other by shape, and then by distance. Where the wrong two would
+meet, give the piece a name: `pin("a", $a$)`.
+
+#anim([On the next slide the two named letters swap sides.], at: "2-", enter: "fade-up")
 
 #v(1fr)
 
@@ -421,29 +527,23 @@ and the wrong two find each other), the piece gets a name instead.
 
 #v(1fr)
 
-#align(center, morph(<sum>, text(size: 2em)[$ c = #pin("b", $b$) + #pin("a", $a$) $]))
+#align(center, morph(<sum>, text(size: 4em)[$ c = #pin("b", $b$) + #pin("a", $a$) $]))
 
 #v(1fr)
 
-#anim(align(center, block(width: 64%,
-  text(size: 0.9em, fill: t.muted)[
-    Without the pins both letters would find the nearest matching outline and
-    quietly stay where they were.
-  ])), at: "2-", enter: "fade")
+#anim(align(center)[
+    Without the names both letters would have stayed where they were.
+  ], at: "2-", enter: "fade")
 
 // What a name is worth beyond the pairing, and the one number behind it. A
 // formula of more than 120 glyphs moves as one block -- per glyph it would
 // read as a swarm, and every glyph costs two ghosts -- but the named pieces
 // travel even there. The listing is quoted and not set: this deck's longest
 // formula has 48 glyphs, so the number would have nothing to do here.
-#anim(align(center, block(width: 78%, {
-  set text(size: 0.78em, fill: t.muted)
-  [A name also outlasts length: above 120 glyphs a formula moves as one block,
-   and the pinned pieces still fly. A deck of long formulas raises the limit:]
-  v(0.4em)
-  text(size: 0.92em, raw(lang: "typ",
-    "#show: presentation.with(morph: (glyph-limit: 400))"))
-})), at: "3-", enter: "fade")
+#anim(align(center)[
+  Above 120 glyphs a formula moves as one block. Raise the limit with \
+  #box(code("typ", "presentation.with(morph: (glyph-limit: 400))", size: 18pt))
+], at: "3-", enter: "fade")
 
 #v(0.5fr)
 
@@ -477,10 +577,10 @@ and the wrong two find each other), the piece gets a name instead.
 // are and not by what they say. Set here rather than left to the reader: a
 // slide that shows two things at once has to name both.
 #let ueber(was, satz) = align(center, {
-  text(size: 0.78em, raw(was))
+  text(size: 20pt, raw(was))
   linebreak()
-  text(size: 0.72em, fill: t.muted, satz)
-  v(10pt)
+  text(size: 18pt, fill: t.muted, satz)
+  v(14pt)
 })
 
 // The chain, as pairs of left-hand and right-hand side. Written apart for one
@@ -510,6 +610,8 @@ and the wrong two find each other), the piece gets a name instead.
   ($#pin("x", $x$)$, $-#pin("halb", $3$) plus.minus sqrt(7)$),
 )
 
+// Measured and set in one size: the rule stands around the `context`.
+#[#set text(size: 24pt)
 #context {
   let breit = calc.max(..kette.map(z => measure(z.first()).width.pt())) * 1pt
   let zeile-roh(z) = box[
@@ -526,12 +628,9 @@ and the wrong two find each other), the piece gets a name instead.
   let luft = 13pt
   let zeile(z) = box(height: zh, align(horizon, zeile-roh(z)))
   side-by-side(
-    split: (1.3fr, 1fr), align: top,
+    split: (1.35fr, 1fr), align: top,
     {
       ueber("stagger(morph: \"rewrite\")", [every line stays])
-      // Etwas kleiner als der Fließtext: die längste Zeile stieß sonst an den
-      // Rand der Spalte.
-      set text(size: 0.9em)
       // Ein Kasten mit fester Höhe, damit `place` an seiner oberen linken Ecke
       // hängt und nicht am Fluss: die Anmerkungen sollen *neben* den Zeilen
       // stehen, nicht unter ihnen.
@@ -548,10 +647,10 @@ and the wrong two find each other), the piece gets a name instead.
           // `top + left` ausdrücklich: ohne eine Ausrichtung hängt `place` an
           // der Stelle im Fluss, an der es steht -- also unter der Kette --
           // und nicht an der Ecke des Kastens.
-          place(top + left, dx: breit + 112pt,
+          place(top + left, dx: breit + 150pt,
                 dy: (nr - 2) * (zh + luft) + zh / 2 - 8pt,
                 stagger-layer("rewrite", nr,
-                              text(size: 0.78em, fill: t.muted, was)))
+                              text(size: 18pt, fill: t.muted, was)))
         }
       })
     },
@@ -560,7 +659,8 @@ and the wrong two find each other), the piece gets a name instead.
       // Das `align(center, …)` gehört um den ganzen Aufruf: `alternatives`
       // baut einen Kasten so breit wie seine breiteste Fassung, und der stand
       // sonst linksbündig unter einer mittigen Überschrift.
-      align(center, alternatives(morph: true, start: 1, align: center + top,
+      v(26pt)
+      align(center, text(size: 25pt, alternatives(morph: true, start: 1, align: center + top,
         $ (#eins + #zwei)^2 $,
         $ (#eins + #zwei)(#drei + #vier) $,
         // Kein Zwischenschritt `a(a+b) + b(a+b)`. Dort wird *eine* Klammer zu
@@ -572,15 +672,10 @@ and the wrong two find each other), the piece gets a name instead.
           + #zwei dot #drei + #zwei dot #vier $,
         $ #eins#drei + #eins#vier + #zwei#drei + #zwei#vier $,
         $ #eins^2 + 2#eins#vier + #vier^2 $,
-      ))
+      )))
     },
   )
-}
-
-#anim(align(center, text(size: 0.8em, fill: t.muted)[
-  Both are `morph` calls of one name with ranges that do not overlap, written
-  out for you.
-]), at: "6-", enter: "fade")
+}]
 
 #v(0.2fr)
 
@@ -592,30 +687,28 @@ and the wrong two find each other), the piece gets a name instead.
 // runtime measures anyway.
 #v(1fr)
 
-#statement(size: 1.3em)[
+#statement(size: 2.2em)[
   $ nabla times bold(E) = - #pin(<detail>, $(partial bold(B)) / (partial t)$) $
 ]
 
-#anim([One of Maxwell's four. What the law actually claims sits in the term on
-       the right, and that term is the smallest thing on the slide.],
+#v(0.5fr)
+
+#anim([One of Maxwell's four. The claim sits in the small term on the right: a
+       magnetic field that *changes*.],
       at: "2-", enter: "fade-up")
 
 // `at: "3"` in quotes is one step closed: in on three, out again on four.
-// 110pt of margin, not the default 16: the term is about 60pt wide, and with
-// a narrow margin the crop came out at six times the size -- a screenful of
-// one fraction, with nothing around it to say where on the slide it sat.
-// A bare `at: 3` would hold the crop to the end of the slide. Coming back out
-// is a keypress like any other, so it is counted like one and shows up in
-// `info().step.total`.
+// 110pt of margin, not the default 16: with a narrow margin the crop came out
+// as a screenful of one fraction, with nothing around it to say where on the
+// slide it sat. A bare `at: 3` would hold the crop to the end of the slide.
+// Coming back out is a keypress like any other, so it is counted like one and
+// shows up in `info().step.total`.
 #camera(<detail>, at: "3", margin: 110pt)
 
-#anim([`margin` is how much of the slide stays around the detail, measured on
-       the unzoomed slide. On paper there is no camera at all: the page is set
-       whole, and the step is still counted, so the handout's footer names the
-       same number as the talk.], at: "4-", enter: "fade-up")
+#anim([`camera(<detail>, at: "3")` goes in for one step. Paper shows the slide
+       whole.], at: "4-", enter: "fade-up")
 
 #v(1fr)
-
 == scene: a drawing that follows a number
 
 // manim's `ValueTracker`, turned around. There a number moves while the film
@@ -627,9 +720,9 @@ and the wrong two find each other), the piece gets a name instead.
 //
 // `stops` are the values themselves and not 0 to 1 -- that is the whole
 // difference to `flipbook`, which knows only how far along it is.
+#let tafel = (w: 430pt, h: 270pt)
 #let tangent(x0) = {
-  let w = 300pt
-  let h = 176pt
+  let (w, h) = tafel
   // The window on the plane: x from -2.2 to 2.2, y from -0.6 to 4.4.
   let px(x) = (x + 2.2) / 4.4 * w
   let py(y) = h - (y + 0.6) / 5.0 * h
@@ -644,39 +737,40 @@ and the wrong two find each other), the piece gets a name instead.
   box(width: w, height: h, clip: true, {
     place(rect(width: w, height: h, fill: t.surface, stroke: none))
     place(line(start: (0pt, py(0)), end: (w, py(0)),
-               stroke: 1pt + t.border))
-    place(curve(stroke: 2.5pt + t.muted, curve.move(bogen.first()),
+               stroke: 1.5pt + t.muted))
+    place(curve(stroke: 4pt + t.muted, curve.move(bogen.first()),
                 ..bogen.slice(1).map(curve.line)))
     place(line(start: (px(-2.2), py(tang(-2.2))), end: (px(2.2), py(tang(2.2))),
-               stroke: 3pt + live))
-    place(dx: px(x0) - 5pt, dy: py(f(x0)) - 5pt,
-          circle(radius: 5pt, fill: live, stroke: none))
+               stroke: 4.5pt + live))
+    place(dx: px(x0) - 8pt, dy: py(f(x0)) - 8pt,
+          circle(radius: 8pt, fill: live, stroke: 2pt + white))
   })
 }
 
 #v(1fr)
 
 #side-by-side(
-  split: (1fr, 1fr), align: top,
+  split: (tafel.w, 1fr), gutter: 30pt, align: horizon,
   // Three stops are two steps: the first is there as soon as the scene
   // appears, every further one costs a keypress. `tween` is the number of
   // frames *between* two stops, so this scene is 3 stops plus 2 times 8.
-  scene("tangent", tangent, stops: (-1.7, 0, 1.7), tween: 8,
-        width: 300pt, height: 176pt),
-  stagger[
-    - A stop may be a tuple, and the drawing then takes that many arguments.
-      Unlike in manim, two trackers cannot move independently -- everything
-      travels together.
-    - `duration` is the time of one pull from stop to stop, not of the
-      entrance -- the same separation `morph` draws.
+  scene("tangent", tangent, stops: (-1.7, 1.7, 0), tween: 8,
+        width: tafel.w, height: tafel.h),
+  [
+    #code("typ", "#scene(\"tangent\",\n  x => .., tween: 8,\n  stops: (-1.7, 1.7, 0))", size: 18pt)
+
+    #stagger[
+      - Each stop is one keypress.
+      - Typst draws the pictures in between as well.
+    ]
   ],
 )
 
 // A layer belongs to one stop and shares its step. The scene has to stand
-// before it in the source.
-#scene-layer("tangent", 2,
-  align(center, text(size: 0.9em, fill: live)[
-    At the vertex the slope is zero, and only the line moved.
+// before it in the source. It is the last stop, the one paper shows as well.
+#scene-layer("tangent", 3,
+  align(center, text(fill: live)[
+    At the vertex the slope is zero.
   ]))
 
 #v(1fr)
@@ -685,6 +779,13 @@ and the wrong two find each other), the piece gets a name instead.
 
 == The five layouts
 
+// Every tile draws what it names, large enough to tell the five apart from the
+// last row. `skizze` takes the picture as places on a box of fixed height.
+#let hoehe = 66pt
+#let skizze(..teile) = box(width: 100%, height: hoehe, teile.pos().join())
+#let zeile(x, y, w, f: t.border, h: 7pt) = place(dx: x, dy: y, rect(width: w, height: h, fill: f, stroke: none))
+#let rahmen(x, y, w, h, s) = place(dx: x, dy: y, rect(width: w, height: h, fill: white, stroke: s))
+
 #v(1fr)
 
 // `tiles` numbers its own reveals: one tile per step, without a hand-counted
@@ -692,98 +793,134 @@ and the wrong two find each other), the piece gets a name instead.
 // why they are a separate `anim` and not two more tiles.
 #tiles(
   columns: (1fr, 1fr, 1fr),
-  card(number: 1, title: [card])[A named box. `number:` puts a numbered disc in
-    front of the text.],
-  card(number: 2, title: [callout])[The one that has to stick, with the bar down
-    its left side.],
-  card(number: 3, title: [side-by-side])[Columns; `split:` gives the widths.],
+  card(number: 1, title: [card])[
+    #skizze(rahmen(0%, 4pt, 100%, 62pt, 1.5pt + t.muted), zeile(0%, 4pt, 26%, f: live, h: 5pt),
+      zeile(8%, 18pt, 40%, f: t.muted, h: 9pt), zeile(8%, 36pt, 80%), zeile(8%, 50pt, 66%))
+    A named box.
+  ],
+  card(number: 2, title: [callout])[
+    #skizze(rahmen(0%, 4pt, 100%, 62pt, 4pt + live),
+      zeile(8%, 18pt, 40%, f: live, h: 9pt), zeile(8%, 36pt, 80%), zeile(8%, 50pt, 66%))
+    What has to stick.
+  ],
+  card(number: 3, title: [side-by-side])[
+    #skizze(rahmen(0%, 4pt, 58%, 62pt, 1.5pt + t.muted), rahmen(64%, 4pt, 36%, 62pt, 1.5pt + t.muted),
+      zeile(6%, 18pt, 44%), zeile(6%, 34pt, 36%), zeile(70%, 18pt, 22%), zeile(70%, 34pt, 16%))
+    Columns, `split:`
+  ],
 )
 
 #anim(side-by-side(
-  split: (1fr, 1fr), gutter: 24pt, align: top,
-  card(number: 4, title: [statement])[One large line in the middle of the slide,
-    while this very slide is using `tiles` and `side-by-side` at once.],
-  card(number: 5, title: [tiles])[A grid that staggers itself: one tile per
-    step, with no numbering by hand.],
+  split: (1fr, 1fr), gutter: 14pt, align: top,
+  card(number: 4, title: [statement])[
+    #skizze(zeile(20%, 24pt, 60%, f: live, h: 20pt), zeile(34%, 54pt, 32%))
+    One large line in the middle.
+  ],
+  card(number: 5, title: [tiles])[
+    #skizze(..range(6).map(i => place(dx: calc.rem(i, 3) * 34.5%, dy: 4pt + calc.quo(i, 3) * 33pt,
+      rect(width: 31%, height: 28pt, fill: if i < 4 { live.lighten(i * 20%) } else { none },
+           stroke: 1.5pt + if i < 4 { live } else { t.border }))))
+    A grid, one tile per step.
+  ],
 ), at: "4-", enter: "rise", exit: "fade")
+
+#v(1fr)
+
+== callout: fifteen kinds of box
+
+// `kind:` says what a box means. The theme gives the kind its colour, the
+// package the symbol and a caption in the language of the deck; a title of
+// one's own takes the place of the caption. All fifteen, in the package's own
+// order; the body of each is what one writes.
+#v(1fr)
+
+#{
+  set text(size: 16pt)
+  grid(columns: (1fr, 1fr, 1.12fr, 1fr, 1fr), column-gutter: 8pt, row-gutter: 14pt,
+    ..("info", "memo", "abstract", "conclusion", "goal", "notify", "tip", "idea", "success",
+       "example", "question", "warning", "danger", "error", "experiment").map(k =>
+      callout(kind: k, raw("\"" + k + "\""))))
+}
+
+#v(1fr)
+
+`callout(kind: "warning")[..]` sets the colour, the symbol and the caption.
 
 #v(1fr)
 
 // The drawing function gets a name of its own so `still:` can call it a second
 // time, for the single frame that goes into the PDF.
+#let wellenfeld = (356pt, 200pt)
 #let wave(anteil) = {
   // `anteil` runs from 0 to 1, and Typst renders every frame separately. Here
   // a curve grows from left to right, so the picture shows that it is being
   // *drawn* rather than merely moved. Not called `t`: that name belongs to the
   // deck's colour world at the top of this file.
-  let w = 340pt
-  let h = 190pt
+  let (w, h) = wellenfeld
   let n = 60
   // `calc.round` returns a float; `range` wants an integer.
   let upto = calc.max(1, int(calc.round(n * anteil)))
   let points = range(upto + 1).map(i => (
-    i / n * w,
-    h / 2 - 54pt * calc.sin(i / n * 3 * calc.pi),
+    8pt + i / n * (w - 16pt),
+    h / 2 - 70pt * calc.sin(i / n * 3 * calc.pi),
   ))
   box(width: w, height: h, clip: true, {
     place(rect(width: w, height: h, fill: t.surface, stroke: none))
     place(curve(
-      stroke: 4pt + live,
+      stroke: 5pt + live,
       curve.move(points.first()),
       ..points.slice(1).map(p => curve.line(p)),
     ))
-    place(dx: points.last().at(0) - 6pt, dy: points.last().at(1) - 6pt,
-          circle(radius: 6pt, fill: live, stroke: none))
+    place(dx: points.last().at(0) - 8pt, dy: points.last().at(1) - 8pt,
+          circle(radius: 8pt, fill: live, stroke: none))
   })
 }
 
-== fit: for the block whose size the deck does not choose
+== fit: for a block wider than the slide
 
 // A wide table, a generated diagram, a list that came out of a data file:
 // without `fit` such a block runs over the edge of the slide. In the PDF it is
 // still to be seen standing there; in the browser the slide sits in a frame of
 // fixed size and whatever reaches past it is simply cut away.
 //
+// Here the same table stands twice, each time in a frame as wide as the slide
+// between its margins. Above it is cut where the slide would end, so months
+// are missing; below `fit` has scaled it, and all twelve are there.
+//
 // `wrap: false` because this is a table. A paragraph or a list is offered the
 // full width first and breaks into it instead of shrinking -- but anything
 // that lays itself out in columns would rearrange its own columns, and that
 // changes the picture rather than its size.
-#let messreihe = {
-  // Achtzehn Spalten. Gemessen in dieser Präsentation ist die Tabelle 936,8
-  // Punkte breit, die Folie gibt zwischen ihren Rändern 777,9 her -- `fit`
-  // staucht sie also auf gut vier Fünftel. Die Zahl der Spalten kommt aus der
-  // Messreihe und nicht aus dem Entwurf der Folie, und das ist der Fall, für
-  // den es `fit` gibt.
-  let werte = (0.42, 1.08, 1.97, 3.12, 4.31, 5.24, 5.83, 6.11, 6.24, 6.29,
-               6.31, 6.32, 6.32, 6.33, 6.33, 6.33, 6.33, 6.33)
-  table(
-    columns: werte.len() + 1,
-    stroke: 0.5pt + t.border,
-    inset: 7pt,
-    align: right,
-    table.header([*t* / s], ..range(1, werte.len() + 1).map(i => [#(i * 5)])),
-    [*U* / V], ..werte.map(v => [#v]),
-  )
-}
+#let messreihe = table(
+  columns: 13,
+  stroke: 1pt + t.muted,
+  inset: (x: 12pt, y: 9pt),
+  align: center,
+  table.header([], ..([Jan], [Feb], [Mar], [Apr], [May], [Jun], [Jul], [Aug], [Sep], [Oct],
+    [Nov], [Dec]).map(strong)),
+  [*Rain* / mm], ..(58, 42, 51, 37, 64, 71, 83, 69, 55, 62, 60, 66).map(v => [#v]),
+)
+#let fenster(farbe, body) = block(width: 100%, inset: (y: 8pt), clip: true,
+  fill: t.surface, stroke: (right: 4pt + farbe), body)
 
 #v(1fr)
 
-#fit(wrap: false, messreihe)
+*Without `fit`* the table ends at the edge of the slide. The last months are gone.
+
+#fenster(rgb("#c62e3a"), box(width: 1100pt, messreihe))
 
 #v(0.6fr)
 
-#stagger[
-  - Measured against the place it stands in and scaled geometrically, so it
-    keeps its proportions and what stands around it counts with the new size.
-    No factor is given by hand.
-  - It only shrinks. `grow: true` also blows up a block that is smaller than
-    its place, for the one large number meant to fill the slide.
-]
+#anim([
+  *With `fit(wrap: false, ..)`* the same table is scaled until it goes in.
 
-#anim(text(size: 0.85em, fill: t.muted)[
-  Eighteen columns at their natural size are wider than this slide. Nothing in
-  the source says by how much they had to give.
-], at: "3-", enter: "fade")
+  #fenster(done, fit(wrap: false, height: 76pt, messreihe))
+], at: 2, enter: "fade-up")
+
+#v(0.6fr)
+
+#anim([You give no factor, `fit` finds it. `grow: true` also makes a small block larger.],
+  at: 3, enter: "fade-up")
 
 #v(1fr)
 
@@ -801,19 +938,16 @@ and the wrong two find each other), the piece gets a name instead.
 // `mosaic-bilder/PROVENANCE.md`.
 #bleed[
   #image("mosaic-bilder/street.webp", width: 100%, height: 100%, fit: "cover")
-  #place(bottom + left, dx: 40pt, dy: -36pt, anim(at: 2, enter: "fade-up",
-    block(width: 330pt, callout(title: [Tracked inside])[
-      #set text(size: 0.8em)
-      An `anim` in the picture lands on the canvas, as a `morph` would.
+  #place(bottom + left, dx: 32pt, dy: -32pt, anim(at: 2, enter: "fade-up",
+    block(width: 350pt, callout(title: [Things may appear on it])[
+      An `anim` inside `bleed` works as anywhere else.
     ])))
 ]
 
 #v(1fr)
 
-#align(end, block(width: 380pt, align(start, card(title: [Edge to edge])[
-  #set text(size: 0.8em)
-  The picture reaches all four edges of the slide. The title and this card lie
-  on top of it, and the slide carries no number and no bar.
+#align(end, block(width: 350pt, align(start, card(title: [Edge to edge])[
+  The picture takes the whole slide. The footer makes way.
 ])))
 
 #v(1fr)
@@ -831,22 +965,17 @@ and the wrong two find each other), the piece gets a name instead.
 // formula or a logo in a `box` is a title and draws its band.
 #v(1fr)
 
-#statement(size: 1.3em)[This slide has no title.]
+#statement(size: 2.2em)[This slide has no title.]
 
-#v(0.5fr)
+#v(1fr)
 
 #side-by-side(
-  split: (1fr, 1.25fr), align: top,
-  card(title: [The call])[
-    #text(size: 0.72em, raw(lang: "typ",
-      "==\nNo title, so no band.\n\n== $a^2 + b^2 = c^2$\nA formula is a title."))
-  ],
+  split: (1fr, 1.25fr), gutter: 30pt, align: horizon,
+  code("typ",
+      "==\nNo title at all.\n\n== $a^2 + b^2 = c^2$\nA formula is a title.", size: 18pt),
   stagger[
-    - No title band. Where a theme runs a header, as `themes.lesson` does,
-      number, section and hairline go too, and the body takes their height.
-    - Footer and progress bar stay. `bleed` takes those too.
-    - A title is empty when it draws nothing. A formula or a logo in a `box`
-      draws, and is a title.
+    - A bare `==` leaves the title out, and the body takes its height.
+    - The footer stays. `bleed` takes that too.
   ],
 )
 
@@ -854,38 +983,44 @@ and the wrong two find each other), the piece gets a name instead.
 
 == Video and flipbook
 
-// Vertically centred: both boxes are shorter than the body, and pinned to the
-// top they would leave the lower half of the slide empty.
 #v(1fr)
 
 #side-by-side(
-  split: (1fr, 1fr),
+  split: (1fr, 1fr), gutter: 30pt,
   // `poster` is what stands there while nothing is playing, and in the PDF,
   // where nothing can play at all. Without it that box would be empty on paper.
   // The size is exactly the clip's aspect ratio (1280×720): both the browser and
   // the PDF fill the box and crop for it, so any other ratio would cut something
   // off the sides.
-  video("demo.mp4", width: 340pt, height: 191pt, muted: true, loop: true,
-        start: 0.5, end: 2.5,
-        controls: false, radius: 6pt, poster: image("demo-poster.png")),
-  flipbook(
-    wave,
-    frames: 30, fps: 24, width: 340pt, height: 190pt, pingpong: true,
-    // On paper there is no motion, so one frame has to do. `auto` would take
-    // the first: here a dot at the left edge. `still` puts the finished curve
-    // there instead.
-    still: wave(1.0),
-  ),
+  align(center)[
+    #set block(spacing: 14pt)
+    #video("demo.mp4", width: 355.6pt, height: 200pt, muted: true, loop: true,
+          start: 0.5, end: 2.5,
+          controls: false, radius: 6pt, poster: image("demo-poster.png"))
+    *video* plays a file.
+  ],
+  align(center)[
+    #set block(spacing: 14pt)
+    #flipbook(
+      wave,
+      frames: 30, fps: 24, width: wellenfeld.first(), height: wellenfeld.last(), pingpong: true,
+      // On paper there is no motion, so one frame has to do. `auto` would take
+      // the first: here a dot at the left edge. `still` puts the finished curve
+      // there instead.
+      still: wave(1.0),
+    )
+    *flipbook* plays thirty drawings.
+  ],
 )
 
-#anim([A video on the left, a flipbook on the right: drawn frame by frame by
-       Typst, played back by the browser. Thirty frames are thirty layouts and
-       thirty SVG trees in the file: worth it only where a still would not do.],
+#v(1fr)
+
+#anim([Typst sets each frame, so thirty frames are thirty pictures in the file.],
       at: "2-", enter: "fade-up")
 
 #v(1fr)
 
-== enter: "draw": the same gesture, one layout
+== enter: "draw": the same curve, traced
 
 // The flipbook next door drew this curve by setting thirty pictures. Here the
 // same curve comes out of one. A stroked SVG path carries its own length;
@@ -909,36 +1044,35 @@ and the wrong two find each other), the piece gets a name instead.
 //
 // 1400 ms, not the deck's 520: a drawing wants more time than a bullet point,
 // and here the travel is the whole point.
-#let feld = (340pt, 190pt)
+#let feld = (440pt, 260pt)
 
 #let grundlinie = {
   let (w, h) = feld
-  line(start: (0pt, h / 2), end: (w, h / 2), stroke: 2pt + t.muted)
+  line(start: (0pt, h / 2), end: (w, h / 2), stroke: 3pt + t.muted)
 }
 
 #let welle = {
   let (w, h) = feld
   let punkte = range(0, 121).map(i => (
     i / 120 * w,
-    h / 2 - 54pt * calc.sin(i / 120 * 3 * calc.pi),
+    h / 2 - 100pt * calc.sin(i / 120 * 3 * calc.pi),
   ))
-  curve(stroke: 4pt + live, curve.move(punkte.first()),
+  curve(stroke: 6pt + live, curve.move(punkte.first()),
         ..punkte.slice(1).map(curve.line))
 }
 
 #v(1fr)
 
 #side-by-side(
-  split: (1fr, 1fr), align: horizon,
+  split: (440pt, 1fr), gutter: 34pt, align: horizon,
   box(width: feld.first(), height: feld.last(), {
     place(anim(grundlinie, at: "2-", enter: "draw", duration: 900))
     place(anim(welle, at: "3-", enter: "draw", duration: 1400))
   }),
   stagger[
-    - The same curve as next door, out of one layout instead of thirty.
-    - Only strokes are traced. A glyph is a filled shape with no length to
-      travel along, so text fades -- over exactly the drawing time.
-    - An element with no stroke at all says so in the console, once.
+    - One picture instead of thirty.
+    - Lines are traced, letters fade in.
+    - A piece without a line says so in the console.
   ],
 )
 
@@ -946,12 +1080,12 @@ and the wrong two find each other), the piece gets a name instead.
 
 == textbox: write on the slide during the talk
 
-What does the room say? Click into the box and type: headings, *bold*, _italic_
-and lists in plain Markdown. Esc leaves it again.
+What does the room say? Click into the box and type. *Bold*, _italic_, headings
+and lists work as in Markdown.
 
 // What could stand here goes along with the box and is seen in the speaker view
 // only, behind the button "Solution".
-#textbox("room", height: 1fr, solution: [
+#textbox("room", height: 1fr, size: 26pt, solution: [
   - Everybody has written one line before anybody speaks.
   - If nothing comes: "What would you try first?"
 ], default: ```md
@@ -963,20 +1097,19 @@ and lists in plain Markdown. Esc leaves it again.
 
 == ink-area: paper on the slide
 
-Draw with the pen of the speaker view. What stands on an area belongs to it: it
-travels with a camera, and an area of the same name shows it again elsewhere.
+Sketch $f(x) = (x - 1)^2 - 2$ on the left, work it out on the right.
 
 // Named, so that a class finds its drawing again after this slide was edited.
 #side-by-side(
   split: (1.4fr, 1fr), align: top,
-  ink-area("parabola", grid: (x: (-4, 4), y: (-2, 3)), height: 190pt,
+  ink-area("parabola", grid: (x: (-4, 4), y: (-2, 3)), height: 236pt,
     solution: [Vertex $S(1|-2)$, zeros where $(x - 1)^2 = 2$.]),
-  ink-area("working", grid: "squares", height: 190pt),
+  ink-area("working", grid: "squares", height: 236pt),
 )
 
-Sketch $f(x) = (x - 1)^2 - 2$ on the left, work it out on the right. For anything
-else `⇧B` lays an empty board over the slide.
-#v(14pt)
+You draw with the pen of the speaker view. For anything else `⇧B` lays an empty
+board over the slide.
+#v(6pt)
 
 == gap: left open until the class has said it
 
@@ -984,28 +1117,29 @@ else `⇧B` lays an empty board over the slide.
 // speaker view. The third comes with the arrow key as well, on a step of its own.
 // The last one has no answer: a tap opens it for typing.
 #v(1fr)
-#side-by-side(
-  split: (1.7fr, 1fr), align: horizon,
+#text(size: 25pt, side-by-side(
+  split: (1.75fr, 1fr), gutter: 34pt, align: horizon,
   [
     Half of $6$ is #gap[3], and so
 
     $ x^2 + 6x + #gap[$9$] = (x + 3)^2 $
 
-    The square is complete with #gap("square", reveal: auto)[$(b\/2)^2$].
+    The square needs #gap("square", reveal: auto)[$(b\/2)^2$].
 
-    An example of your own: #gap("own", width: 7em)
+    Your own: #gap("own", width: 7em)
   ],
   align(center, table(
-    columns: 4, inset: 9pt, stroke: 0.6pt + t.border,
-    [$b$], [$2$], [$6$], [$10$],
-    [$(b\/2)^2$], [$1$], [$9$], gap[$25$],
+    columns: 2, inset: (x: 18pt, y: 11pt), stroke: 1pt + t.muted, align: center,
+    [$b$], [$(b\/2)^2$],
+    [$2$], [$1$],
+    [$6$], [$9$],
+    [$10$], gap[$25$],
   )),
-)
+))
 #v(1fr)
 
-The finger reveals, the stylus writes into the gap. On paper it stays empty.
+Your finger reveals, the pen writes into the gap. On paper it stays empty.
 #v(14pt)
-
 == collection: values the class calls out
 
 // One collection, two views of it. The speaker types the numbers in the speaker
@@ -1017,15 +1151,14 @@ The finger reveals, the stylus writes into the gap. On paper it stays empty.
 
 #let dice = collection("Dice", fields: range(1, 7), groups: 6, total: 80)
 
-80 throws per group. Until the result is shown, the room sees who has finished
+80 throws per group. Until you show the result, the room sees who has finished
 and no number.
 
 #side-by-side(
   align: top,
-  data-table(dice, height: 250pt),
-  bar-chart(dice, percent: true, reference: 1/6, height: 250pt),
+  data-table(dice, height: 266pt),
+  bar-chart(dice, percent: true, reference: 1/6, height: 266pt),
 )
-#v(14pt)
 
 == Result: covered first, then for everyone
 
@@ -1036,12 +1169,19 @@ and no number.
 // room at the same moment, and one step later, after "Result".
 //
 // Paper shows the last version alone. The covered room is not lost there: the
-// slide copy on the left carries the same ticks.
+// desk on the left carries the same ticks.
 //
-// A hairline round the pictures of the room: white on white they would look
-// like a part of this slide.
-#let aufnahme(datei, was) = block(stroke: 0.75pt + t.border,
-  image(datei, width: 100%, alt: was))
+// Every picture is cut to the part this slide is about, and shown large. A
+// hairline round the room: white on white it would look like a part of the slide.
+#let ausschnitt(datei, von, bis, breite, alt: none, voll: (2360, 1640)) = {
+  // Cut out of a shot; corners in pixels of the picture, whose size is `voll`.
+  let k = breite / (bis.at(0) - von.at(0))
+  block(width: breite, height: (bis.at(1) - von.at(1)) * k, clip: true, radius: 4pt,
+      stroke: 0.75pt + t.border,
+      place(top + left, dx: -von.at(0) * k, dy: -von.at(1) * k,
+            image(datei, width: voll.at(0) * k, height: voll.at(1) * k, alt: alt)))
+}
+#let raum = (2560, 1440)
 
 #speaker-note[
   Two pictures of one lesson, nothing on this slide can be typed into. The live
@@ -1050,34 +1190,32 @@ and no number.
 
 #v(1fr)
 
-#side-by-side(
-  split: (1fr, 1fr), gutter: 20pt, align: top,
+#grid(
+  columns: (372pt, 360pt), column-gutter: 1fr, align: top,
   {
     set block(spacing: 0pt)
     set par(spacing: 0pt)
-    image("medien/pult-values.png", width: 100%,
-      alt: "The speaker view: the slide with ticks, beside it the typed numbers of five groups.")
+    // The sheet itself, cut out of the shot of the whole speaker view.
+    ausschnitt("medien/pult-values.png", (1428, 112), (2340, 848), 344pt,
+      alt: "The sheet Values of the speaker view: the typed numbers of five groups.")
     v(10pt)
-    align(center, text(size: 0.72em, fill: t.muted)[The desk: "Values", group 5 being typed in])
+    text(fill: t.muted)[The desk: "Values"]
+    v(12pt)
+    anim([Under "Details" the sample can grow.], at: "2-", enter: "fade-up")
   },
   {
     set block(spacing: 0pt)
     set par(spacing: 0pt)
     alternatives(start: 1,
-      aufnahme("medien/pult-values-room.png",
-        "The room: a tick per number and 4 of 6, no value."),
-      aufnahme("medien/pult-result-bars.png",
-        "The room after Result: the table with sums and the bar chart in percent."),
+      ausschnitt("medien/pult-values-room.png", (76, 340), (1410, 1260), 360pt, voll: raum,
+        alt: "The room: a tick per number, no value."),
+      ausschnitt("medien/pult-result-bars.png", (1460, 380), (2430, 1270), 302pt, voll: raum,
+        alt: "The room after Result: the bar chart in percent."),
     )
     v(10pt)
-    align(center, alternatives(align: center,
-      text(size: 0.72em, fill: t.muted)[The room: who has finished, and no number],
-      text(size: 0.72em, fill: t.muted)[The room after "Result"], start: 1))
-    v(20pt)
-    anim(text(size: 0.8em)[
-      Under "Details" the sample grows group by group, and a second press on
-      "Result" covers it all again.
-    ], at: "2-", enter: "fade-up")
+    alternatives(
+      text(fill: t.muted)[The room: ticks, no number],
+      text(fill: t.muted)[The room after "Result"], start: 1)
   },
 )
 
@@ -1092,14 +1230,13 @@ and no number.
   number-field("U", label: [$U$], unit: [V], min: 0, axis: (0, 12)),
 ))
 
-Draw a guess first, then measure. "Line" under "Details" adds the best fit.
+Draw a guess first, then measure.
 
 #side-by-side(
-  align: top,
-  data-table(ohm, rows: 6, height: 260pt),
-  scatter-chart(ohm, fit: "proportional", height: 260pt),
+  split: (1fr, 1.5fr), gutter: 34pt, align: top,
+  data-table(ohm, rows: 6, height: 290pt),
+  scatter-chart(ohm, fit: "proportional", height: 290pt),
 )
-#v(14pt)
 
 == The same kind of chart, once it is filled
 
@@ -1108,17 +1245,14 @@ Draw a guess first, then measure. "Line" under "Details" adds the best fit.
 #v(1fr)
 
 #side-by-side(
-  split: (1.45fr, 1fr), align: horizon,
-  aufnahme("medien/pult-result-line.png",
-    "Five measurements of a spring as a table and as points, with the line s = 2.90 F."),
-  text(size: 0.8em, stagger[
-    - `fit: "proportional"` is the line through the origin. It waits for
-      "Line" under "Details".
-    - A slip? Tap the line on the sheet, then "counts": the point leaves chart
-      and line but stays stored.
-    - "Save as CSV" takes all of it along. Reading a CSV file in is left to the
-      optional Mac app.
-  ]),
+  split: (1.7fr, 1fr), gutter: 24pt, align: horizon,
+  ausschnitt("medien/pult-result-line.png", (76, 336), (2440, 1280), 482pt, voll: raum,
+    alt: "Five measurements of a spring as a table and as points, with the line s = 2.90 F."),
+  stagger[
+    - "Line" under "Details" adds the best fit.
+    - A slip? "counts" leaves it out, and it stays stored.
+    - "Save as CSV" takes all of it along.
+  ],
 )
 
 #v(1fr)
@@ -1158,20 +1292,20 @@ return {
   }
 };
 ```.text
-#side-by-side(split: (2.6fr, 1fr), align: horizon,
-  model("engine", engine, height: 230pt, motion: motion,
+#side-by-side(split: (3fr, 1fr), align: horizon,
+  model("engine", engine, height: 270pt, motion: motion,
     state: (running: 0),
     labels: ((name: "piston", text: "piston", at: (120pt, 20pt), target: (-4, 0.2)),),
     steps: (
       (2, (running: 1)),
       (3, (view: 1, camera: (-7, -1, -2.8, 1), visible: ("piston",))),
     )),
-  model-still(engine, view: 1, height: 90pt))
+  model-still(engine, view: 1, height: 100pt))
 
-The shapes are Typst, the motion is twelve lines of JavaScript. Set the same
-model on the next slide and it runs on from where it stood.
+The shapes are Typst, the motion is twelve lines of JavaScript.
+#v(6pt)
 
-== YouTube: control the video from the presenter
+== YouTube: one set of controls
 
 #speaker-note[
   This example needs internet and HTTP(S), as on the gallery website.
@@ -1182,23 +1316,35 @@ model on the next slide and it runs on from where it stood.
   `start`, `end` and `loop` parameters. The timeline stays inside the clip.
 ]
 
+// A key as a key, on this slide and on the last ones.
+#let taste(k) = box(inset: (x: 7pt), outset: (y: 5pt), radius: 4pt, fill: t.surface,
+  stroke: 1pt + t.muted, text(size: 18pt, font: "Fira Code", k))
+
 #v(1fr)
 #side-by-side(
-  split: (1.4fr, 1fr), align: horizon,
+  split: (1.6fr, 1fr), gutter: 30pt, align: horizon,
   embed(url: "https://www.youtube.com/embed/M7lc1UVf-VE",
     start: 30, end: 75, loop: true,
-    width: 100%, height: 250pt,
-    fallback: [YouTube IFrame API demonstration]),
+    width: 100%, height: 264pt,
+    // On paper a drawing of the player: the clip lies on the net.
+    fallback: box(width: 100%, height: 264pt, fill: rgb("#23303f"), {
+      place(center + horizon, rect(width: 96pt, height: 66pt, radius: 14pt, fill: rgb("#c62e3a"), stroke: none))
+      place(center + horizon, dx: 3pt, polygon(fill: white, stroke: none, (0pt, 0pt), (28pt, 16pt), (0pt, 32pt)))
+      place(bottom + left, dx: 18pt, dy: -34pt, line(length: 90%, stroke: 4pt + luma(60%)))
+      place(bottom + left, dx: 110pt, dy: -34pt, line(length: 140pt, stroke: 4pt + white))
+      place(bottom + left, dx: 18pt, dy: -10pt, text(size: 15pt, fill: white)[0:30 to 1:15, again and again])
+    })),
   [
-    *One set of controls for the room.*
+    #taste[k] plays or pauses.
 
-    `k` plays or pauses. `j` / `l` seek ten seconds back or forward.
+    #taste[j] #taste[l] ten seconds back or forward.
 
-    `start: 30, end: 75, loop: true` repeats just this segment.
-
-    The presenter preview stays muted.
+    #v(8pt)
+    #code("typ", "#embed(url: ..,\n  start: 30, end: 75,\n  loop: true)", size: 17pt)
   ],
 )
+
+The keys work from the speaker view as well, and its preview stays muted.
 #v(1fr)
 
 == Embedding a foreign document
@@ -1219,8 +1365,8 @@ model on the next slide and it runs on from where it stood.
 // instead, and then it spans real screen pixels.
 #let lamp = (
   "<style>body{display:grid;place-items:center}"
-  + "#p{width:3.4em;height:3.4em;border-radius:50%;background:"
-  + t.muted.to-hex() + ";box-shadow:0 0 0 .3em "
+  + "#p{width:7em;height:7em;border-radius:50%;background:"
+  + t.muted.to-hex() + ";box-shadow:0 0 0 .5em "
   + t.border.to-hex() + ";transition:background .45s}</style>"
   + "<div><div id=p></div></div><script>"
   // Without this announcement the frame stays mute: the runtime marks a frame
@@ -1239,20 +1385,18 @@ model on the next slide and it runs on from where it stood.
 #v(1fr)
 
 #side-by-side(
-  split: (1fr, 1fr),
-  embed(html: lamp, width: 100%, height: 190pt, bridge: "lamp",
+  split: (1fr, 1.5fr), gutter: 30pt,
+  embed(html: lamp, width: 100%, height: 250pt, bridge: "lamp",
         // In paged output nothing can run, and `embed` would leave a
         // labelled grey box. `fallback` puts the lamp at rest there, so
         // whoever holds the handout can see what the frame holds.
-        fallback: circle(radius: 24pt, fill: t.muted,
-                         stroke: 5pt + t.border)),
+        fallback: circle(radius: 74pt, fill: t.muted,
+                         stroke: 11pt + t.border)),
   stagger[
-    - `bridge: "lamp"` names the frame, `bridge-job` sends it a dictionary on
-      a step. The lamp changes for that reason and no other.
-    - The document announces itself with
-      `postMessage({typstage: 1, ready: 1})`, or it gets nothing.
-    - Paging back replays the run with a `reset`, so a job has to be
-      repeatable.
+    - `embed(html: .., bridge: "lamp")` names the frame. `bridge-job` sends it a
+      message on a step.
+    - The page says it is ready with `postMessage`, or it gets nothing.
+    - Paging back plays the run again.
   ],
 )
 
@@ -1271,7 +1415,7 @@ model on the next slide and it runs on from where it stood.
 // the next; inside, it holds the question, which never does. Measured on this
 // deck: around it, "document did not converge" with two warnings; inside, none.
 #anim(
-  context text(size: 0.85em, fill: muted)[
+  context text(fill: muted)[
     This slide has #bridge-targets().len() named target:
     #raw(bridge-targets().join(", ")).
   ],
@@ -1297,7 +1441,7 @@ model on the next slide and it runs on from where it stood.
 // at sixty degrees -- the circle, the point, the radius to it, and the sine
 // hanging from it.
 #let einheitskreis = {
-  let r = 74pt
+  let r = 120pt
   let w = 2 * r + 30pt
   // Nicht `t`: so heisst weiter oben die Farbwelt des Decks.
   let winkel = 1.0472       // 60 degrees, where the drawing stands still
@@ -1305,39 +1449,36 @@ model on the next slide and it runs on from where it stood.
   let py = r * calc.sin(winkel)
   box(width: w, height: w, {
     place(dx: w / 2 - r, dy: w / 2 - r,
-          circle(radius: r, stroke: 1.6pt + t.muted, fill: none))
-    place(line(start: (15pt, w / 2), end: (w - 15pt, w / 2),
-               stroke: 1pt + t.border))
-    place(line(start: (w / 2, 15pt), end: (w / 2, w - 15pt),
-               stroke: 1pt + t.border))
+          circle(radius: r, stroke: 2.5pt + t.muted, fill: none))
+    place(line(start: (5pt, w / 2), end: (w - 5pt, w / 2),
+               stroke: 1.5pt + t.border))
+    place(line(start: (w / 2, 5pt), end: (w / 2, w - 5pt),
+               stroke: 1.5pt + t.border))
     place(line(start: (w / 2 + px, w / 2), end: (w / 2 + px, w / 2 - py),
-               stroke: 3pt + live))
+               stroke: 5pt + live))
     place(line(start: (w / 2, w / 2), end: (w / 2 + px, w / 2 - py),
-               stroke: 3pt + t.muted))
-    place(dx: w / 2 + px - 4.5pt, dy: w / 2 - py - 4.5pt,
-          circle(radius: 4.5pt, fill: live, stroke: none))
+               stroke: 5pt + t.muted))
+    place(dx: w / 2 + px - 8pt, dy: w / 2 - py - 8pt,
+          circle(radius: 8pt, fill: live, stroke: none))
   })
 }
 
 #v(1fr)
 
 #side-by-side(
-  split: (1fr, 1.05fr), align: horizon,
+  split: (418pt, 1fr), gutter: 26pt, align: horizon,
   // Feste Breite statt `100%`, und der Ausschnitt hat dasselbe Verhältnis.
   // `ggb-view` setzt x und y getrennt, also streckt ein Bereich, der nicht zum
   // Kasten passt, eine Achse: gemessen wurde der Einheitskreis hier zur Ellipse,
-  // ehe die beiden Verhältnisse zusammenfielen. 360 zu 250 ist 1,44, und 3,6 zu
+  // ehe die beiden Verhältnisse zusammenfielen. 418 zu 290 ist 1,44, und 3,6 zu
   // 2,5 ist es auch.
-  geogebra("circle", perspective: "G", width: 360pt, height: 250pt,
+  geogebra("circle", perspective: "G", width: 418pt, height: 290pt,
            grid: false, fallback: align(center, einheitskreis),
            link: "https://www.geogebra.org/calculator"),
   stagger[
-    - `ggb-run` builds the construction, `ggb-view` sets the section of the
-      plane, `ggb-style` nails colour and weight.
-    - `ggb-tween` sends a value on a journey. `ggb-set` puts it where you
-      want it with no journey at all.
-    - `ggb-hide` and `ggb-show` keep the radius and the sine back;
-      `ggb-animate` is GeoGebra's own, and it has no end.
+    - `ggb-run` builds it, `ggb-view` and `ggb-style` set how it looks.
+    - `ggb-tween` moves a value, #box[`ggb-set`] just sets it.
+    - `ggb-show` and `ggb-hide` bring the sine; `ggb-animate` runs on without end.
   ],
 )
 
@@ -1352,9 +1493,9 @@ model on the next slide and it runs on from where it stood.
 #ggb-view(target: "circle", x: (-1.8, 1.8), y: (-1.25, 1.25),
           grid: false, at: "1-")
 #ggb-style("k", target: "circle", at: "1-", color: t.muted,
-           thickness: 2, label: false)
-#ggb-style("P", target: "circle", at: "1-", color: live, point-size: 5)
-#ggb-style("s", "c", target: "circle", at: "1-", thickness: 4, label: false)
+           thickness: 3, label: false)
+#ggb-style("P", target: "circle", at: "1-", color: live, point-size: 7)
+#ggb-style("s", "c", target: "circle", at: "1-", thickness: 7, label: false)
 #ggb-hide("s", "c", target: "circle", at: "1-")
 
 // Step three, with the second bullet: the point travels a third of the way
@@ -1410,14 +1551,14 @@ model on the next slide and it runs on from where it stood.
   // whatever height the slide gives it.
   + "svg{flex:1;min-height:0;width:100%;display:block;cursor:grab;touch-action:none}"
   + "svg:active{cursor:grabbing}"
-  + "#r{font-size:.62em;display:flex;flex-wrap:wrap;gap:.35em 1.2em}"
+  + "#r{font-size:.85em;display:flex;flex-wrap:wrap;gap:.35em 1.2em}"
   + "#r b{font-variant-numeric:tabular-nums;font-weight:600}"
   + "</style>"
   + "<svg id=\"s\" viewBox=\"0 0 400 130\" preserveAspectRatio=\"none\">"
   + "<line x1=\"0\" y1=\"65\" x2=\"400\" y2=\"65\" vector-effect=\"non-scaling-stroke\""
   + " stroke=\"" + t.border.to-hex() + "\" stroke-width=\"1\"/>"
   + "<polyline id=\"w\" fill=\"none\" vector-effect=\"non-scaling-stroke\""
-  + " stroke=\"" + live.to-hex() + "\" stroke-width=\"2.4\" stroke-linejoin=\"round\"/>"
+  + " stroke=\"" + live.to-hex() + "\" stroke-width=\"5\" stroke-linejoin=\"round\"/>"
   // A transparent sheet over the whole box, so a press anywhere counts and not
   // only one that happens to hit the line.
   + "<rect x=\"0\" y=\"0\" width=\"400\" height=\"130\" fill=\"transparent\"/>"
@@ -1461,26 +1602,24 @@ model on the next slide and it runs on from where it stood.
 #v(1fr)
 
 #side-by-side(
-  split: (1.05fr, 1fr),
-  embed(html: wave, width: 100%, height: 205pt,
+  split: (1.5fr, 1fr), gutter: 30pt,
+  embed(html: wave, width: 100%, height: 280pt,
         // On paper nothing is dragged, so the fallback is the wave at the
         // setting it starts on.
         fallback: {
-          let w = 190pt
-          let h = 66pt
+          let w = 430pt
+          let h = 200pt
           let punkte = range(0, 145).map(i => {
             let x = i / 144.0
             (x * w, h / 2 - calc.sin(x * 2 * 2 * calc.pi) * h * 0.44)
           })
-          curve(stroke: 2pt + live, curve.move(punkte.first()),
+          curve(stroke: 5pt + live, curve.move(punkte.first()),
                 ..punkte.slice(1).map(curve.line))
         }),
   stagger[
-    - No `bridge:` here and no jobs. This frame answers to a hand alone.
-    - In the speaker view `m` swaps the pen for the pointer: hovering lights a
-      dot on the wall, a press reaches into the frame. Both travel as
-      fractions of the stage, so both windows hit the same point.
-    - It reaches listeners, not native widgets. Build the control yourself.
+    - `m` in the speaker view swaps the pen for the pointer.
+    - Drag there, and the wave moves on the wall.
+    - Build the control yourself: a browser's own slider does not follow.
   ],
 )
 
@@ -1497,26 +1636,23 @@ model on the next slide and it runs on from where it stood.
 // The disc in the text has no height of its own: a box as tall as the disc
 // would push the lines apart, and a column beside the text would not share its
 // baseline.
-#let nummer(n) = text(size: 11pt, fill: white, weight: 700,
+#let nummer(n) = text(size: 14pt, fill: white, weight: 700,
   top-edge: "cap-height", bottom-edge: "baseline", str(n))
-#let marke(n) = circle(radius: 9pt, inset: 0pt, fill: live, stroke: 1.5pt + white,
+#let marke(n) = circle(radius: 12pt, inset: 0pt, fill: live, stroke: 1.5pt + white,
   align(center + horizon, nummer(n)))
-#let punkt-text(n, body) = par(hanging-indent: 26pt, {
-  context box(width: 18pt, place(top + left,
-    dy: -9pt - measure(nummer(0)).height / 2 - 0.5pt, marke(n)))
-  h(8pt)
+#let punkt-text(n, body) = par(hanging-indent: 34pt, {
+  context box(width: 24pt, place(top + left,
+    dy: -12pt - measure(nummer(0)).height / 2 - 0.5pt, marke(n)))
+  h(10pt)
   body
 })
 
 #let teile = (
-  ((43%, 3.3%), [*What the room sees*, in words. `b` blacks it out, `e`
-    freezes it; a tap here undoes both.]),
-  ((0.4%, 9.4%), [*The slide.* The pen writes on it, and the room sees the
-    strokes.]),
-  ((60.3%, 5.4%), [*The note.* The part for this step stands large.]),
-  ((31.8%, 88.5%), [*Up next* is the next step, not the next slide.]),
-  ((1%, 90.2%), [*The bar.* Every button keeps its place; what does not work here
-    is pale.]),
+  ((43%, 3.3%), [*What the room sees*. `b` blacks it out, `e` freezes it.]),
+  ((0.4%, 9.4%), [*The slide*. Write on it with the pen.]),
+  ((60.3%, 5.4%), [*The note* for this step.]),
+  ((31.8%, 88.5%), [*Up next* is the next step.]),
+  ((1%, 90.2%), [*The bar*. Every button keeps its place.]),
 )
 
 #speaker-note[
@@ -1528,7 +1664,7 @@ model on the next slide and it runs on from where it stood.
 #v(1fr)
 
 #side-by-side(
-  split: (1.6fr, 1fr), gutter: 26pt, align: horizon,
+  split: (1.5fr, 1fr), gutter: 26pt, align: horizon,
   layout(size => {
     let w = size.width
     let h = w * 1640 / 2360
@@ -1536,18 +1672,18 @@ model on the next slide and it runs on from where it stood.
       image("medien/pult-notes-pen.png", width: w,
         alt: "The speaker view: header, slide with pen strokes, note with step 3 marked, next step and the bar.")
       for (i, ((x, y), _)) in teile.enumerate() {
-        place(top + left, dx: x * w - 9pt, dy: y * h - 9pt,
+        place(top + left, dx: x * w - 12pt, dy: y * h - 12pt,
           anim(marke(i + 1), at: str(i + 2) + "-", enter: "fade"))
       }
     })
   }),
   {
-    set text(size: 0.72em)
+    set text(size: 20pt)
     set block(spacing: 0pt)
     set par(spacing: 0pt)
     for (i, (_, satz)) in teile.enumerate() {
       anim(punkt-text(i + 1, satz), at: str(i + 2) + "-", enter: "fade-up")
-      v(18pt)
+      v(16pt)
     }
     anim(text(fill: t.muted)[`,` opens "More", `?` lists all the keys.],
          at: "6-", enter: "fade")
@@ -1557,16 +1693,6 @@ model on the next slide and it runs on from where it stood.
 #v(1fr)
 
 == Highlighter, eraser, and an empty board
-
-// Cut out of two shots: the slide of one with the tools from its bar, and the
-// board of the other. Corners in pixels of the picture, 2360 by 1640.
-#let ausschnitt(datei, von, bis, breite, alt: none) = {
-  let k = breite / (bis.at(0) - von.at(0))
-  block(width: breite, height: (bis.at(1) - von.at(1)) * k, clip: true, radius: 4pt,
-      stroke: 0.75pt + t.border,
-      place(top + left, dx: -von.at(0) * k, dy: -von.at(1) * k,
-            image(datei, width: 2360 * k, height: 1640 * k, alt: alt)))
-}
 
 #speaker-note[
   Open the speaker view with `n` and try it on this very slide: `⇧M`, a stroke
@@ -1580,35 +1706,31 @@ model on the next slide and it runs on from where it stood.
   {
     set block(spacing: 0pt)
     set par(spacing: 0pt)
-    ausschnitt("medien/pult-marker.png", (24, 112), (1412, 892), 366pt,
+    ausschnitt("medien/pult-marker.png", (24, 112), (1412, 892), 310pt,
       alt: "A word problem, the given numbers marked yellow and the question green.")
-    v(10pt)
-    ausschnitt("medien/pult-marker.png", (704, 1482), (1408, 1606), 366pt,
-      alt: "Part of the bar: four highlighter colours, highlighter, eraser, undo, drawing settings.")
-    v(10pt)
-    text(size: 0.72em)[
-      `⇧M`: the highlighter lies behind the text. The eraser takes a whole stroke
-      or only that spot.
-    ]
+    v(12pt)
+    [`⇧M`: highlighter. The eraser takes a whole stroke or only that spot.]
   },
   {
     set block(spacing: 0pt)
     set par(spacing: 0pt)
-    anim(ausschnitt("medien/pult-board.png", (24, 112), (1412, 892), 366pt,
+    anim(ausschnitt("medien/pult-board.png", (24, 112), (1412, 892), 310pt,
       alt: "A board with squares: a triangle, its angles in colour, their sum 180 degrees."),
       at: "2-", enter: "fade-up")
-    v(10pt)
-    anim(text(size: 0.72em)[
-      `⇧B` or "Board": an empty board over any slide, with squares, lines, dots,
-      axes or nothing. "Next" and "Back" only close it.
-    ], at: "2-", enter: "fade-up")
-    v(16pt)
-    anim(text(size: 0.72em)[
-      The sliders open "Drawing": three widths, more colours, one of your own.
-      `speaker-view: (pen: (colors: ..))` sets the four in the deck.
-    ], at: "3-", enter: "fade-up")
+    v(12pt)
+    anim([`⇧B` or "Board": an empty board with squares, lines, dots or axes.],
+      at: "2-", enter: "fade-up")
   },
 )
+
+#v(1fr)
+
+#anim(grid(columns: (260pt, 1fr), column-gutter: 20pt, align: horizon,
+  ausschnitt("medien/pult-marker.png", (704, 1482), (1408, 1606), 260pt,
+    alt: "Part of the bar: four highlighter colours, highlighter, eraser, undo, drawing settings."),
+  ["Drawing" has a colour of your own. In the deck: \
+   #box(code("typ", "speaker-view: (pen: (colors: ..))", size: 17pt))],
+), at: "3-", enter: "fade-up")
 
 #v(1fr)
 
@@ -1621,7 +1743,7 @@ model on the next slide and it runs on from where it stood.
 // in the deck's accent, a light ring and a dark ring, the proportions of the
 // runtime's own gradient. One ring cuts it out of a light slide, the other out
 // of a dark one, which is why its colour is free.
-#let punkt(d, grund) = box(width: d, height: d, fill: grund, radius: 4pt, {
+#let punkt(d, grund) = box(width: 1.5 * d, height: d, fill: grund, stroke: 1.5pt + t.muted, {
   place(center + horizon, circle(radius: d * 0.39, fill: rgb("#000000c4")))
   place(center + horizon, circle(radius: d * 0.32, fill: rgb("#ffffffe8")))
   place(center + horizon, circle(radius: d * 0.25, fill: live))
@@ -1637,31 +1759,19 @@ model on the next slide and it runs on from where it stood.
 #v(1fr)
 
 #side-by-side(
-  split: (1fr, 1fr), align: top,
+  split: (1fr, 1fr), gutter: 34pt, align: horizon,
   {
-    card(title: [The call])[
-      #text(size: 0.72em, raw(lang: "typ",
-        "#show: presentation.with(room: (\n  pointer: (size: 3%),\n))\n\n// pointer: (color: rgb(\"#00c853\"))\n// pointer: false  -- no dot at all"))
-
-      #align(center, {
-        punkt(58pt, t.paper)
-        h(14pt)
-        punkt(58pt, themes.night.paper)
-      })
-    ]
-    v(10pt)
-    text(size: 0.72em)[
-      In the speaker view the seam between slide and note is a handle: drag it
-      for more slide or more note.
-    ]
+    grid(columns: 2, column-gutter: 14pt,
+      punkt(120pt, t.paper), punkt(120pt, themes.night.paper))
+    v(14pt)
+    [Seen on light and on dark ground.]
+    v(14pt)
+    code("typ", "room: (pointer: (size: 3%))\n// pointer: (color: green)\n// pointer: false", size: 18pt)
   },
   stagger[
-    - `n` opens the speaker view, `m` there picks the pointer. Hovering over
-      the slide is enough: no button, no key.
-    - It goes when the mouse leaves the slide, at the pen and at the next
-      slide. A step keeps it: the term you point at is still the term.
-    - Any colour will do. The light ring and the dark one carry the contrast,
-      whichever ground the dot lands on.
+    - `n` opens the speaker view, `m` there picks the pointer.
+    - Move over the slide, and the dot on the wall follows. No button needed.
+    - A step keeps it, the next slide takes it away.
   ],
 )
 
@@ -1701,30 +1811,28 @@ model on the next slide and it runs on from where it stood.
   / 4: Vertex $S(-3|-4)$, because $(x + 3)^2$ is never negative.
 ]
 
-#v(1fr)
 #side-by-side(
-  split: (1fr, 1.15fr), align: top,
-  stagger[
-    - $x^2 + 6x + 5$
-    - $= x^2 + 6x + 9 - 9 + 5$
-    - $= (x + 3)^2 - 4$
+  split: (1fr, 1.2fr), gutter: 26pt, align: top,
+  text(size: 26pt)[
+    #v(6pt)
+    // No bullets: a dash in front of a term reads as a minus sign.
+    #stagger(
+      $#hide($=$) x^2 + 6x + 5$,
+      $= x^2 + 6x + 9 - 9 + 5$,
+      $= (x + 3)^2 - 4$,
+    )
   ],
-  card(title: [What you see and the class does not])[
-    #text(size: 0.72em, raw(lang: "typ",
-      "#speaker-note[\n  / 2: Which number is missing?\n  / 3: Mistake: 6 is squared.\n]\n#solution[Vertex $S(-3|-4)$]"))
+  card(title: [Only on your screen])[
+    #code("typ",
+      "#speaker-note[\n  / 2: Which number is missing?\n  / 3: Mistake: 6 is squared.\n]\n#solution[Vertex $S(-3|-4)$]")
 
-    #text(size: 0.8em)[
-      `n` opens the speaker view, `⇧S` the solution in it. Both are readable in
-      the HTML file. The one to hand out is built with
-    ]
-
-    #text(size: 0.72em, raw("--input typstage-audience=students"))
-
-    #text(size: 0.8em)[
-      With `teacher` and `handout:` the paper carries notes and solutions.
-    ]
+    `n` opens the view, `⇧S` the solution.
   ],
 )
+
+#v(1fr)
+The file to hand out has neither: #box(code("sh", "--input typstage-audience=students", size: 17pt)).
+`teacher` and `handout:` print both.
 #v(1fr)
 
 == One class, one lesson, one PDF
@@ -1742,19 +1850,15 @@ model on the next slide and it runs on from where it stood.
 #v(1fr)
 
 #side-by-side(
-  split: (1fr, 1.15fr), gutter: 26pt, align: horizon,
-  ausschnitt("medien/pult-class.png", (1430, 110), (2338, 780), 340pt,
+  split: (1.1fr, 1fr), gutter: 30pt, align: horizon,
+  ausschnitt("medien/pult-class.png", (1430, 110), (2338, 780), 392pt,
     alt: "The sheet Class: 7a chosen and saved, 7b, No class, a field for a new class, Save file and Load file."),
-  text(size: 0.88em, stagger[
-    - `⇧K` picks the class. Each keeps its own strokes, texts, gaps, boards and
-      values. Chosen in the speaker view, the name stays off the wall.
-    - The browser on this computer keeps them. For good, or for another
-      computer, there is "Save file".
-    - `,` and "Lesson as PDF …": the slides the class has seen, with all that
-      was added, and without notes and solutions.
-    - Print it from the browser, or have Typst set it: the sheet saves the
-      file and copies the command.
-  ]),
+  stagger[
+    - `⇧K` picks the class. Each keeps its own strokes, texts and values.
+    - The browser remembers them. "Save file" keeps them for good.
+    - "Lesson as PDF …" under `,` sets what the class has seen and written,
+      without notes and solutions.
+  ],
 )
 
 #v(1fr)
@@ -1771,10 +1875,8 @@ model on the next slide and it runs on from where it stood.
 // The dark box is a drawing of it, not the clock: on paper nothing runs. It
 // reads 03:00 for the first five seconds, then 02:55.
 //
-// The list stands on the left and the card on the right for the clock's
-// sake: pinned, it lands at the lower right of the stage, and there the
-// slide leaves room. With the list on the right the running clock sat on
-// its last line -- on the very slide that says the task stays readable.
+// The list stands on the left for the clock's sake: pinned, it lands at the
+// lower right of the stage, and there the slide leaves room.
 #speaker-note[
   Press `3`: three minutes start on this slide and read in fives. Page on to
   the horn and the video -- the clock stays with the class and leaves both
@@ -1784,24 +1886,19 @@ model on the next slide and it runs on from where it stood.
 #v(1fr)
 
 #side-by-side(
-  split: (1fr, 1fr), align: top,
+  split: (1fr, 1fr), gutter: 34pt, align: top,
   stagger[
-    - `3` starts three minutes, `0` ends them. No second window needed.
-    - Pinned: resize the stage; the clock follows its position and scale.
-    - `step: 5`: first 03:00, then 02:55 after five seconds.
-      The last five seconds count singly.
-    - On a slide with a `cue` or gaps the digits reveal those instead. `b`
-      blacks out the hall, not the clock.
+    - `3` starts three minutes, `0` ends them.
+    - It is pinned to the slide and grows with it.
+    - On a slide with a `cue` or gaps the digits reveal those instead.
   ],
-  card(title: [The call])[
-    #text(size: 0.72em, raw(lang: "typ",
-      "#show: presentation.with(room: (\n  clock: (step: 5),\n))\n\n// clock: (digits: false)  -- keys off"))
-
-    #align(center, box(fill: black.transparentize(20%), radius: 8pt,
-      inset: (x: 16pt, y: 9pt),
-      text(fill: white, size: 1.5em, weight: "bold", font: "DejaVu Sans Mono",
-           [03:00])))
-  ],
+  {
+    box(fill: rgb("#23262b"), radius: 14pt, inset: (x: 30pt, y: 22pt),
+      text(fill: white, size: 76pt, weight: "bold", font: "DejaVu Sans Mono",
+           top-edge: "cap-height", bottom-edge: "baseline", [03:00]))
+    v(14pt)
+    code("typ", "room: (clock: (step: 5))\n// 03:00, 02:55, 02:50, ..\n// clock: (digits: false)", size: 18pt)
+  },
 )
 
 #v(1fr)
@@ -1812,13 +1909,13 @@ model on the next slide and it runs on from where it stood.
 // the machine, the speakers are in the room. The file travels beside the HTML
 // like the video does; the package ships none. This one is made for the deck
 // -- three sawtooth tones out of `ffmpeg`, nobody's recording -- and the
-// command that makes it stands in `medien/PROVENANCE.md`. The curve under the
-// listing is those three tones summed over the first twelve milliseconds,
-// before the filters round them off.
+// command that makes it stands in `medien/PROVENANCE.md`. The curve is those
+// three tones summed over the first twelve milliseconds, before the filters
+// round them off.
 #let horn = {
-  let w = 300pt
-  let h = 46pt
-  let n = 360
+  let w = 778pt
+  let h = 100pt
+  let n = 720
   let saege(f, s) = 2 * calc.fract(f * s) - 1
   let pkt = range(n + 1).map(i => {
     let t = i / n * 0.012
@@ -1830,37 +1927,31 @@ model on the next slide and it runs on from where it stood.
              + 0.24 * saege(493.88, s))
     (i / n * w, h / 2 - y / 0.88 * h / 2)
   })
-  box(width: w, height: h, curve(stroke: 1.2pt + live,
+  box(width: w, height: h, curve(stroke: 2.5pt + live,
     curve.move(pkt.first()), ..pkt.slice(1).map(curve.line)))
 }
 
 #speaker-note[
   Press `a`. With the speaker view open it sounds in the hall only, whichever
-  window has the keyboard.
+  window has the keyboard. The curve shows the first twelve milliseconds of the
+  horn: three sawtooth tones.
 ]
 
 #v(1fr)
 
-// List left, card right, as on the clock slide before: a clock pinned
-// there and carried over by paging on lands at the lower right.
-#side-by-side(
-  split: (1fr, 1fr), align: top,
-  stagger[
-    - `a` plays it, in either window, and it sounds in the hall only.
-    - #box(text(size: 0.85em, raw("a g i p q s u v w y"))) are free. A
-      key the runtime already has stops the build and lists them.
-    - A missing file shows up in the runtime's error list as the page loads,
-      not when somebody presses the key.
-  ],
-  card(title: [The call])[
-    #text(size: 0.72em, raw(lang: "typ",
-      "#show: presentation.with(room: (\n  sounds: (a: \"medien/airhorn.mp3\"),\n))"))
+#horn
 
-    #align(center, horn)
-    #align(center, text(size: 0.6em, fill: t.muted)[
-      the first twelve milliseconds: three sawtooth tones
-    ])
+#v(1fr)
+
+#side-by-side(
+  split: (1fr, 1fr), gutter: 34pt, align: top,
+  stagger[
+    - Press `a`: the horn sounds, in the hall only.
+    - #box(text(size: 0.95em, raw("a g i p q s u v w y"))) are free. Any other key stops
+      the build.
   ],
+  code("typ",
+    "#show: presentation.with(\n  room: (sounds: (\n    a: \"medien/airhorn.mp3\",\n  )),\n)", size: 18pt),
 )
 
 #v(1fr)
@@ -1885,23 +1976,19 @@ model on the next slide and it runs on from where it stood.
 
 #v(1fr)
 
+#align(center, audio("medien/airhorn.mp3", width: 560pt))
+
+#v(1fr)
+
 #side-by-side(
-  split: (1fr, 1fr), align: top,
+  split: (1fr, 1fr), gutter: 34pt, align: top,
   stagger[
-    - `audio(…)` puts a recording on the slide, with controls the browser
-      draws.
-    - `start` and `end` cut a passage out of a longer file, `loop` repeats it.
-    - `at:` reveals it like anything else, and `autoplay` starts it as the
-      slide arrives.
-    - On paper a labelled box stands in its place, the same way a video shows
-      its poster.
+    - The browser draws the controls.
+    - `start` and `end` cut out a passage, `loop` repeats it.
+    - Paper shows a labelled box.
   ],
-  card(title: [The call])[
-    #text(size: 0.72em, raw(lang: "typ",
-      "#audio(\"medien/airhorn.mp3\", width: 260pt)\n\n// a passage, repeated:\n// #audio(\"talk.mp3\", start: 12, end: 20, loop: true)"))
-    #v(0.7em)
-    #align(center, audio("medien/airhorn.mp3", width: 260pt))
-  ],
+  code("typ",
+    "#audio(\"medien/airhorn.mp3\",\n  width: 560pt)\n\n#audio(\"talk.mp3\",\n  start: 12, end: 20,\n  loop: true)", size: 18pt),
 )
 
 #v(1fr)
@@ -1916,53 +2003,53 @@ model on the next slide and it runs on from where it stood.
 // "the next 08:15" would be twenty-three hours away and the plan is dropped.
 // `build`, so that paper shows all three rows at once.
 //
-// The clip under the listing is live and runs on this deck's bell: in the
+// The clip below is live and runs on this deck's bell: in the
 // hour before 08:15 it waits on its first frame to end on the minute, at any
 // other time it plays from the start.
 #let glocken = build(from => {
-  let w = 390pt
+  let w = 778pt
   // The column on the left holds the time the room is unlocked.
-  let links = 50pt
-  let zeile = 46pt
+  let links = 100pt
+  let zeile = 58pt
   let achse = 3 * zeile + 2pt
-  // Minutes since midnight onto the axis, 07:40 to 08:25.
-  let x(m) = links + (m - 460) / 45 * (w - links)
+  // Minutes since midnight onto the axis, 07:45 to 08:27.
+  let x(m) = links + (m - 465) / 42 * (w - links)
   let zwei(n) = if n < 10 { "0" + str(n) } else { str(n) }
   let uhr(m) = zwei(calc.quo(m, 60)) + ":" + zwei(calc.rem(m, 60))
-  let balken(von, bis, farbe) = place(dx: x(von), dy: 6pt,
-    rect(width: x(bis) - x(von), height: 11pt, fill: farbe, stroke: none))
+  let balken(von, bis, farbe) = place(dx: x(von), dy: 4pt,
+    rect(width: x(bis) - x(von), height: 20pt, fill: farbe, stroke: none))
   let reihe(offen, satz) = box(width: w, height: zeile, {
-    place(dy: 4pt, text(size: 0.66em, weight: "bold", uhr(offen)))
+    place(dy: 4pt, text(weight: "bold", uhr(offen)))
     if offen > 495 {
       balken(offen, 505, live)
     } else if offen < 485 {
-      place(dx: x(offen), dy: 11.5pt,
+      place(dx: x(offen), dy: 14pt,
             line(length: x(485) - x(offen),
-                 stroke: (paint: t.muted, thickness: 1.5pt, dash: "dashed")))
+                 stroke: (paint: t.muted, thickness: 2.5pt, dash: "dashed")))
       balken(485, 495, live)
     } else {
       balken(485, offen, t.border)
       balken(offen, 495, live)
     }
-    place(dx: x(offen) - 3.5pt, dy: 8pt, circle(radius: 3.5pt, fill: t.ink))
-    place(dx: links, dy: 22pt, text(size: 0.58em, fill: t.muted, satz))
+    place(dx: x(offen) - 6pt, dy: 8pt, circle(radius: 6pt, fill: t.ink))
+    place(dx: links, dy: 29pt, text(size: 18pt, fill: t.muted, satz))
   })
-  box(width: w, height: achse + 20pt, {
-    place(line(start: (links, achse), end: (w, achse), stroke: 1pt + t.border))
+  box(width: w, height: achse + 24pt, {
+    place(line(start: (links, achse), end: (w, achse), stroke: 1.5pt + t.muted))
     for m in (465, 480, 495) {
-      place(dx: x(m), dy: achse - 3pt, line(length: 6pt, angle: 90deg,
-                                          stroke: 1pt + t.border))
-      place(dx: x(m) - 20pt, dy: achse + 5pt,
-            box(width: 40pt, align(center, text(size: 0.58em, fill: t.muted,
+      place(dx: x(m), dy: achse - 4pt, line(length: 8pt, angle: 90deg,
+                                          stroke: 1.5pt + t.muted))
+      place(dx: x(m) - 40pt, dy: achse + 7pt,
+            box(width: 80pt, align(center, text(size: 17pt, fill: t.muted,
                                                  uhr(m)))))
     }
     place(dx: x(495), dy: 0pt, line(length: achse, angle: 90deg,
-                                    stroke: 1.5pt + t.ink))
-    place(dx: x(495) + 5pt, dy: achse - 14pt, text(size: 0.58em)[bell])
+                                    stroke: 2.5pt + t.ink))
+    place(dx: x(495) + 34pt, dy: achse + 7pt, text(size: 17pt)[the bell])
     for (k, offen, satz) in (
-      (1, 491, [starts six minutes in and plays the last four]),
-      (2, 470, [waits on its first frame, starts by itself at 08:05]),
-      (3, 496, [a minute late: no plan, it plays from the start]),
+      (1, 491, [starts six minutes in, plays the last four]),
+      (2, 470, [waits, starts by itself at 08:05]),
+      (3, 496, [too late: plays from the start]),
     ) {
       place(dy: (k - 1) * zeile, from(k, reihe(offen, satz)))
     }
@@ -1970,116 +2057,129 @@ model on the next slide and it runs on from where it stood.
 }, steps: 3)
 
 #speaker-note[
-  Three rooms, one ten-minute video: page through them. The clip on the left
-  runs on this deck's bell.
+  Three rooms, one ten-minute video: page through them. The clip below
+  runs on this deck's bell: in the hour before 08:15 it waits on its first
+  frame, at any other time it plays from the start.
 ]
 
 #v(1fr)
 
-#side-by-side(
-  split: (1fr, 1.25fr), align: top,
-  {
-    card(title: [The call])[
-      #text(size: 0.72em, raw(lang: "typ",
-        "#show: presentation.with(\n  room: (bell: \"08:15\"),\n)\n#video(\"intro.mp4\", ends-at: auto)\n\n// without a bell: ends-at: \"08:15\""))
-    ]
-    // Under the card and not inside it: in the card the live video sat on
-    // the last line of the listing in the browser, while the PDF showed a gap.
-    v(12pt)
-    align(center, video("demo.mp4", width: 128pt, height: 72pt, muted: true,
-      ends-at: auto, radius: 4pt, poster: image("demo-poster.png")))
-    // Said on the slide and not only in the note: at any hour but the one
-    // before 08:15 the clip plays once and stops, and in that hour it stands
-    // on its first frame -- both look broken to a room that is not told.
-    align(center, text(size: 0.6em, fill: t.muted)[
-      this clip runs on the bell: in the hour before 08:15 it waits on its
-      first frame, at any other time it plays from the start
-    ])
-  },
-  glocken,
-)
+#glocken
 
 #v(1fr)
 
+#grid(columns: (1fr, 178pt), column-gutter: 26pt, align: horizon,
+  code("typ",
+    "#show: presentation.with(room: (bell: \"08:15\"))\n#video(\"intro.mp4\", ends-at: auto)", size: 18pt),
+  video("demo.mp4", width: 178pt, height: 100pt, muted: true,
+    ends-at: auto, radius: 4pt, poster: image("demo-poster.png")),
+)
+
+#v(1fr)
 = Look and output
 
 == Themes are dictionaries
 
-#v(1fr)
-
-#side-by-side(
-  split: (1.2fr, 1fr), align: top,
-  card(title: [Three ways])[
-    `themes.night` takes one of the #themes.len() that ship with the package.
-
-    `themes.lesson + (accent: blue)` changes one. A theme is a dictionary, so
-    `+` is all it takes.
-
-    `theme(paper: …, ink: …, accent: …)` builds one from scratch.
-  ],
-  callout(title: [What is inside])[
-    Colours, fonts, sizes, and one word each for the built shapes: `header`,
-    `footer`, `progress`. The title and section slides are functions, whole
-    pictures and not variations on one another. In the classroom themes the
-    header is one too.
-  ],
-)
-
-#v(1fr)
-
-// One swatch: the colour itself next to its name. Written once here so the four
-// exported colours are shown by the same shape instead of four hand-built boxes.
-#let swatch(c, name) = box(baseline: 0.15em, {
-  box(height: 0.72em, width: 0.72em, radius: 2pt, fill: c,
-      stroke: 0.5pt + luma(70%))
-  h(0.35em)
-  raw(name)
+// One swatch: the colour itself next to its name. Written once here so the
+// colours on this and the next slides are shown by the same shape.
+#let swatch(c, name) = box({
+  box(baseline: 0.12em, height: 0.85em, width: 0.85em, fill: c,
+      stroke: 0.75pt + t.muted)
+  h(0.4em)
+  name
 })
-
 
 // The third way, taken rather than described. A theme is a dictionary, so one
 // built here can be read straight back out again.
 #let eigen = theme(paper: rgb("#fffdf6"), ink: rgb("#22252b"),
                    accent: rgb("#0f766e"), muted: rgb("#5b6472"))
 
-#anim(text(size: 0.85em)[
-  Built on this slide with `theme(…)`: #swatch(eigen.paper, "paper")
-  #swatch(eigen.ink, "ink") #swatch(eigen.accent, "accent")
-  #swatch(eigen.muted, "muted") — #eigen.keys().len() keys, and
-  this deck's own theme has #t.keys().len().
-], at: 2, enter: "fade-up")
+// A slide in small, drawn out of the entries of the dictionary it is given:
+// ground, title, points and box take `paper`, `ink`, `muted` and `accent`.
+#let probe(w, wie) = box(width: 246pt, height: 138pt, fill: w.paper, stroke: 1pt + t.muted, {
+  let strich(x, y, b, h, f) = place(dx: x, dy: y, rect(width: b, height: h, fill: f, stroke: none))
+  place(dx: 14pt, dy: 14pt, text(size: 20pt, weight: 700, fill: w.ink, wie))
+  for (i, b) in (90pt, 74pt, 84pt).enumerate() {
+    strich(14pt, 56pt + i * 24pt, 9pt, 9pt, w.accent)
+    strich(30pt, 57pt + i * 24pt, b, 7pt, w.muted)
+  }
+  strich(146pt, 54pt, 86pt, 66pt, w.accent)
+})
+#let blau = themes.lesson + (accent: rgb("#1d4ed8"))
 
-== Classroom themes and the class code
+#v(1fr)
 
-// The classroom themes take their accent from a class code, all but `siegel`,
-// whose red belongs to the picture. The number is counted and not written: a
-// ninth theme came in 0.4.0, and "eight" stood here above nine names. The four
-// helpers behind that are exported, so a deck can colour its own pieces the
-// same way: here they are called rather than described.
-The package has #themes.keys().slice(5).len() themes for the classroom:
-#themes.keys().slice(5).map(raw).join([, ]).
-`presentation(class: "MA-07")` picks the line above the title and the subject
-colour; `siegel` keeps its own red.
+#grid(columns: (246pt,) * 3, column-gutter: 1fr, row-gutter: 14pt,
+  probe(themes.night, [Take one]), probe(blau, [Change one]), probe(eigen, [Build one]),
+  code("typ", "themes.night", size: 18pt),
+  code("typ", "themes.lesson +\n  (accent: blue)", size: 18pt),
+  code("typ", "theme(paper: ..,\n  ink: ..,\n  accent: ..)", size: 18pt),
+)
 
-#v(0.6em)
+#v(1fr)
 
-#side-by-side(
-  split: (1fr, 1.25fr), align: top,
-  card(title: [From the class code])[
-    `subject-line("MA-07")` gives #subject-line("MA-07").
+The package brings #(themes.len() - 1) themes. Each is a plain dictionary, so `+` changes it.
 
-    `class-accent("PH-9")` gives #swatch(class-accent("PH-9"), "PH")
-  ],
-  card(title: [Every subject])[
-    #set text(size: 0.8em)
-    #grid(columns: 2, column-gutter: 1em, row-gutter: 0.5em,
-      ..subject-accents.pairs().map(((k, c)) => [#swatch(c, k) #subject-names.at(k)]))
+#anim([From #swatch(eigen.paper)[paper], #swatch(eigen.ink)[ink] and #swatch(eigen.accent)[accent]
+  `theme(..)` filled in all #eigen.keys().len() entries.],
+  at: 2, enter: "fade-up")
+
+#v(1fr)
+
+== Nine themes for the classroom
+
+// The pieces are cut out of `assets/themes-classroom.png`, the picture the
+// README shows: one slide in all nine, made by `bau-themenbild.py`.
+#let klassen-themes = themes.keys().filter(n => n not in
+  ("default", "lesson", "editorial", "stage", "night", "legacy"))
+#let kachel(i, b) = {
+  // Corners in pixels of the picture, 2000 by 1320.
+  let (x, y) = ((31, 687, 1343).at(calc.rem(i, 3)), (31, 462, 894).at(calc.quo(i, 3)))
+  let k = b / 626
+  box(width: b, height: 353 * k, clip: true, place(top + left, dx: -x * k, dy: -y * k,
+    image("../assets/themes-classroom.png", width: 2000 * k, height: 1320 * k,
+      alt: "The same slide in the theme " + klassen-themes.at(i))))
+}
+
+#v(1fr)
+
+#grid(columns: 2, column-gutter: 1fr, align: horizon,
+  grid(columns: 3, column-gutter: 12pt, row-gutter: 7pt,
+    ..range(9).map(i => {
+      set block(spacing: 5pt)
+      kachel(i, 158pt)
+      block(text(size: 17pt, klassen-themes.at(i)))
+    })),
+  block(width: 238pt)[
+    #code("typ", "presentation.with(\n  theme: \"labor\",\n  class: \"PH-09\")", size: 18pt)
+
+    They match the worksheets of the package *arbeitsblatt*.
+
+    #strong[#subject-line("PH-09")] and the colour come from the class code.
   ],
 )
 
 #v(1fr)
 
-== Palettes, and the contract they are held to
+== Every subject has its colour
+
+// The four helpers behind the class code are exported, so a deck can colour
+// its own pieces the same way: here they are called rather than described.
+#v(1fr)
+
+#grid(columns: (1fr,) * 3, column-gutter: 12pt, row-gutter: 12pt,
+  ..subject-accents.pairs().map(((k, c)) => block(width: 100%, height: 58pt, fill: c,
+    inset: (x: 14pt), align(horizon, text(fill: white, size: 20pt)[
+      *#k*~~#subject-names.at(k)]))))
+
+#v(1fr)
+
+#anim([`class-accent("PH-9")` gives #swatch(class-accent("PH-9"))[this colour] for your
+  drawings.], at: 2, enter: "fade-up")
+
+#v(1fr)
+
+== Palettes: five sets of colours
 
 // A palette is colour on its own, apart from fonts and sizes. Five ship with
 // the package, and those five are held to a contrast contract by an assertion
@@ -2089,38 +2189,43 @@ colour; `siegel` keeps its own red.
 //
 // The numbers are measured while this deck compiles, so the slide cannot go
 // stale when a colour moves.
+#let streifen(name) = {
+  let p = palettes.at(name)
+  box(width: 372pt, height: 48pt, fill: p.paper, stroke: 1pt + t.muted, {
+    place(left + horizon, dx: 14pt, text(size: 24pt, weight: 600, fill: p.ink, name))
+    for (i, k) in ("accent", "muted", "border", "surface").enumerate() {
+      place(right + horizon, dx: -14pt - (3 - i) * 44pt,
+        rect(width: 36pt, height: 28pt, fill: p.at(k), stroke: 0.75pt + p.muted))
+    }
+  })
+}
+
 #v(1fr)
 
 #side-by-side(
-  split: (1.15fr, 1fr), align: top,
-  stagger[
-    - Five of them: `light`, `mono`, `textbook`, `parchment`, `dark`.
-      A theme carries one and adds the rest.
-    - `contrast(black, white)` is #calc.round(contrast(black, white)) --
-      the largest there is. WCAG names 4.5 for body text and 3.0 for lines
-      and bars.
-    - It is a report, not a gate: only the five bundled palettes face the
-      assertion. A palette written in a deck faces nothing.
-  ],
+  split: (372pt, 1fr), gutter: 34pt, align: horizon,
+  stack(spacing: 12pt, ..("light", "mono", "textbook", "parchment", "dark").map(streifen)),
   {
-    let bericht = palette-report(palettes.dark)
+    let bericht = palette-report(palettes.dark).slice(0, 4)
+    [`palette-report(palettes.dark)`]
+    v(6pt)
+    set text(size: 19pt)
     table(
-      columns: (auto, auto, auto),
+      columns: (1fr, auto, auto),
       stroke: none,
-      inset: (x: 0pt, y: 4pt),
-      column-gutter: 14pt,
-      align: (left, right, left),
-      table.header(
-        text(size: 0.72em, fill: t.muted)[`palettes.dark`],
-        text(size: 0.72em, fill: t.muted)[measured],
-        text(size: 0.72em, fill: t.muted)[wants],
-      ),
+      inset: (x: 0pt, y: 6pt),
+      column-gutter: 16pt,
+      align: (left, right, right),
+      table.header([], [*is*], [*at least*]),
       ..bericht.map(f => (
-        text(size: 0.78em, raw(f.pair)),
-        text(size: 0.78em)[#calc.round(f.ratio, digits: 2)],
-        text(size: 0.78em, fill: if f.ok { done } else { live })[#f.min],
+        [#f.pair],
+        [#calc.round(f.ratio, digits: 1)],
+        text(fill: if f.ok { done } else { live })[#f.min],
       )).flatten(),
     )
+    v(6pt)
+    set text(size: 22pt)
+    [`contrast(black, white)` is #calc.round(contrast(black, white)), the largest there is.]
   },
 )
 
@@ -2128,23 +2233,39 @@ colour; `siegel` keeps its own red.
 
 == What else the package hands out
 
+// Everything here prints its own value instead of describing it: the numbers
+// and file names below are read out of the package while it compiles, so this
+// slide cannot go stale when the package moves on.
+#let pt-zahl(x) = [#calc.round(x.pt(), digits: 1)~pt]
+
 #v(1fr)
 
-// Each bullet prints its own value instead of describing it: the numbers and
-// file names below are read out of the package while it compiles, so this slide
-// cannot go stale when the package moves on.
-#stagger[
-  - `slide-width`, `slide-height` and `slide-margin`: the stage everything is
-    measured on. Here #calc.round(slide-width.pt(), digits: 1)pt ×
-    #calc.round(slide-height.pt(), digits: 1)pt with a
-    #int(slide-margin.pt())pt margin.
-  - #swatch(dark, "dark") #swatch(accent, "accent") #swatch(paper, "paper")
-    #swatch(muted, "muted"): the default palette, for decks that would rather
-    build on it than replace it.
-  - `runtime-version` and `runtime-files`: the runtime's CSS and JavaScript,
-    for `assets: "split"`, where they sit beside the HTML file rather than
-    inside it: #runtime-files.map(f => raw(f.name)).join([, ]).
-]
+#side-by-side(
+  split: (1.1fr, 1fr), gutter: 40pt, align: horizon,
+  {
+    // The stage at 44 percent, its margin at the same scale.
+    let k = 44%
+    let (w, h, m) = (slide-width * k, slide-height * k, slide-margin * k)
+    align(center)[`slide-width` = #pt-zahl(slide-width)]
+    v(4pt)
+    box(width: w, height: h, stroke: 2pt + t.ink, {
+      place(dx: m, dy: m, rect(width: w - 2 * m, height: h - 2 * m, fill: t.surface,
+        stroke: (paint: live, thickness: 1.5pt, dash: "dashed")))
+      place(center + horizon, align(center)[
+        `slide-height` = #pt-zahl(slide-height) \
+        #text(fill: live)[`slide-margin` = #pt-zahl(slide-margin)]
+      ])
+    })
+  },
+  stagger[
+    - The default palette: \
+      #swatch(dark)[`dark`] #swatch(accent)[`accent`] \
+      #swatch(paper)[`paper`] #swatch(muted)[`muted`]
+    - `runtime-version` is #runtime-version.
+    - `runtime-files`: \
+      #runtime-files.map(f => raw(f.name)).join(linebreak())
+  ],
+)
 
 #v(1fr)
 
@@ -2171,31 +2292,33 @@ colour; `siegel` keeps its own red.
 #v(1fr)
 
 #side-by-side(
-  split: (1fr, 1.05fr), align: top,
+  split: (1fr, 1.15fr), gutter: 34pt, align: horizon,
   context {
     let deck = info()
-    card(title: [What info() answers here])[
-      #set text(size: 0.85em)
-      Slide #deck.slide.number of #deck.slide.total, step #deck.step.number of
-      #deck.step.total, in section #deck.section.number of
-      #deck.section.total, #emph(deck.section.title).
-    ]
+    align(center, stack(spacing: 18pt,
+      text(size: 110pt, weight: 700, fill: live, top-edge: "cap-height", bottom-edge: "baseline")[#deck.slide.number],
+      [slide of #deck.slide.total, in section #deck.section.number of #deck.section.total],
+      `info()`))
   },
   context {
-    card(title: [What deck-outline() answers])[
-      #set text(size: 0.78em)
-      #for a in deck-outline() [
-        #a.number.~#a.title #h(1fr) #a.count slides \
-      ]
-    ]
+    let teile = deck-outline()
+    let laengste = calc.max(..teile.map(a => a.count))
+    // One bar per section, as long as it has slides.
+    grid(columns: (auto, 1fr), column-gutter: 14pt, row-gutter: 14pt, align: horizon,
+      ..teile.map(a => (
+        [#a.title],
+        { box(baseline: 15%, width: 74% * (a.count / laengste), height: 22pt, fill: if a.number == info().section.number { live } else { t.border })
+          h(8pt); strong[#a.count] },
+      )).flatten())
+    v(4pt)
+    align(center)[`deck-outline()`]
   },
 )
 
-#anim(text(size: 0.85em, fill: t.muted)[
-  Both are read off the state every slide already carries: no `query`, no
-  second walk over the document, and the same answer in the HTML and in the
-  PDF.
-], at: "2-", enter: "fade")
+#v(1fr)
+
+#anim([Both read what every slide already carries, the same in HTML and PDF.],
+  at: "2-", enter: "fade")
 
 #v(1fr)
 
@@ -2207,39 +2330,24 @@ colour; `siegel` keeps its own red.
 #v(1fr)
 
 #side-by-side(
-  split: (1fr, 1fr), align: top,
-  card(title: [The call])[
-    #text(size: 0.72em, raw(lang: "typ",
-      "== Contents\n#contents()\n\n// part of it, and saying where we stand\n#contents(from: 1, to: 8, highlight: true)"))
-
-    Every entry links to its section slide, and back. In the talk the
-    click is a jump; on paper a PDF link.
-  ],
-  card(title: [What it looks like])[
-    #text(size: 0.8em)[
-      #contents(from: 1, to: 3)
-    ]
-
-    // Space by hand: `card` sets block spacing to zero for its head, and the
-    // rule reaches into the body. The list is a block, and without this line
-    // the sentence below sat on its last entry -- so since 0.1.1, measured on
-    // this slide and on a three-section deck of nothing else.
-    #v(0.7em)
-
-    #text(size: 0.72em, fill: t.muted)[
-      Numbers and titles take the palette of the deck. A deeper level
-      steps in; `highlight: true` marks where the talk stands.
-    ]
-  ],
+  split: (1fr, 1fr), gutter: 40pt, align: horizon,
+  {
+    code("typ",
+      "== Contents\n#contents()\n\n// where we stand\n#contents(highlight: true)", size: 20pt)
+    v(12pt)
+    [Every entry is a link to its section. A click there leads back.]
+  },
+  contents(highlight: true),
 )
-
-#anim([`number:` and `title:` each take a function and replace the cell;
-       `number: none` drops the column. The route at the start of this deck
-       is one call, `contents(highlight: true)`.], at: 2, enter: "fade-up")
 
 #v(1fr)
 
-== section-back: the way back, in the deck's words
+#anim([`from:` and `to:` take a part of it, `number:` and `title:` redraw a column.],
+  at: 2, enter: "fade-up")
+
+#v(1fr)
+
+== section-back: the way back
 
 // Every section slide carries a link back to the contents at its foot. The
 // theme keeps the place and the link; `section-back:` on `presentation` gives
@@ -2250,21 +2358,23 @@ colour; `siegel` keeps its own red.
 #v(1fr)
 
 #side-by-side(
-  split: (1fr, 1fr), align: top,
-  card(title: [The call])[
-    #text(size: 0.72em, raw(lang: "typ",
-      "#show: presentation.with(\n  section-back: back =>\n    text(fill: white)[#back.word\n      · slide #back.contents.number],\n)\n\n// section-back: [Back to the agenda]\n// section-back: none"))
-  ],
-  stagger[
-    - The theme sets it in the accent: on this deck's section ground
-      #calc.round(contrast(live, t.strong), digits: 2) to 1, white
-      #calc.round(contrast(white, t.strong), digits: 2). Your own `text` wins.
-    - `auto` is the word in the deck's language, `none` drops the link. A
-      function also gets the section's `number`, `title` and `depth`.
-    - It leads to the nearest contents before -- here the route at the
-      start -- and stands left in a deck that reads from the right.
-  ],
+  split: (1fr, 1fr), gutter: 34pt, align: horizon,
+  // The section slide of this deck, drawn, with the link where it stands.
+  box(width: 372pt, height: 209pt, fill: live.darken(5%), {
+    set text(fill: white)
+    place(dx: 24pt, dy: 66pt, text(size: 40pt, weight: 700)[6])
+    place(dx: 24pt, dy: 112pt, text(size: 26pt, weight: 700)[Look and output])
+    place(bottom + right, dx: -14pt, dy: -12pt,
+      box(stroke: 2pt + white, inset: 7pt, text(size: 18pt)[Back to contents · slide 1]))
+  }),
+  code("typ",
+    "#show: presentation.with(\n  section-back: back =>\n    [#back.word · slide\n     #back.contents.number],\n)\n\n// section-back: [To the plan]\n// section-back: none", size: 18pt),
 )
+
+#v(1fr)
+
+#anim([It leads to the nearest contents before it. `none` drops the link.],
+  at: 2, enter: "fade-up")
 
 #v(1fr)
 
@@ -2278,26 +2388,27 @@ colour; `siegel` keeps its own red.
 // paper the whole canvas comes onto the page, fitted, with the line
 // underneath that says what happens in the talk -- that line is what the
 // reader of the PDF sees instead of the pan.
+#let gross(formel) = text(size: 34pt, formel)
 #stagger(dim: true)[
-  A slide is a viewport. The body is laid out on a canvas, and normally the
-  two are the same size.
+  When a calculation grows longer than the slide, the view moves along.
 ][
-  $ 3x + 5 = 20 $
+  #gross($ 5x + 8 = 2x + 20 $)
 ][
-  $ 3x = 15 $
+  #gross($ 3x + 8 = 20 $)
 ][
-  $ x = 5 $
+  #gross($ 3x = 12 $)
 ][
-  $ "and the check:" quad 3 dot 5 + 5 = 20 $
+  #gross($ x = 4 $)
 ][
-  $ 2y - 4 = 10 $
+  Does it fit? Put $4$ into both sides:
 ][
-  $ 2y = 14 $
+  #gross($ 5 dot 4 + 8 = 28 $)
 ][
-  $ y = 7 $
+  #gross($ 2 dot 4 + 20 = 28 $)
 ][
-  The canvas grew with the calculation, and the view came along. The title
-  above did not: it stays put while the lines pass under it.
+  Both sides give 28, so $x = 4$ is right.
+][
+  The title stays where it is, and the lines pass under it.
 ]
 
 // The label is this slide's name for good: strokes of a class find it by that
@@ -2318,22 +2429,20 @@ colour; `siegel` keeps its own red.
 #v(1fr)
 
 #side-by-side(
-  split: (1fr, 1fr), align: top,
-  card(title: [The call])[
-    #text(size: 0.72em, raw(lang: "sh", "typst compile tour.typ tour.pdf"))
-
-    #text(size: 0.72em, raw(lang: "sh",
-      "# with what class 7a wrote:\ntypst compile tour.typ 7a.pdf \\\n  --input typstage-annotations=7a.json"))
-
-    #text(size: 0.72em, raw(lang: "typ",
-      "// a page per step:\n#show: presentation.with(\n  pages: \"step\",\n)"))
-  ],
+  split: (1.12fr, 1fr), gutter: 30pt, align: horizon,
+  {
+    code("sh", "typst compile tour.typ tour.pdf")
+    v(8pt)
+    code("sh",
+      "# with what class 7a wrote\ntypst compile tour.typ 7a.pdf \\\n  --input typstage-annotations=7a.json")
+    v(8pt)
+    code("typ",
+      "// a page per step\n#show: presentation.with(\n  pages: \"step\")")
+  },
   stagger(dim: true)[
-    - The PDF carries an outline: a bookmark for every slide with a title,
-      under its section.
-    - `pages: "step"` gives every step a page of its own. The outline still
-      names each slide once.
-    - What rests dimmed has not gone. On paper this list stands whole.
+    - The PDF has a bookmark for every slide, under its section.
+    - `pages: "step"` gives each step a page of its own.
+    - What rests dimmed in the talk stands in full on paper.
   ],
 )
 
@@ -2342,31 +2451,25 @@ colour; `siegel` keeps its own red.
 == bundle: three outputs, one run
 
 // The one function of the package this deck cannot show at work, and it gets a
-// slide of its own for saying so. Appended to the closing slide it ran 33
-// points off the bottom of the stage -- measured, not guessed.
+// slide of its own for saying so.
 #v(1fr)
 
 #side-by-side(
   split: (1fr, 1fr), align: top,
-  card(title: [The call])[
-    #text(size: 0.66em, raw(lang: "typ",
-      "#bundle(\n  theme: themes.lesson,\n  title: [Completing the Square],\n  html: \"talk.html\",\n  slides: \"slides.pdf\",\n  handout: \"handout.pdf\",\n)[\n  = A section\n  == A slide\n]"))
+  card(title: [In the file])[
+    #code("typ",
+      "#bundle(\n  html: \"talk.html\",\n  slides: \"slides.pdf\",\n  handout: \"handout.pdf\",\n)[\n  == A slide\n]", size: 18pt)
   ],
-  card(title: [The one command])[
-    #text(size: 0.66em, raw(lang: "sh",
-      "typst compile \\\n  --features bundle,html \\\n  --format bundle \\\n  talk.typ out"))
+  card(title: [One command])[
+    #code("sh",
+      "typst compile \\\n  --features bundle,html \\\n  --format bundle \\\n  talk.typ out", size: 18pt)
 
-    Since 0.15 Typst writes several files from one run, and everything
-    here sits in one source anyway.
+    Typst 0.15 can write several files in one run.
   ],
 )
 
-#anim(callout(title: [Why this slide only quotes it])[
-  #text(size: 0.82em)[
-    A file that calls `bundle` compiles *only* with `--format bundle`. This
-    deck has to come out as HTML *and* as PDF, so it cannot call what it is
-    about. Whoever wants both puts the body into a `#let`.
-  ]
+#anim(callout(kind: "info", title: [Quoted here, not called])[
+  A file with `bundle` compiles *only* with `--format bundle`.
 ], at: 2, enter: "fade-up")
 
 #v(1fr)
@@ -2386,15 +2489,15 @@ colour; `siegel` keeps its own red.
 
 #v(1fr)
 
-#statement(size: 1.45em)[
-  One file, and the functions of the package have now stood on a slide of it.
+#statement(size: 1.9em)[
+  Every function once, \
+  and all of it in one file.
 ]
 
 // Named and not passed over: the subtitle promises every function.
-#align(center, text(size: 0.8em)[
-  All but one group: `desmos` and its `dsm-*` calls work like GeoGebra, but
-  need an API key, and this file is public.
-])
+#align(center)[
+  Only `desmos` is missing. It works like GeoGebra, but needs a key of your own.
+]
 
 #v(1fr)
 
@@ -2404,40 +2507,38 @@ colour; `siegel` keeps its own red.
 // als SVG im Paket und ist von Typst gesetzt wie alles andere auch; die
 // Schrift ist beim Ausgeben in Pfade umgesetzt, es hängt also an keiner
 // installierten Schrift.
-#v(0.45fr)
+#place(top + right, dy: -46pt, morph(<zeichen>, match: "block",
+                     image("../assets/logo.svg", width: 130pt)))
 
-#align(center, morph(<zeichen>, match: "block",
-                     image("../assets/logo.svg", width: 128pt)))
-
-#v(0.35fr)
+#v(1fr)
 
 #side-by-side(
   split: (1fr, 1fr), align: top,
   card(title: [The whole file])[
-    #text(size: 0.68em, raw(lang: "typ",
-      "#import \"@preview/typstage:0.6.0\": *\n#show: presentation.with(\n  theme: themes.default,\n  title: [My talk],\n  handout: 3,\n)\n\n= First section\n== First slide\nOne point."))
+    #code("typ",
+      "#import \"@preview/typstage:0.7.0\": *\n#show: presentation.with(\n  title: [My talk])\n= First section\n== First slide\nOne point.", size: 15pt)
   ],
-  card(title: [The three commands])[
-    #text(size: 0.68em, raw(lang: "sh",
-      "typst compile talk.typ talk.html \\\n  --format html --features html\n\ntypst compile talk.typ slides.pdf\n\n# handout: 3 is set in the file\ntypst compile talk.typ handout.pdf"))
+  card(title: [The two commands])[
+    #code("sh",
+      "typst compile talk.typ talk.html \\\n  --format html --features html\n\ntypst compile talk.typ slides.pdf", size: 15pt)
   ],
 )
+
+#v(1fr)
 
 // The keys the runtime actually listens for, read out of its own key handler
 // rather than out of memory. `s` for the speaker note and `p` for a print view
 // stood here for a while and neither exists: there is no branch for either,
 // in the talk window or in the speaker view.
-#anim(callout(title: [In the browser])[
-  #text(size: 0.78em)[
-    `→` `←` one step · `Home` `End` first, last · `o` overview · `f` full
-    screen · `b` black · `n` speaker view · `⇧B` board · `⇧K` class ·
-    `1`--`9` class clock, `cue` point or gap · `0` clock off · `a` the
-    horn · `?` key help
-  ]
-], at: 2, enter: "rise")
+#anim({
+  set text(size: 19pt)
+  grid(columns: 4, column-gutter: 1fr, row-gutter: 12pt,
+    [`→` `←` one step], [`n` speaker view], [`⇧B` board], [`1`--`9` clock, point or gap],
+    [`o` overview], [`f` full screen], [`⇧K` class], [`0` clock off, `a` the horn],
+    [`Home` `End`], [`b` black], [`?` all keys], [])
+}, at: 2, enter: "rise")
 
 #v(1fr)
-
 ==
 
 // Der letzte Beweis in eigener Sache: dasselbe Zeichen, eine Folie weiter,

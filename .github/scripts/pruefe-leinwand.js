@@ -31,6 +31,12 @@
 //   7. Und ein Sprung mitten auf die Folie zeigt dasselbe wie das
 //      Durchblättern dorthin: Der Ausschnitt hängt am Schritt und nicht am
 //      Weg, den der Vortrag genommen hat.
+//   8. Deckt das Theme beim Schwenken auch den Fuß zu (`foot-cover`), steht
+//      das eben Aufgedeckte über dieser Fläche und unter dem Kopf. Geprüft mit
+//      einem allgemeinen und einem Unterrichtstheme.
+//   9. Reicht der Inhalt nur in den Streifen der Fußzeile, entscheidet, was
+//      dort steht: Ein Schritt wird über den zugedeckten Fuß gefahren, eine
+//      Folie ohne Schritte schwenkt nie und lässt den Streifen offen.
 const { starte, schlaf } = require("./decklauf/cdp.js");
 const { execFileSync } = require("child_process");
 const fs = require("fs"), os = require("os"), path = require("path");
@@ -41,10 +47,10 @@ const CHROME = arg("--browser",
   require("./decklauf/cdp.js").chromePfad());
 const LAUT = process.argv.indexOf("--laut") > 0;
 
-const KOPF = `#import "@preview/typstage:0.6.0": *\n`;
+const KOPF = `#import "@preview/typstage:0.7.0": *\n`;
 
 const DECKS = {
-  schmal: KOPF + `#show: presentation.with(title: [Schmal])
+  schmal: KOPF + `#show: presentation.with(theme: themes.legacy.default, title: [Schmal])
 
 == Eine gewöhnliche Folie
 Ein Satz, der in den Ausschnitt passt.
@@ -53,7 +59,7 @@ Ein Satz, der in den Ausschnitt passt.
 // bekäme die Folie hier eine Leinwand, die sie nicht braucht.
 #place(bottom + right, dx: -20pt, dy: -20pt, rect(width: 60pt, height: 40pt))
 `,
-  lang: KOPF + `#show: presentation.with(title: [Lang])
+  lang: KOPF + `#show: presentation.with(theme: themes.legacy.default, title: [Lang])
 
 == Eine Rechnung, Schritt für Schritt
 #stagger(dim: true)[
@@ -76,7 +82,21 @@ Ein Satz, der in den Ausschnitt passt.
   $ 5 + 7 = 12 $
 ]
 `,
-  daneben: KOPF + `#show: presentation.with(title: [Daneben])
+  ...Object.fromEntries(["default", "siegel"].map(t => ["fuss-" + t,
+    KOPF + `#show: presentation.with(theme: "${t}", title: [Fuß])
+
+== Rechnung
+#stagger(..range(1, 11).map(i => [Schritt #i: $ #i x + 5 = 20 $]))
+`])),
+  knapp: KOPF + `#show: presentation.with(theme: "lesson", title: [Knapp])
+
+== Mit Schritten
+#stagger(..range(1, 9).map(i => [Schritt #i #v(12pt)]))
+
+== Ohne Schritte
+#for i in range(1, 9) [Zeile #i #v(12pt)]
+`,
+  daneben: KOPF + `#show: presentation.with(theme: themes.legacy.default, title: [Daneben])
 
 == Etwas rechts daneben
 Der Text auf der Folie.
@@ -130,7 +150,7 @@ const MASS = `(function(){
   for (const raum of ["preview", "schule"]) {
     const ziel = path.join(paket, raum, "typstage");
     fs.mkdirSync(ziel, { recursive: true });
-    fs.symlinkSync(WURZEL, path.join(ziel, "0.6.0"));
+    fs.symlinkSync(WURZEL, path.join(ziel, "0.7.0"));
   }
   const weg = {};
   const klagen = [];
@@ -269,6 +289,68 @@ const MASS = `(function(){
                   + "Bühne (zuerst bei Schritt " + blind[0].schritt + ")");
     }
 
+    // ── 8: über der zugedeckten Fußzeile ───────────────────────────────────
+    for (const name of ["fuss-default", "fuss-siegel"]) {
+      await b.navigiere("file://" + weg[name]);
+      await schlaf(1600);
+      await b.taste("ArrowRight");
+      await schlaf(900);
+      let gefahren = false;
+      for (let i = 0; i < 10; i++) {
+        await b.taste("ArrowRight");
+        await schlaf(1000);
+        const m = JSON.parse(await b.ev(`JSON.stringify((function(){
+          var st = typstage.pruef.stand();
+          var f = document.querySelectorAll('.ts-slide')[st.folie];
+          var kopf = f.querySelector('.ts-kopf');
+          var an = [].slice.call(f.querySelectorAll('.ts-el[data-on="1"]'));
+          var r = an[an.length - 1].getBoundingClientRect();
+          var s = document.getElementById('ts-stage').getBoundingClientRect();
+          return { schritt: st.schritt, fahrt: f.querySelector('.ts-ov').style.transform,
+                   da: !!(kopf && kopf.dataset.fuss),
+                   oben: Math.round(r.top - s.top - (kopf ? kopf.dataset.kopf * s.height : 0)),
+                   unten: Math.round(s.bottom - (kopf ? kopf.dataset.fuss * s.height : 0) - r.bottom) };
+        })())`));
+        if (LAUT) console.log("  8. " + name + " " + JSON.stringify(m));
+        if (m.fahrt) gefahren = true;
+        if (!m.da || m.unten < -2 || m.oben < -2) {
+          klagen.push("8. " + name + ": Schritt " + m.schritt + " verschwindet hinter "
+                      + (m.da ? (m.oben < -2 ? "dem Kopf" : "der Fußzeile") : "einer Fläche ohne Maß")
+                      + " (oben " + m.oben + " px, unten " + m.unten + " px Luft)");
+          break;
+        }
+      }
+      if (!gefahren) klagen.push("8. " + name + ": die Ansicht ist nie gefahren, die Probe sagt nichts");
+    }
+
+    // ── 9: nur in den Streifen der Fußzeile gewachsen ──────────────────────
+    const KNAPP = `JSON.stringify((function(){
+      var f = document.querySelectorAll('.ts-slide')[typstage.pruef.stand().folie];
+      var kopf = f.querySelector('.ts-kopf');
+      if (!kopf || !kopf.dataset.fuss) return { fehlt: true };
+      var papier = kopf.querySelector('[data-typst-label="typstage-foot-cover"]');
+      var an = [].slice.call(f.querySelectorAll('.ts-el[data-on="1"]'));
+      var s = document.getElementById('ts-stage').getBoundingClientRect();
+      return { fahrt: f.querySelector('.ts-ov').style.transform,
+               zu: !!papier && getComputedStyle(papier).display !== 'none',
+               luft: an.length ? Math.round(s.bottom - kopf.dataset.fuss * s.height
+                                 - an[an.length - 1].getBoundingClientRect().bottom) : null };
+    })())`;
+    for (const [marke, mit] of [["#slide-2-99", true], ["#slide-3-1", false]]) {
+      await b.navigiere("about:blank");
+      await b.navigiere("file://" + weg.knapp + marke);
+      await schlaf(1800);
+      const m = JSON.parse(await b.ev(KNAPP));
+      if (LAUT) console.log("  9. " + marke + " " + JSON.stringify(m));
+      if (m.fehlt) klagen.push("9. " + marke + ": die Folie ist nicht in den Fußstreifen gewachsen, die Probe sagt nichts");
+      else if (mit && (!m.zu || !m.fahrt || m.luft < -2)) {
+        klagen.push("9. der letzte Schritt steht in der Fußzeile (Luft " + m.luft + " px, "
+                    + (m.zu ? "" : "nicht ") + "zugedeckt, Fahrt »" + m.fahrt + "«)");
+      } else if (!mit && (m.zu || m.fahrt)) {
+        klagen.push("9. ohne Schritte liegt Papier auf der letzten Zeile, und die Folie schwenkt nie dorthin");
+      }
+    }
+
     // ── 3: ein `place` neben der Folie ─────────────────────────────────────
     await b.navigiere("file://" + weg.daneben);
     await schlaf(1600);
@@ -298,6 +380,6 @@ const MASS = `(function(){
     process.exit(1);
   }
   console.log("Leinwand: die Folie wächst mit ihrem Inhalt, die Ansicht folgt, "
-              + "der Kopf bleibt stehen, sie fährt zurück, und auf Papier kommt "
-              + "sie ganz (3 Decks, 7 Punkte)");
+              + "der Kopf bleibt stehen, sie fährt zurück, nichts Neues steht hinter dem Fuß, und auf Papier kommt "
+              + "sie ganz (6 Decks, 9 Punkte)");
 })();

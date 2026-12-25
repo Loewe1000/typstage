@@ -27,7 +27,7 @@ Rückgabewert 0, wenn alles stimmt, sonst 1. Braucht poppler-utils.
 import html, os, re, shutil, subprocess, sys, tempfile, unicodedata
 
 WURZEL = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-THEMES = ("default lesson night plain editorial klar atlas skizze labor kontur "
+THEMES = ("default lesson night editorial stage klar atlas skizze labor kontur "
           "leiste riso bauhaus siegel").split()
 VERSION = re.search(r'^version\s*=\s*"([^"]+)"',
                     open(os.path.join(WURZEL, "typst.toml"), encoding="utf-8").read(),
@@ -154,7 +154,10 @@ def main():
                     # Tinte; ein Fünftel der Zeile darf sich überschneiden.
                     luft = 0.2 * (rumpf[4] - rumpf[2])
                     tief = max(w[4] for w in ws)
-                    soll(tief <= rumpf[2] + luft,
+                    # `editorial` stellt kurze Titel in eine Spalte links
+                    # vom Rumpf: Dann zählt der Abstand zur Seite.
+                    daneben = max(w[3] for w in ws) <= rumpf[1] - 6
+                    soll(daneben or tief <= rumpf[2] + luft,
                          f"{wo}: „{titel[:20]}“ endet bei {tief:.0f}, der Rumpf beginnt bei {rumpf[2]:.0f}")
                     # `bauhaus` setzt den Titel unten bündig neben ein Signet,
                     # das höher ist als eine Zeile: zwei Zeilen dürfen bis an
@@ -182,16 +185,17 @@ def main():
                      f"{wo}: sehr langer Titel, {len(ws)} von {len(SEHR.split())} Wörtern")
                 lage = {w[0].upper(): w for w in v[2]}
                 unter = lage.get("UNTERTITEL")
-                # Die Autorenzeile ist die unterste; `editorial` sperrt sie so
-                # weit, dass jeder Buchstabe als eigenes Wort gelesen wird.
-                autor = max(v[2], key=lambda w: w[4], default=None)
+                # Die Autorenzeile ist die unterste, wenn sie nicht als Wort zu
+                # finden ist: gesperrt gesetzt, liest pdftotext Buchstaben.
+                autor = lage.get("AUTOR") or max(v[2], key=lambda w: w[4], default=None)
                 autor = None if autor is unter else autor
                 soll(unter and autor, f"{wo}: Untertitel oder Autor fehlt")
                 if ws and unter and autor:
                     mitte = lambda w: (w[2] + w[4]) / 2
                     soll(min(w[2] for w in ws) >= 0, f"{wo}: sehr langer Titel beginnt über der Folie")
                     soll(max(map(mitte, ws)) < mitte(unter), f"{wo}: Titel liegt auf dem Untertitel")
-                    soll(unter[4] <= autor[2] + 3, f"{wo}: Untertitel bis {unter[4]:.0f}, Autor ab {autor[2]:.0f}")
+                    # In `editorial` steht der Autor links neben dem Untertitel.
+                    soll(autor[3] <= unter[1] - 6 or unter[4] <= autor[2] + 3, f"{wo}: Untertitel bis {unter[4]:.0f}, Autor ab {autor[2]:.0f}")
                     fach = lage.get("MATHEMATIK")
                     if fach:
                         soll(mitte(fach) < min(map(mitte, ws)), f"{wo}: Titel liegt auf der Zeile mit dem Fach")

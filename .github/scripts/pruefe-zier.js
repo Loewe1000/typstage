@@ -16,7 +16,7 @@
 // dem, was sie am Stand vor der Behebung gemessen haben, bei 1600 x 900:
 //
 //   1. Ränder und Abstände in `em`: `margin: (x: 1.5em, y: 1em)` und
-//      `foot-gap: 2em` an `themes.lesson`. Im Browser löste die Zier `em`
+//      `foot-gap: 2em` an `themes.legacy.lesson`. Im Browser löste die Zier `em`
 //      gegen die Schrift des Dokuments auf (11pt), auf Papier gegen die des
 //      Themes (20pt) -- die Nummer stand 26 px zu weit rechts, die Laufzeile
 //      26 px zu weit links und 11 px zu hoch, die Fußlinie 34 px zu tief.
@@ -69,7 +69,7 @@
 //      den Rumpf mit der Regel, der Sprite setzte ihn ohne sie. Der Text eines
 //      eigenen Blocks in `anim` und in `stagger` stand 16 px daneben, in
 //      `alternatives` 150 px.
-//  11. Eine Themengröße in `em`, `themes.default + (size: 2em)` unter
+//  11. Eine Themengröße in `em`, `themes.legacy.default + (size: 2em)` unter
 //      `margin: 1em`: die Zier setzte sie auf Papier ein zweites Mal, gegen
 //      die schon gesetzte, und die Nummer stand im PDF 42 px weiter links.
 //  12. `#set block(width: 80%)`: das `layout` eines verfolgten Elements nahm
@@ -77,7 +77,7 @@
 //      `#pause` kam im Browser 236 px schmaler heraus, ein
 //      `anim(align(center, …))` stand 148 px daneben, und eine lange
 //      Anmerkung war im Browser auf den Schlitz von 80 % gestaucht (5 px).
-//  13. Eine Anmerkung unter einer Themengröße in `em`, `themes.default +
+//  13. Eine Anmerkung unter einer Themengröße in `em`, `themes.legacy.default +
 //      (size: 1.3em)`: der Schlitz setzt `t.size * 0.62` zweimal, im
 //      Anmerkungsblock und in `notiz-zeile`, der Sprite setzte es einmal
 //      gegen die Foliengröße. Er kam 1,24-mal so hoch heraus wie sein
@@ -133,12 +133,12 @@ const FARBE = {
   blau: (r, g, b) => b - Math.max(r, g) > 40,
 };
 
-const KOPF = `#import "@preview/typstage:0.6.0": *
+const KOPF = `#import "@preview/typstage:0.7.0": *
 #show <ts-slide-number>: set text(fill: rgb("#ff00ff"))
 #show <ts-slide-header-text>: set text(fill: rgb("#00ffff"))
 #show <ts-slide-footer-rule>: set rect(fill: rgb("#00ff00"))
 `;
-// Grün für den Rumpf: `themes.lesson` setzt seine Titel zinnoberrot, und die
+// Grün für den Rumpf: `themes.legacy.lesson` setzt seine Titel zinnoberrot, und die
 // Leiste des Standardthemas ist orange -- beides fiele unter eine rote Maske.
 const GRUEN = (t) => `text(fill: rgb("#00c000"))[${t}]`;
 
@@ -151,7 +151,7 @@ const FAELLE = [
   { name: "Rand und foot-gap in em", folien: [[0, [NUMMER,
       ["Laufzeile", "cyan", OBEN], ["Fußlinie", "gruen", FUSS]]]],
     deck: KOPF + `#show: presentation.with(margin: (x: 1.5em, y: 1em),
-  theme: themes.lesson + (footer: "fraction", footer-rule: 0.8pt, foot-gap: 2em))
+  theme: themes.legacy.lesson + (footer: "fraction", footer-rule: 0.8pt, foot-gap: 2em))
 == Eins
 Text.
 ` },
@@ -177,7 +177,7 @@ Text.
       [6, [["Szene", "gruen", RUMPF]]],
       [7, [["Daumenkino", "gruen", RUMPF]]]],
     deck: KOPF + `#set block(inset: 8pt)
-#show: presentation.with(theme: themes.lesson + (footer: "fraction", progress: "bar"))
+#show: presentation.with(theme: themes.legacy.lesson + (footer: "fraction", progress: "bar"))
 == Zier
 Text.
 == Pause
@@ -221,7 +221,7 @@ Text
       [1, [["Anmerkung", "gruen", RUMPF]]]],
     deck: KOPF + `#show <ts-slide-footer>: move.with(dx: 14pt, dy: 8pt)
 #show <ts-slide-header-text>: move.with(dx: -12pt, dy: -6pt)
-#show: presentation.with(margin: 1em, theme: themes.lesson + (footer: "fraction"))
+#show: presentation.with(margin: 1em, theme: themes.legacy.lesson + (footer: "fraction"))
 == Eins
 Text.
 == Anmerkung
@@ -229,7 +229,7 @@ Text#footnote[#${GRUEN("Eine lange Anmerkung, die fast die ganze Breite unter de
 ` },
   { name: "Leiste in 3200 x 1800", fenster: [3200, 1800], tol: 2,
     folien: [[0, [["Leiste", "rot", LEISTE]]]],
-    deck: KOPF + `#show: presentation
+    deck: KOPF + `#show: presentation.with(theme: themes.legacy.default)
 == Eins
 Text.
 == Zwei
@@ -238,7 +238,7 @@ Text.
   { name: "#set box(inset: 8pt)", folien: [[0, [["Szene", "gruen", RUMPF]]],
       [1, [["Daumenkino", "gruen", RUMPF]]], [2, [["morph im Lauf", "gruen", RUMPF]]]],
     deck: KOPF + `#set box(inset: 8pt)
-#show: presentation
+#show: presentation.with(theme: themes.legacy.default)
 == Szene
 Text
 #scene(x => place(top + left, dx: x * 100pt, ${GRUEN("Punkt")}), stops: (0, 1, 2), tween: 0, width: 400pt, height: 100pt)
@@ -271,7 +271,7 @@ Text
 #alternatives([A], block(stroke: 1pt + blue, ${GRUEN("Block in alternatives")}))
 ` },
   { name: "Themengröße und Rand in em", folien: [[0, [NUMMER]]],
-    deck: KOPF + `#show: presentation.with(margin: 1em, theme: themes.default + (size: 2em))
+    deck: KOPF + `#show: presentation.with(margin: 1em, theme: themes.legacy.default + (size: 2em))
 == Eins
 Text.
 ` },
@@ -292,7 +292,7 @@ Text
 Text#footnote[#${GRUEN("Eine lange Anmerkung, die fast die ganze Breite unter der Folie füllt, damit man sieht, wie breit ihr Platz im Browser ist und wo sie endet.")}]
 ` },
   { name: "Anmerkung unter Themengröße in em", folien: [[0, [["Anmerkung", "gruen", RUMPF]]]],
-    deck: KOPF + `#show: presentation.with(theme: themes.default + (size: 1.3em))
+    deck: KOPF + `#show: presentation.with(theme: themes.legacy.default + (size: 1.3em))
 == Fussnote
 Text#footnote[#${GRUEN("Eine lange Anmerkung, die fast die ganze Breite unter der Folie füllt: an ihrem Ende zeigt sich, wie breit ihr Platz im Browser ist.")}]
 ` },
@@ -327,7 +327,7 @@ function paketpfad() {
   const pp = fs.mkdtempSync(path.join(os.tmpdir(), "typstage-zier-pk-"));
   for (const raum of ["schule", "preview"]) {
     fs.mkdirSync(path.join(pp, raum, "typstage"), { recursive: true });
-    fs.symlinkSync(WURZEL, path.join(pp, raum, "typstage", "0.6.0"), "dir");
+    fs.symlinkSync(WURZEL, path.join(pp, raum, "typstage", "0.7.0"), "dir");
   }
   return pp;
 }

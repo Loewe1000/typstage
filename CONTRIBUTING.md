@@ -5,13 +5,13 @@ is the part that is easy to get wrong and hard to guess.
 
 ## Getting a clone to build
 
-Every source in this repository imports `@preview/typstage:0.6.0` — the name
+Every source in this repository imports `@preview/typstage:0.7.0` — the name
 the package carries once published. A clone under the local package path is
 found before the published one, so that import reaches your working tree:
 
 ```bash
 git clone https://github.com/Loewe1000/typstage \
-  ~/Library/Application\ Support/typst/packages/preview/typstage/0.6.0
+  ~/Library/Application\ Support/typst/packages/preview/typstage/0.7.0
 ```
 
 On Linux that path is `~/.local/share/typst/packages/preview/…`, on Windows
@@ -286,7 +286,7 @@ Firefox run over two states of this package differs in `pruefdeck.satz` and
 The runtime carries the surface the run reads, `window.typstage.pruef`, and it
 is always there rather than behind a build switch: a switch would mean checking
 a runtime that is not the one shipped. What it costs, measured by building
-every example twice -- once as shipped and once with the whole `pruef` object
+every example of that time twice -- once as shipped and once with the whole `pruef` object
 cut down to `{}` -- and comparing the pages packed with gzip: the shipped page
 is larger than the same page without it, on the fifteen example decks without
 an applet by between 0.4 percent (`tour`) and 1.4 percent (`theme-plain`), and
@@ -320,8 +320,7 @@ element counts, ghost counts and ground colours are identical to the character
 on both.
 
 Those three are split by platform only where a platform has actually been shown
-to differ — today that is `theme-night`'s preview and the check deck's
-fingerprint. Everywhere else a single number stands and is compared across
+to differ; which ones that are stands in `soll.json` itself. Everywhere else a single number stands and is compared across
 platforms, because splitting a value the platforms agree on would check each
 side against itself and let a future divergence pass. Where a split value has no
 entry for the running platform, the run says so and fails, rather than quietly
@@ -383,8 +382,8 @@ Assemble the bundle as it will be published — the repository minus what
 Universe page renders them — and compile a deck against that copy alone:
 
 ```bash
-mkdir -p /tmp/pkg/preview/typstage/0.6.0
-git archive HEAD | tar -x -C /tmp/pkg/preview/typstage/0.6.0
+mkdir -p /tmp/pkg/preview/typstage/0.7.0
+git archive HEAD | tar -x -C /tmp/pkg/preview/typstage/0.7.0
 # then take out what `exclude` names, the images of the README aside
 typst compile --package-path /tmp/pkg --root . probe.typ probe.pdf
 ```

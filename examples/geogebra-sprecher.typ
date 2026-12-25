@@ -10,7 +10,7 @@
 //
 // Not shipped with the package (see `exclude` in typst.toml).
 
-#import "@preview/typstage:0.6.0": *
+#import "@preview/typstage:0.7.0": *
 
 #let live = "https://www.geogebra.org/calculator"
 
@@ -19,13 +19,15 @@
 // left to `background: auto` would sit as a faintly grey box on this deck's
 // white.
 #let t = themes.lesson
+#let accent = t.accent
+#let dark = t.strong
 
 // The applet gets a fixed width here rather than `100%`, and the viewport it
 // is given has the same ratio. `ggb-view` sets the x and the y range
 // separately, so a range that does not match the box stretches one axis: a
-// circle becomes an ellipse and a right angle stops looking like one. 424 by
-// 262 is 1.618 to one, and so is 8.4 by 5.2.
-#let kasten = (breite: 424pt, hoehe: 262pt)
+// circle becomes an ellipse and a right angle stops looking like one. 485 by
+// 300 is 1.617 to one, and so is 8.4 by 5.2.
+#let kasten = (breite: 485pt, hoehe: 300pt)
 
 #presentation(
   theme: t,
@@ -39,19 +41,17 @@
     side-by-side(
       split: (1fr, 1fr),
       callout(title: [Two keys])[
-        `n` opens the speaker window. Put that one in front of you and the
-        first one on the projector.
+        `n` opens the speaker window. That one goes in front of you, the first
+        one on the projector.
 
-        `m` there swaps the pen for the pointer. From then on the applet on
-        your screen is the one you are working in.
+        `m` there swaps the pen for the pointer. From then on you are working in
+        the applet on your screen.
       ],
       stagger[
-        - The speaker window runs its own copy of every applet. It is not a
-          picture of the other one, it is a second live construction.
-        - Drag a point, push a slider, pan the view: the copy on the canvas
-          follows, because the one in front of you says what became of it.
-        - Only what a hand touched travels. An animation running on both sides
-          sends nothing, since both sides already run it.
+        - The speaker window runs a second live copy of every applet.
+        - Drag a point, push a slider, pan the view: the canvas follows.
+        - Only what a hand touched travels. An animation runs on both sides by
+          itself.
       ],
     )
     v(1fr)
@@ -72,29 +72,57 @@
                // On paper there is no dragging, so the fallback is the picture
                // at one position of C, drawn by Typst itself.
                fallback: {
-                 let r = 74pt
+                 let r = 182pt
                  let bogen = range(0, 61).map(i => {
                    let w = i / 60.0 * calc.pi
                    (r * calc.cos(w), -r * calc.sin(w))
                  })
                  let c = (r * calc.cos(1.05), -r * calc.sin(1.05))
-                 box(width: 2 * r, height: r + 6pt, {
+                 box(width: 2 * r, height: r + 36pt, {
                    place(dx: r, dy: r, curve(
-                     stroke: 1.4pt + luma(55%),
+                     stroke: 2.4pt + luma(45%),
                      curve.move(bogen.first()),
                      ..bogen.slice(1).map(curve.line),
                    ))
                    place(dx: r, dy: r, curve(
-                     stroke: 2.4pt + accent,
+                     stroke: 4pt + accent,
                      curve.move((-r, 0pt)), curve.line(c), curve.line((r, 0pt)),
                    ))
+                   place(dx: r, dy: r, line(start: (-r, 0pt), end: (r, 0pt),
+                                            stroke: 2.4pt + luma(45%)))
+                   for (p, name, dx, dy) in (((-r, 0pt), $A$, -8pt, 12pt),
+                                             ((r, 0pt), $B$, -8pt, 12pt),
+                                             (c, $C$, 8pt, -28pt)) {
+                     place(dx: r + p.at(0) - 6pt, dy: r + p.at(1) - 6pt,
+                           circle(radius: 6pt, fill: if name == $C$ { accent }
+                                                     else { luma(35%) }))
+                     place(dx: r + p.at(0) + dx, dy: r + p.at(1) + dy, name)
+                   }
+                   // The right angle, as a square whose sides lie on the two
+                   // sides of the triangle.
+                   let hin(q, l) = {
+                     let (x, y) = (q.at(0) - c.at(0), q.at(1) - c.at(1))
+                     let n = calc.sqrt(calc.pow(x / 1pt, 2) + calc.pow(y / 1pt, 2))
+                     (x / n * l, y / n * l)
+                   }
+                   let (u, v) = (hin((-r, 0pt), 22), hin((r, 0pt), 22))
+                   place(dx: r, dy: r, curve(
+                     fill: dark.transparentize(75%), stroke: 2pt + dark,
+                     curve.move(c),
+                     curve.line((c.at(0) + u.at(0), c.at(1) + u.at(1))),
+                     curve.line((c.at(0) + u.at(0) + v.at(0), c.at(1) + u.at(1) + v.at(1))),
+                     curve.line((c.at(0) + v.at(0), c.at(1) + v.at(1))),
+                     curve.close()))
+                   place(dx: r + c.at(0) + u.at(0) * 1.6 + v.at(0) * 1.6 - 18pt,
+                         dy: r + c.at(1) + u.at(1) * 1.6 + v.at(1) * 1.6 - 2pt,
+                         $90degree$)
                  })
                }),
       stagger(start: 2)[
         - The half circle over #math.italic[AB]
         - #math.italic[C] on it, and the two sides
         - the angle at #math.italic[C], with its value
-        - a trace, so #math.italic[C] leaves its path behind
+        - a trace behind #math.italic[C]
       ],
     )
 
@@ -151,25 +179,34 @@
       geogebra("family", width: kasten.breite, height: kasten.hoehe,
                grid: false, background: t.paper, link: live,
                fallback: {
-                 let w = 150pt
-                 let h = 96pt
-                 let punkte = range(0, 81).map(i => {
-                   let x = -1.0 + i / 40.0
-                   (w / 2 + x * w / 2.4, h * 0.62 - (x * x - 1) * h * 0.3)
+                 // The viewport of the applet, 8.4 by 5.2, at 52 pt to the unit
+                 // and a little cropped, with a = 1 and b = −1.
+                 let e = 52pt
+                 let ort(x, y) = ((x + 4) * e, (2.6 - y) * e)
+                 let punkte = range(0, 61).map(i => {
+                   let x = -1.86 + i * 3.72 / 60
+                   ort(x, x * x - 1)
                  })
-                 box(width: w, height: h, {
-                   place(line(start: (0pt, h * 0.62), end: (w, h * 0.62),
-                              stroke: 1pt + luma(60%)))
-                   place(curve(stroke: 2.4pt + accent,
+                 box(width: 8 * e, height: 4.6 * e, {
+                   place(line(start: ort(-4, 0), end: ort(4, 0),
+                              stroke: 1.6pt + luma(50%)))
+                   place(line(start: ort(0, -1.9), end: ort(0, 2.6),
+                              stroke: 1.6pt + luma(50%)))
+                   place(curve(stroke: 4pt + accent,
                                curve.move(punkte.first()),
                                ..punkte.slice(1).map(curve.line)))
+                   for x in (-1, 1) {
+                     let (px, py) = ort(x, 0)
+                     place(dx: px - 6pt, dy: py - 6pt, circle(radius: 6pt, fill: dark))
+                   }
+                   place(dx: 6.05 * e, dy: 0.1 * e, $f(x) = a x^2 + b$)
                  })
                }),
       stagger(start: 2)[
         - Two sliders, one parabola
         - $a$ turns it over and stretches it
         - $b$ lifts the whole thing
-        - the roots follow, and that is the point
+        - the roots follow
       ],
     )
 
@@ -185,9 +222,9 @@
     // the screen, so `position:` counts in pixels of the applet and not in
     // coordinates of the plane. Measured: written as (-3.9, 2.2) both landed
     // in the same corner on top of one another.
-    ggb-style("a", at: "2-", position: (16, 206), label: true, label-mode: 1,
+    ggb-style("a", at: "2-", position: (16, 232), label: true, label-mode: 1,
               color: dark)
-    ggb-style("b", at: "2-", position: (16, 236), label: true, label-mode: 1,
+    ggb-style("b", at: "2-", position: (16, 274), label: true, label-mode: 1,
               color: dark)
     ggb-style("f", at: "2-", color: accent, thickness: 4)
 
@@ -210,21 +247,15 @@
     side-by-side(
       split: (1fr, 1fr),
       card(title: [It travels])[
-        A dragged point as its coordinates, a slider as its value. What a hand
-        cannot move is left where it is: the other copy works it out from the
-        same point.
-
-        A new, deleted or renamed object sends the whole construction instead,
-        and panning and zooming travel too, so the room sees the window you
-        see.
+        - A dragged point, as its coordinates
+        - A slider, as its value
+        - A new, deleted or renamed object: the whole construction
+        - Panning and zooming
       ],
-      callout(title: [It does not last])[
-        A step change resets both copies from the base and replays the jobs of
-        the slide, exactly as it did before. So a change made by hand lives as
-        long as the step does.
+      callout(title: [It does not last], kind: "warning")[
+        A step change resets both copies and replays the jobs of the slide.
 
-        That is worth knowing rather than working around: page on and the
-        construction is back where the deck put it.
+        Page on, and the construction is back where the deck put it.
       ],
     )
     v(1fr)

@@ -36,9 +36,9 @@ const kommtVor = (name, text) => new RegExp(`(?<![\\w-])${name}(?![\\w-])`).test
 function themenAus(datei, name) {
   const t = lies(datei), an = t.indexOf(`\n#let ${name} = (`);
   if (an < 0) throw new Error(`${datei} ohne ${name}`);
-  return [...t.slice(an, t.indexOf("\n)", an)).matchAll(/^  ([a-z]+): (?:schul-)?theme\(/gm)].map((m) => m[1]);
+  return [...t.slice(an, t.indexOf("\n)", an)).matchAll(/^  ([a-z]+): [a-z.-]+,$/gm)].map((m) => m[1]);
 }
-const themen = [...themenAus("src/themes.typ", "themes"), ...themenAus("src/looks.typ", "schul-themes")];
+const themen = [...themenAus("src/looks.typ", "allgemein"), ...themenAus("src/looks.typ", "familie")];
 if (themen.length < 14) throw new Error("zu wenige Themes gelesen: " + themen);
 
 const lib = lies("src/lib.typ").replace(/\/\/.*/g, "");
@@ -80,7 +80,7 @@ function beispiele(buch) {
   try {
     const paket = path.join(tmp, "pkg", "preview", "typstage");
     fs.mkdirSync(paket, { recursive: true });
-    fs.symlinkSync(WURZEL, path.join(paket, "0.6.0"), "dir");
+    fs.symlinkSync(WURZEL, path.join(paket, "0.7.0"), "dir");
     b = await starte(chromePfad());
     for (const buch of BUECHER) {
       const liste = beispiele(buch);
@@ -88,7 +88,7 @@ function beispiele(buch) {
         `${buch}: Beispiele mit Schrittzahlen gefunden`, liste.length);
       // Eine leere Folie dazwischen: gleiche Morph-Namen zweier Beispiele
       // stünden sonst auf Nachbarfolien und bildeten eine Kette.
-      let deck = '#import "@preview/typstage:0.6.0": *\n#show: presentation.with()\n';
+      let deck = '#import "@preview/typstage:0.7.0": *\n#show: presentation.with()\n';
       for (const e of liste) deck += "\n== Dazwischen\n" + (/^== /m.test(e.code) ? "" : "== Beispiel\n") + e.code + "\n";
       fs.writeFileSync(path.join(tmp, "deck.typ"), deck);
       execFileSync("typst", ["compile", "--features", "html", "--format", "html",

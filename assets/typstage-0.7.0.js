@@ -979,12 +979,31 @@
     // Ausschnitts, aber nie mehr, als noch Platz ist.
     var randX = Math.min(sichtB / 20, Math.max(0, (sichtB - (re - l)) / 2));
     var randY = Math.min(sichtH / 20, Math.max(0, (sichtH - (u - o)) / 2));
+    // Deckt die Kopfschicht auch den Fuss zu (`foot-cover`), zaehlt als unterer
+    // Rand mindestens dieser Streifen: Sonst fuehre das Neue genau darunter.
+    // Aber nie so weit, dass es dafuer oben unter dem Kopf verschwindet, es sei
+    // denn, sein Anfang ist ohnehin nicht mehr zu sehen.
+    var kopf = f.querySelector(".ts-kopf"), fuss = 0, oben = 0;
+    // Nur in den Streifen der Fusszeile gewachsen (`data-knapp`): Zugedeckt
+    // wird er erst, wenn etwas Aufgedecktes hineinragt. Ohne das schwenkt die
+    // Folie nie, und ihre letzte Zeile laege fuer immer unter dem Papier.
+    if (kopf && kopf.dataset.knapp === "") {
+      var kante = sichtH * (1 - kopf.dataset.fuss) + 0.5;
+      if ([].some.call(f.querySelectorAll(".ts-el"), function (el) {
+        return parseFloat(el.style.top) + parseFloat(el.style.height) > kante;
+      })) kopf.dataset.knapp = "deckt";
+    }
+    if (kopf && kopf.dataset.fuss && kopf.dataset.knapp !== "") {
+      fuss = kopf.dataset.fuss * sichtH; oben = kopf.dataset.kopf * sichtH;
+    }
+    var frei = sichtH - oben - (u - o);
+    var randU = Math.max(randY, frei < 0 ? fuss : Math.min(fuss, frei));
     // Die kleinste Fahrt von der Ecke aus, die das Rechteck zeigt.
     var x = 0, y = 0;
     if (l - randX < x) x = l - randX;
     else if (re + randX > x + sichtB) x = re + randX - sichtB;
     if (o - randY < y) y = o - randY;
-    else if (u + randY > y + sichtH) y = u + randY - sichtH;
+    else if (u + randU > y + sichtH) y = u + randU - sichtH;
     // Nicht über die Leinwand hinaus.
     x = Math.max(0, Math.min(x, 100 - sichtB));
     y = Math.max(0, Math.min(y, 100 - sichtH));
@@ -7213,11 +7232,11 @@
   // so auch im CHANGELOG.
   //
   // Was die Ringe tragen, gemessen nach WCAG 2.1: auf heller Folie -- dem
-  // Vorgabepapier #fafafa, also `themes.default` -- der DUNKLE Ring 10,90,
-  // auf `themes.night` der HELLE 15,45. Der jeweils andere sinkt dann in den
-  // Grund (1,04 und 1,10) und wird dort nicht gebraucht; das ist der Sinn
+  // weissen Vorgabepapier, also `themes.default` -- der DUNKLE Ring 11,20,
+  // auf `themes.night` der HELLE 14,94. Der jeweils andere sinkt dann in den
+  // Grund (1,00 und 1,13) und wird dort nicht gebraucht; das ist der Sinn
   // des Paares. Ein eigenes Gruen (#00c853) liest auf derselben hellen Folie
-  // 2,14 im Kern und bekommt seine 10,90 trotzdem vom dunklen Ring.
+  // 2,14 im Kern und bekommt seine 11,20 trotzdem vom dunklen Ring.
   //
   // Ein Verfahren fuer alle drei Zahlen, und es laeuft ab: Saalfenster
   // 1600x900, Punkt auf 0,5/0,5 der Buehne, Vorgabegroesse 2,2 % -- also ein
@@ -12666,6 +12685,7 @@
     if (!a) return;
     el.style.setProperty("--tb-zoom", Math.pow(1.1, s.z));
     el.style.fontFamily = (s.f && el.dataset.tbAlt) || el.dataset.tbFont || "";
+    if (el.dataset.tbWeight) el.style.fontWeight = el.dataset.tbWeight;
     tbMarkdown(tbText(el, s), a);
     if (unten) a.scrollTop = a.scrollHeight;
   }
@@ -14149,6 +14169,7 @@
     svg.setAttribute("viewBox", "0 0 " + geo.w + " " + geo.h);
     svg.setAttribute("aria-hidden", "true");
     svg.style.fontFamily = el.dataset.daFont;
+    if (el.dataset.daWeight) svg.style.fontWeight = el.dataset.daWeight;
     var n = L.map(function (z) { return daKnoten(z, geo, f, svg); });
     wirt.appendChild(svg);
     if (!weich || !war || !daGleichartig(war, L) || wenigerBewegung() || !el.dataset.on) return;

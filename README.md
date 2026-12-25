@@ -7,7 +7,7 @@ the handout as PDF from that same file.**
 
 [![Badge linking to the typstage manual](https://img.shields.io/badge/docs-manual-green)](https://loewe1000.github.io/typstage/)
 [![Badge linking to example decks and handouts](https://img.shields.io/badge/demo-decks%20%26%20handouts-blue)](https://loewe1000.github.io/typstage/beispiele/en.html)
-[![Badge linking to the changelog for version 0.6.0](https://img.shields.io/badge/changelog-0.6.0-lightgrey)](CHANGELOG.md)
+[![Badge linking to the changelog for version 0.7.0](https://img.shields.io/badge/changelog-0.7.0-lightgrey)](CHANGELOG.md)
 ![Badge showing the license this package is released under](https://img.shields.io/github/license/Loewe1000/typstage)
 
 ```bash
@@ -24,7 +24,7 @@ machine keeps running while the slides change. In the PDF it is a still picture.
 
 **Try it without installing anything:** [example decks and handouts](https://loewe1000.github.io/typstage/beispiele/en.html), as browser presentations and printable PDFs. They are written as talks somebody might actually give rather than as feature demos — a school lesson, a night of rolling deployments, John Snow's cholera map, a Fermi question worked through in four bursts. Each one links its source.
 
-**Coming from 0.3.0?** [New in typstage 0.6](https://loewe1000.github.io/typstage/beispiele/whats-new.html) shows in seventeen slides what was added since and how it is written: a short lesson to tap, type and draw in, then the speaker view behind it. Its source is `examples/whats-new.typ`.
+**Coming from 0.3.0?** [New in typstage 0.7](https://loewe1000.github.io/typstage/beispiele/whats-new.html) shows in twenty slides what was added since and how it is written: a short lesson to tap, type and draw in, the speaker view behind it, and the new looks. Its source is `examples/whats-new.typ`.
 
 ## Typst sets, the browser moves
 
@@ -52,7 +52,7 @@ One source, three outputs:
 This file compiles, as it stands, with both commands above.
 
 ```typ
-#import "@preview/typstage:0.6.0": *
+#import "@preview/typstage:0.7.0": *
 
 #show: presentation.with(
   title: [The Pythagorean Theorem],
@@ -83,7 +83,7 @@ This file compiles, as it stands, with both commands above.
   figure-of((0pt, 0pt), (b, 0pt), (a, b), area(0pt, 0pt, $c^2$)),
   stagger[
     - All four triangles are the same.
-    - The yellow square between them has side $c$.
+    - The yellow square has side $c$.
   ],
 )
 #speaker-note[Ask first: how do we know that the yellow shape is a square?]
@@ -112,7 +112,7 @@ This file compiles, as it stands, with both commands above.
 ![Three of the four blue triangles slide across the yellow square; what was c² becomes a² and b²](assets/deck.gif)
 
 `=` opens a section slide and `==` a slide; a bare `==` with nothing after it
-is a slide without a title band and without a running header. `stagger` reveals
+is a slide without a title. `stagger` reveals
 a list point by point. The same `morph` on two slides makes a thing travel from the
 one place to the other: the triangles slide across the square, and the formula flies
 to the middle of the last slide, growing on the way. Nothing
@@ -172,7 +172,7 @@ Nothing to install. Import it and Typst fetches the package on the first
 compile:
 
 ```typ
-#import "@preview/typstage:0.6.0": *
+#import "@preview/typstage:0.7.0": *
 ```
 
 To work on the package itself, clone it under the local package path. A clone
@@ -181,7 +181,7 @@ that sits there is found before the published one, so the same
 
 ```bash
 git clone https://github.com/Loewe1000/typstage \
-  ~/Library/Application\ Support/typst/packages/preview/typstage/0.6.0
+  ~/Library/Application\ Support/typst/packages/preview/typstage/0.7.0
 ```
 
 On Linux that path is `~/.local/share/typst/packages/preview/…`, on Windows
@@ -218,9 +218,10 @@ else, no Node, no bundler.
 | `gap` | something left out in a sentence, a formula, a list or a table: `#gap[9]`. A tap reveals the answer and covers it again, the pen writes into it, `reveal: auto` gives it a step of its own. On paper it is empty |
 | `collection`, `number-field` | what the class counts or measures, group by group or as a series. You type the values in the speaker view; the class sees them once you show them |
 | `data-table`, `bar-chart`, `scatter-chart` | the table and the charts of a `collection`, with a comparison line or a line of best fit. On paper they are empty, to be filled in by hand; the PDF of a lesson carries what was shown. Which of these blocks needs a name, and what of it the PDF and the class see, is one table in the manual: “The building blocks at a glance” |
-| `themes`, `theme` | the built-in looks -- `default`, `lesson`, `night`, `plain`, `editorial`, and nine more for the classroom -- and the builder behind them |
+| `themes`, `theme` | the built-in looks -- `default`, `lesson`, `night`, `editorial`, `stage`, and nine more for the classroom, with their looks up to 0.6.0 kept as deprecated under `themes.legacy` -- and the builder behind them |
 | `subject-accents`, `subject-names`, `subject-line`, `class-accent` | the subject colours and names behind `class: "MA-07"` |
 | `bleed` | content over the whole canvas, edge to edge: a photograph under the slide, with places counted from the corner the text begins at and the chrome left off, in the handout too. A `style` hook that pads the body pads the bleed as well, and runs twice on such a slide |
+| `title-above` | in a theme with a title column, sets the title of this slide above the body |
 | `palettes`, `palette:`, `invert` | colour separately from design: five bundled palettes that compose with every theme, a partial override on `presentation`, and one slide set in the palette turned around |
 | `contrast`, `palette-report` | the WCAG contrast of two colours, and the seven pairs the bundled palettes are held to |
 | `video`, `embed`, `flipbook` | media, arbitrary web content in a sandboxed frame, and animation drawn frame by frame by Typst |
@@ -255,7 +256,7 @@ is an error, not a silent default.
 #show: presentation.with(theme: themes.lesson, palette: palettes.dark)
 ```
 
-![The same slide in the five general themes: default, lesson, night, plain, editorial](assets/themes.png)
+![The same slide in the five general themes: default, lesson, night, editorial, stage](assets/themes.png)
 
 A theme is a dictionary: colours, fonts, sizes, and one word each for the few
 built shapes (`header`, `footer`, `progress`, `box`). That is why `+` is enough
@@ -292,7 +293,7 @@ the colour, and a palette still overrides both. The table is exported as
 |---|---|---|
 | `klar` | hairlines instead of surfaces, square markers | Avenir Next |
 | `atlas` | title card in the subject colour, rounded corners | Myriad Pro |
-| `skizze` | handwriting, title on tape, class code on a slanted note | Playpen Sans, SF Pro Rounded |
+| `skizze` | handwriting, title on tape, class code on a slanted note | Playpen Sans, SF Pro Rounded or Fira Sans |
 | `labor` | framed bar with a measuring scale, monospace tags | Fira Sans, Fira Code |
 | `kontur` | thick frames, hard offset shadows, bold capitals | Futura, Helvetica Neue |
 | `leiste` | a band at the outer edge carries class code and number | Montserrat, Lato |
@@ -306,7 +307,8 @@ but not the colour. `accent:` still repaints seals and rules.
 
 Formulas are set in Fira Math in all nine. The fonts are not bundled: a font
 that is not installed is reported by Typst as a warning (`unknown font
-family`), and nothing else is quietly put in its place. `examples/schul-themes.typ`
+family`), and Typst takes its own instead; only `skizze` names a stand-in, Fira
+Sans for SF Pro Rounded. `examples/schul-themes.typ`
 shows one deck in any of the nine:
 
 ```sh
@@ -783,7 +785,7 @@ single run.
 
 The price stands in the list above: an experimental export, files measured in
 megabytes, outlines instead of text, fourteen themes rather than a hundred, and a
-version number that begins with a zero. Mosaic is at 0.0.2 and this at 0.6.0;
+version number that begins with a zero. Mosaic is at 0.0.2 and this at 0.7.0;
 neither of us has earned a habit yet.
 
 `examples/` holds three decks adapted from Mosaic's own, so that part of the

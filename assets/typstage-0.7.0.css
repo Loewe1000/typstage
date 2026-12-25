@@ -37,6 +37,8 @@ html,body{margin:0;height:100%;background:#0f1116;overflow:hidden;
 .ts-kopf{position:absolute;top:0;left:0;width:100%;pointer-events:none;z-index:2}
 .ts-kopf svg{width:100%!important;height:auto!important;display:block;
   overflow:visible!important}
+/* Der Streifen unter der Fusszeile, solange nichts zu schwenken ist. */
+.ts-kopf[data-knapp=""] [data-typst-label="typstage-foot-cover"]{display:none}
 .ts-el{position:absolute;opacity:0;transform-origin:50% 50%;pointer-events:none}
 .ts-el[data-hold]{visibility:hidden}
 .ts-el svg{width:100%!important;height:100%!important;display:block;

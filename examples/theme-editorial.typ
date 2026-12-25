@@ -10,15 +10,15 @@
 // one build (three slides to a page, no transitions), then take the line out
 // again. The deck itself runs without it.
 
-#import "@preview/typstage:0.6.0": *
+#import "@preview/typstage:0.7.0": *
 
 // A theme is a dictionary, so a deck may reach into its palette directly.
 #let t = themes.editorial
 
 #show: presentation.with(
   theme: t,
-  title: [The Shape of a Page],
-  subtitle: [Four margins, two diagonals, and what a screen does to them],
+  title: [The Shape of~a~Page],
+  subtitle: [Four margins, two diagonals and a screen],
   author: [A talk on book design],
   date: [6 November 2026],
   // Nothing hurried anywhere. This theme is paper and hairlines; a slide that
@@ -48,7 +48,7 @@
 #let type-edge = t.muted.lighten(52%)
 #let guide = t.accent                         // a construction line
 #let hot = t.strong.transparentize(85%)       // the part under discussion
-#let warm = t.accent.transparentize(84%)      // a margin being measured
+#let warm = t.accent.transparentize(80%)      // a margin being measured
 
 // ── The drawing ────────────────────────────────────────────────────────────
 // The talk looks at one object, a spread, six different ways, so there is one
@@ -58,7 +58,7 @@
 //
 // Pure Typst: `rect`, `line`, `circle`, `place`. No drawing package involved.
 
-#let leaf-w = 130pt
+#let leaf-w = 226pt
 #let leaf-h = leaf-w * 3 / 2      // the 2 : 3 leaf the canon assumes
 #let spread-w = 2 * leaf-w
 
@@ -70,7 +70,7 @@
 /// after the text blocks, or the blocks would bury them.
 #let stage(..layers) = box(width: spread-w, height: leaf-h, {
   let leaf = rect(width: leaf-w, height: leaf-h, fill: t.surface,
-                  stroke: 0.6pt + edge)
+                  stroke: 1pt + edge)
   place(top + left, leaf)
   place(top + left, dx: leaf-w, leaf)
   for l in layers.pos() { place(top + left, l) }
@@ -90,7 +90,7 @@
 /// Both text blocks, mirrored about the fold.
 #let blocks(f) = layer({
   let b = canon(f)
-  let r = rect(width: b.w, height: b.h, fill: type-fill, stroke: 0.55pt + type-edge)
+  let r = rect(width: b.w, height: b.h, fill: type-fill, stroke: 0.8pt + type-edge)
   place(top + left, dx: leaf-w - b.x - b.w, dy: b.y, r)   // verso
   place(top + left, dx: leaf-w + b.x, dy: b.y, r)         // recto
 })
@@ -99,7 +99,7 @@
 #let even-blocks(m) = layer({
   let s = leaf-w * m
   let r = rect(width: leaf-w - 2 * s, height: leaf-h - 2 * s,
-               fill: type-fill, stroke: 0.55pt + type-edge)
+               fill: type-fill, stroke: 0.8pt + type-edge)
   place(top + left, dx: s, dy: s, r)
   place(top + left, dx: leaf-w + s, dy: s, r)
 })
@@ -122,11 +122,11 @@
 
 /// The leaf's own diagonal: head of the fold to foot of the fore-edge.
 #let leaf-diagonal() = layer(place(top + left,
-  line(start: (leaf-w, 0pt), end: (spread-w, leaf-h), stroke: 0.9pt + guide)))
+  line(start: (leaf-w, 0pt), end: (spread-w, leaf-h), stroke: 2pt + guide)))
 
 /// The spread's diagonal: it begins on this leaf and ends on the one opposite.
 #let spread-diagonal() = layer(place(top + left,
-  line(start: (spread-w, 0pt), end: (0pt, leaf-h), stroke: 0.9pt + guide)))
+  line(start: (spread-w, 0pt), end: (0pt, leaf-h), stroke: 2pt + guide)))
 
 /// A point on the first line, carried straight across to the second.
 ///
@@ -136,11 +136,11 @@
 /// falls. That identity is the whole construction.
 #let carry(f) = layer({
   let b = canon(f)
-  let dot(x, y) = place(top + left, dx: x - 2.4pt, dy: y - 2.4pt,
-                        circle(radius: 2.4pt, fill: guide, stroke: none))
+  let dot(x, y) = place(top + left, dx: x - 5pt, dy: y - 5pt,
+                        circle(radius: 5pt, fill: guide, stroke: none))
   place(top + left, dx: leaf-w + b.x, dy: b.y,
         line(start: (0pt, 0pt), end: (b.w, 0pt),
-             stroke: (paint: guide, thickness: 0.9pt, dash: "dotted")))
+             stroke: (paint: guide, thickness: 2pt, dash: "dashed")))
   dot(leaf-w + b.x, b.y)
   dot(leaf-w + b.x + b.w, b.y)
 })
@@ -148,23 +148,24 @@
 /// The four margins of the recto, shaded and named by their numbers.
 #let canon-labels(f) = layer({
   let b = canon(f)
-  let band(x, y, w, h, n) = {
+  let band(x, y, w, h, n, at: horizon) = {
     place(top + left, dx: x, dy: y, rect(width: w, height: h, fill: warm, stroke: none))
-    place(top + left, dx: x, dy: y, box(width: w, height: h, align(center + horizon,
-      text(size: 10pt, weight: "bold", fill: t.strong, n))))
+    place(top + left, dx: x, dy: y, box(width: w, height: h, inset: (y: 9pt), align(center + at,
+      text(size: 17pt, weight: "bold", fill: t.strong, n))))
   }
-  band(leaf-w, b.y, b.x, b.h, [2])                                 // fold
+  // At the bottom: halfway up, the spread's diagonal runs through this margin.
+  band(leaf-w, b.y, b.x, b.h, [2], at: bottom)                     // fold
   band(leaf-w + b.x, 0pt, b.w, b.y, [3])                           // head
   band(leaf-w + b.x + b.w, b.y, leaf-w - b.x - b.w, b.h, [4])      // fore-edge
   band(leaf-w + b.x, b.y + b.h, b.w, leaf-h - b.y - b.h, [6])      // foot
 })
 
 /// The other object in the talk. Not a leaf: one surface, and no second one.
-#let screen() = box(width: 284pt, height: 284pt * 9 / 16, {
+#let screen() = box(width: spread-w, height: spread-w * 9 / 16, {
   place(top + left, rect(width: 100%, height: 100%, fill: t.surface,
-                         stroke: 0.6pt + edge, radius: 3pt))
+                         stroke: 3pt + t.strong, radius: 8pt))
   place(center + horizon, rect(width: 38%, height: 78%,
-                               fill: type-fill, stroke: 0.55pt + type-edge))
+                               fill: type-fill, stroke: 0.8pt + type-edge))
 })
 
 /// A figure with one line under it. One line, always: `alternatives` sizes its
@@ -172,67 +173,83 @@
 /// would make the whole column taller for all three.
 #let plate(caption, ..layers) = block(width: spread-w, {
   stage(..layers)
-  v(7pt)
-  align(center, text(size: 0.6em, style: "italic", fill: t.muted, caption))
+  v(10pt)
+  align(center, text(size: 0.8em, style: "italic", fill: t.muted, caption))
 })
 
-// A slide body is a box of fixed height, so short slides cling to the top.
-// These two put every body a little above the optical centre, and the same
-// pair stands on every slide so nothing shifts from one to the next.
-//
-// Note that this rules out `#pause`: a pause splits the body into runs and puts
-// each run in a block of its own, and an `fr` spacer inside one of those runs
-// resolves against the run instead of the slide. It then eats the whole body.
-// Where a slide needs steps, it says so with `anim(at: …)`.
-#let air-above = v(0.55fr)
-#let air-below = v(1fr)
+/// The recto alone, large, with its four margins shaded and named. `names` in
+/// the order inner, head, outer, foot. The two upright margins are narrower
+/// than any word, so a name there stands on its side.
+#let page-w = 256pt
+#let page(names, upright: false) = {
+  let h = page-w * 3 / 2
+  let (x, y) = (page-w / 9, h / 9)
+  let (bw, bh) = (page-w * 2 / 3, h * 2 / 3)
+  let word(turn, body) = {
+    let w = text(size: 20pt, weight: "bold", fill: t.strong, body)
+    if turn and not upright { rotate(-90deg, reflow: true, w) } else { w }
+  }
+  let band(dx, dy, w, h, turn, body) = place(dx: dx, dy: dy, rect(
+    width: w, height: h, inset: 0pt, fill: warm, stroke: none,
+    align(center + horizon, word(turn, body))))
+  box(width: page-w, height: h, {
+    place(rect(width: 100%, height: 100%, fill: t.surface, stroke: 1pt + edge))
+    place(dx: x, dy: y, rect(width: bw, height: bh, fill: type-fill,
+                             stroke: 0.8pt + type-edge))
+    band(0pt, y, x, bh, true, names.at(0))
+    band(x, 0pt, bw, y, false, names.at(1))
+    band(x + bw, y, 2 * x, bh, true, names.at(2))
+    band(x, y + bh, bw, 2 * y, false, names.at(3))
+  })
+}
+
+// Two places for a title, and a reason for each. This theme sets it in a column
+// beside the body wherever the body leaves room: the three slides about a single
+// page have it there. A whole spread needs the full width, so those slides say
+// `#title-above`.
 
 // ═══════════════════════════════════════════════════════════════════════════
 
 == Nothing is wrong with this page
+#title-above
 
 #speaker-note[
   Say nothing for a moment and let them look at it. Somebody always sees it
-  before the sentence arrives.
+  before the sentence arrives. Equal margins are quick to set, and they are what
+  an unconfigured word processor hands you. The usual explanation is taste, and
+  taste is what we call a reason once we have stopped saying it out loud.
 ]
 
-#air-above
-
 #side-by-side(
-  split: (1fr, 1.15fr),
-  gutter: 22pt,
-  align: horizon,
+  split: (auto, 1fr),
+  gutter: 26pt,
   plate([four margins, all the same], even-blocks(1 / 9)),
   [
-    Every margin on this spread is the same width. It is quick to set, and it
-    is what an unconfigured word processor hands you.
+    Every margin on this spread is the same width.
 
     // Not `#pause`: a pause is only read at the top level of a slide body, and
     // this paragraph lives inside a grid cell. `anim` is the way in here.
     #anim(at: 2, enter: "fade-up")[
-      It is also what no printed book has done in five hundred years. The usual
-      explanation is taste, and taste is what we call a reason once we have
-      stopped saying it out loud.
+      No carefully printed book looks like this, and has not for *five hundred
+      years*.
+
+      Why?
     ]
   ],
 )
 
-#air-below
-
 = What the margins answer to
 
 == Three reasons, none of them taste
+#title-above
 
 // Figure and sentences run off the same steps on purpose: `alternatives` and
 // `stagger` are both started at 1 and advance together, so each reason arrives
 // with the part of the spread it is about. Nothing else on the slide moves,
 // which is the only way the eye notices what did.
-#air-above
-
 #side-by-side(
-  split: (1fr, 1.2fr),
-  gutter: 22pt,
-  align: horizon,
+  split: (auto, 1fr),
+  gutter: 26pt,
   alternatives(
     start: 1,
     align: center + horizon,
@@ -242,103 +259,109 @@
   ),
   stagger(
     start: 1,
-    spacing: 0.9em,
-    [#text(fill: t.strong)[The fold takes its cut.] The inner margin is shared
-     with the leaf behind it, and the binding swallows part of what is left.],
-    [#text(fill: t.strong)[The hand has to land somewhere.] It lands on the
-     fore-edge. A thumb is a centimetre wide and it cannot read.],
-    [#text(fill: t.strong)[The eye takes the spread, not the page.] Two blocks
-     read as one field only while the gap between them stays the smaller gap.],
+    spacing: 1em,
+    [*The fold* takes its cut. The binding swallows part of the inner margin.],
+    [*The hand* lands on the outer edge. A thumb is two centimetres wide.],
+    [*The eye* sees one field, as long as the gap between the blocks stays
+     narrow.],
   ),
 )
 
-#air-below
-
 == The four have names
 
-#air-above
-
-The printer's names say where a margin is rather than how wide it should be:
-the #text(fill: t.strong)[back] at the fold, the #text(fill: t.strong)[head] on
-top, the #text(fill: t.strong)[fore-edge] under the thumb, the
-#text(fill: t.strong)[tail] beneath. In plainer words:
-
-// First link of the chain. Every word that has to survive the flight is
-// pinned, because a word and a numeral share no glyph and the shape match
-// alone would drop all four. What is *not* pinned (the separators here, the
-// two captions two slides on) has no counterpart and fades in place, which is
-// what should happen to a character that means something new.
-#statement(size: 2.1em, color: t.accent, above: 1.1em, below: 0.7em)[
-  #morph(<canon>, match: "glyph")[
-    #pin(<m-back>)[inner] · #pin(<m-head>)[head] ·
-    #pin(<m-fore>)[outer] · #pin(<m-tail>)[foot]
-  ]
+#speaker-note[
+  The printer says back, head, fore-edge and tail. Inner, head, outer and foot
+  say the same in plainer words.
 ]
 
-#anim(at: 2, enter: "fade-up")[
-  Written in that order they are not a list but a sequence: each one is wider
-  than the one before it, and always by the same amounts.
-]
+// First link of the chain. Every word that has to survive the flight is a morph
+// of its own. A word and a numeral share no glyph, so each pair flies as a whole
+// and cross-fades on the way; the box keeps both the same width, or one would be
+// squeezed into the other. The notes beside the words are no part of it: they
+// change with the slide, which is what should happen to words that mean
+// something new.
+#let fly(name, body) = morph(name, match: "block", box(width: 92pt, height: 1.15em, align(horizon, body)))
 
-#air-below
+#let rows(..cells) = grid(
+  columns: (auto, 1fr),
+  column-gutter: 12pt,
+  row-gutter: 24pt,
+  align: horizon,
+  ..cells.pos().chunks(2).map(((big, small)) => (
+    text(size: 1.8em, fill: t.accent, big),
+    text(fill: t.muted, small))).flatten(),
+)
+
+#side-by-side(
+  split: (auto, 1fr),
+  gutter: 28pt,
+  page(([inner], [head], [outer], [foot])),
+  {
+    rows(
+      fly(<m-back>)[inner], [at the fold],
+      fly(<m-head>)[head], [above],
+      fly(<m-fore>)[outer], [by the thumb],
+      fly(<m-tail>)[foot], [below],
+    )
+    v(1.2em)
+    anim(at: 2, enter: "fade-up")[In this order, each one is wider than the one
+      before.]
+  },
+)
 
 == The four have numbers
 
-#air-above
-
-Give the fold one ninth of the leaf's width and the fore-edge two ninths; give
-the head one ninth of its height and the tail two ninths. Now there is nothing
-left to choose.
-
-// Middle link: the same four pins, so each name lands on its own numeral and
+// Middle link: the same four names, so each name lands on its own numeral and
 // not on whichever numeral happens to lie nearest.
-#statement(size: 2.1em, color: t.accent, above: 1.1em, below: 0.7em)[
-  #morph(<canon>, match: "glyph")[
-    #pin(<m-back>)[2] : #pin(<m-head>)[3] :
-    #pin(<m-fore>)[4] : #pin(<m-tail>)[6]
-  ]
-]
-
-#anim(at: 2, enter: "fade-up")[
-  On a leaf of two to three, the proportion the canon assumes, those four
-  fractions come out as four small whole numbers. Change the leaf and the
-  numbers change with it, which is the first sign that they are not the rule.
-]
-
-#air-below
+#side-by-side(
+  split: (auto, 1fr),
+  gutter: 28pt,
+  page(([2], [3], [4], [6]), upright: true),
+  {
+    rows(
+      fly(<m-back>)[2], [1/9 wide],
+      fly(<m-head>)[3], [1/9 high],
+      fly(<m-fore>)[4], [2/9 wide],
+      fly(<m-tail>)[6], [2/9 high],
+    )
+    v(1.2em)
+    anim(at: 2, enter: "fade-up")[This holds on a page of 2 : 3.]
+  },
+)
 
 == Two facts, not four
 
-#air-above
-
-Read the same four across the leaf instead of along the list.
+// Each numeral keeps the box it had on the slide before: a flight scales one box
+// into the other, and boxes of two widths would stretch the figures on the way.
+// So the second box is drawn back over the empty part of the first.
+#let pair(a, b) = box(width: 92pt, {
+  a
+  place(top + left, dx: 0.72em, box(height: 1.15em, align(horizon)[:]))
+  place(top + left, dx: 1.24em, b)
+})
 
 // Last link, and the reason for having a chain at all: the four numerals
 // regroup. A still picture of the two rows would say the same words, but only
 // the flight shows that these are the *same* four numbers, read a second way.
-#statement(size: 1.9em, color: t.accent, above: 1.1em, below: 0.9em)[
-  #morph(<canon>, match: "glyph", grid(
-    columns: (auto, auto),
-    column-gutter: 20pt,
-    row-gutter: 12pt,
-    align: (right + horizon, left + horizon),
-    [#pin(<m-back>)[2] : #pin(<m-fore>)[4]],
-    text(size: 0.42em, fill: t.muted)[across the leaf],
-    [#pin(<m-head>)[3] : #pin(<m-tail>)[6]],
-    text(size: 0.42em, fill: t.muted)[down the leaf],
-  ))
-]
-
-#anim(at: 2, enter: "fade-up")[
-  The fore-edge is twice the fold; the tail is twice the head. That is the
-  whole rule, and it is two facts long. What is left over (2 against 3, 4
-  against 6) is not a fifth decision but the leaf's own proportion, turning up
-  in its margins because the margins were measured off the leaf.
-]
-
-#air-below
+#side-by-side(
+  split: (auto, 1fr),
+  gutter: 28pt,
+  page(([2], [3], [4], [6]), upright: true),
+  {
+    rows(
+      pair(fly(<m-back>)[2], fly(<m-fore>)[4]), [across],
+      pair(fly(<m-head>)[3], fly(<m-tail>)[6]), [down],
+    )
+    v(1.2em)
+    anim(at: 2, enter: "fade-up", callout(title: [The whole rule])[
+      Outer: twice inner. \
+      Foot: twice head.
+    ])
+  },
+)
 
 == Two lines and no numbers
+#title-above
 
 #speaker-note[
   Draw along with them if there is a board. The point of the slide is that the
@@ -349,153 +372,120 @@ Read the same four across the leaf instead of along the list.
 // `anim` and the earlier ones stay put underneath. A `flipbook` was the
 // obvious alternative and is wrong here. It runs on a clock, and this figure
 // has to wait for whoever is talking.
-#air-above
-
 #side-by-side(
-  split: (1fr, 1.15fr),
-  gutter: 22pt,
-  align: horizon,
+  split: (auto, 1fr),
+  gutter: 26pt,
   stage(
     // Blocks first so that they lie *under* the two lines: the whole claim is
     // that the lines found the block, and a filled rectangle over them would
     // hide the evidence.
     anim(blocks(1 / 9), at: 4, enter: "fade"),
+    anim(canon-labels(1 / 9), at: 5, enter: "fade"),
     anim(leaf-diagonal(), at: 2, enter: "fade"),
     anim(spread-diagonal(), at: 3, enter: "fade"),
     anim(carry(1 / 9), at: 4, enter: "fade"),
-    anim(canon-labels(1 / 9), at: 5, enter: "fade"),
   ),
   stagger(
     start: 2,
-    spacing: 0.85em,
-    [The leaf's own diagonal, from the head of the fold to the foot of the
-     fore-edge.],
-    [The spread's diagonal, which begins on this leaf and ends on the one
-     opposite.],
-    [Any point on the first line, carried straight across to the second. The
-     rectangle that closes between them is a text block.],
-    [Its margins measure 2 : 3 : 4 : 6. Nothing was counted, and no number was
-     written down.],
+    spacing: 1em,
+    [1. The diagonal of one page.],
+    [2. The diagonal of both.],
+    [3. A point on the first, carried across to the second. That is the block.],
+    [Its margins measure #box[*2 : 3 : 4 : 6*].],
   ),
 )
 
-#air-below
-
 == It never picks one block
+#title-above
+
+#speaker-note[
+  The one block that became customary is the one that is as tall as the page is
+  wide. The construction itself does not prefer it.
+]
 
 // The same spread three times over, in the same place, with only the block
 // changing. Set them side by side instead and the room compares three
 // pictures; stacked, there is one picture with one thing moving in it. And
 // the thing that does not move is the claim.
-#air-above
-
 #side-by-side(
-  split: (1fr, 1.2fr),
-  gutter: 22pt,
-  align: horizon,
-  {
-    alternatives(
-      start: 1,
-      align: center + horizon,
-      plate([a point high on the diagonal],
-            blocks(1 / 14), leaf-diagonal(), carry(1 / 14)),
-      plate([the customary ninth],
-            blocks(1 / 9), leaf-diagonal(), carry(1 / 9)),
-      plate([a point further down],
-            blocks(1 / 6), leaf-diagonal(), carry(1 / 6)),
-    )
-    v(10pt)
-    // Fixed under the changing figure, and in a box as wide as the figure so
-    // it sits under its middle rather than under the column's.
-    //
-    // "whichever point you pick" and not "in all three": the caption stands
-    // outside the `alternatives`, so on paper only the last figure is left
-    // and a sentence counting three of them has nothing to count.
-    block(width: spread-w, align(center,
-      text(size: 0.8em, fill: t.accent)[2 : 3 : 4 : 6, whichever point you pick]))
-  },
+  split: (auto, 1fr),
+  gutter: 26pt,
+  alternatives(
+    start: 1,
+    align: center + horizon,
+    plate([a point high on the diagonal],
+          blocks(1 / 14), leaf-diagonal(), carry(1 / 14)),
+    plate([the customary ninth],
+          blocks(1 / 9), leaf-diagonal(), carry(1 / 9)),
+    plate([a point further down],
+          blocks(1 / 6), leaf-diagonal(), carry(1 / 6)),
+  ),
+  // "wherever" and not "in all three": this stands outside the `alternatives`,
+  // so on paper only the last figure is left and a sentence counting three of
+  // them has nothing to count.
   [
-    Slide the point along the diagonal and the block changes size. It does not
-    change shape. It stays similar to the leaf, and the four margins keep
-    their ratio exactly.
+    Slide the point along the diagonal. The block changes size.
+
+    #text(size: 1.5em, fill: t.accent)[2 : 3 : 4 : 6]
+
+    stays, wherever the point is.
 
     #anim(at: 4, enter: "fade-up")[
-      So the construction hands you no measurement. It hands you a family, and
-      one member of that family became customary: the one whose block is as
-      tall as the leaf is wide.
+      No single measurement, but a whole family of pages.
     ]
   ],
 )
 
-#air-below
-
 = The screen
 
 == Three reasons, and the screen has none of them
+#title-above
 
 #speaker-note[
   This is the turn. Take it slowly. Nobody argues with the three reasons, and
   nobody has checked lately whether they still apply.
 ]
 
-#air-above
-
 #side-by-side(
-  split: (1fr, 1.25fr),
-  gutter: 22pt,
-  align: horizon,
+  split: (auto, 1fr),
+  gutter: 26pt,
   // Source of the second morph. A drawing has no glyphs to pair, so `"block"`
   // is stated at both ends rather than left to `"auto"`: the runtime reads the
   // target's setting first, and paging backwards swaps which end that is.
   morph(<sheet>, match: "block", stage(blocks(1 / 9))),
   stagger(
     start: 1,
-    spacing: 0.9em,
-    [There is no facing page. A screen shows one surface, and the next one
-     replaces it rather than lying beside it.],
-    [There is no fold. Nothing disappears into a binding, so nothing has to be
-     paid back to it.],
-    [The hand is not on the page. It is on a trackpad, an edge, a scroll wheel.
-     And wherever it is, it covers nothing.],
+    spacing: 1em,
+    [*No fold.* Nothing disappears into a binding.],
+    [*No hand on the page.* It lies on a trackpad and covers nothing.],
+    [*No facing page.* The next one replaces this one.],
   ),
 )
 
-#air-below
-
 == What is left when the reasons go
-
-#air-above
+#title-above
 
 #side-by-side(
-  split: (1fr, 1.25fr),
-  gutter: 22pt,
-  align: horizon,
+  split: (auto, 1fr),
+  gutter: 26pt,
   // Target of the morph: the spread folds down into the one surface that is
   // left. The flight carries the argument: this object was not replaced, it
   // lost a half.
   morph(<sheet>, match: "block", screen()),
-  [
-    Two things survive, and neither of them is the canon.
-
-    #stagger(
-      start: 2,
-      spacing: 0.8em,
-      [#text(fill: t.strong)[The measure.] A line the eye can come back from is
-       still about sixty characters wide. A window that keeps growing has to be
-       told where to stop.],
-      [#text(fill: t.strong)[The foot.] Type set hard against the bottom edge
-       reads as though it were falling out. That was never a fact about paper.],
-    )
-  ],
+  stagger(
+    start: 2,
+    spacing: 1em,
+    [*The measure.* About sixty characters to a line, however wide the window.],
+    [*The foot.* Type hard against the bottom edge looks as if it were falling
+     out.],
+  ),
 )
 
-#v(0.8em)
+#v(1em)
 
 #anim(at: 4, enter: "fade")[
-  #callout(title: [The question underneath], width: 78%)[
-    The ninths were an answer. Copy them onto a screen and you have copied the
+  #callout(title: [The question underneath])[
+    The ninths were an answer. Copy them onto a screen, and you have copied the
     answer without the question.
   ]
 ]
-
-#air-below

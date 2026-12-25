@@ -19,7 +19,7 @@
 // check compiles those. They resolve from the package cache or are fetched on
 // first compile.
 
-#import "@preview/typstage:0.6.0": *
+#import "@preview/typstage:0.7.0": *
 #import "@preview/cetz:0.5.2"
 #import "@preview/lilaq:0.6.0" as lq
 
@@ -38,6 +38,11 @@
 #let messung = p.strong
 #let modell = p.accent
 #let hilfs = p.muted
+
+// One size for everything written into a drawing. The slide is 842 pt wide,
+// and what is smaller than about 16 pt on it cannot be read from the back row.
+#let klein = 17pt
+#let gross = 22pt
 
 #show: presentation.with(
   theme: t,
@@ -93,22 +98,54 @@
   measurement answers a question nobody asked.
 ]
 
-A pendulum keeps time. Something about it must decide how fast.
+// The three candidates stand in the drawing as well, each at the place it is
+// about: the list asks, and the picture shows what is being asked after.
+#let kandidaten = cetz.canvas(length: 62pt, {
+  import cetz.draw: *
+  let faden = 2.35
+  let auslenkung = 32deg
+  let ort(w) = (faden * calc.sin(w), -faden * calc.cos(w))
+  line((-1.0, 0), (1.0, 0), stroke: 1.4pt + p.ink)
+  for i in range(0, 7) {
+    line((-0.85 + i * 0.3, 0), (-1.0 + i * 0.3, 0.2), stroke: 0.8pt + hilfs)
+  }
+  line((0, 0), ort(0deg), stroke: (paint: hilfs, thickness: 1pt, dash: "dashed"))
+  line((0, 0), ort(-auslenkung), stroke: (paint: hilfs, thickness: 1pt, dash: "dashed"))
+  circle(ort(-auslenkung), radius: 0.24, fill: p.paper, stroke: (paint: hilfs, thickness: 1pt, dash: "dashed"))
+  line((0, 0), ort(auslenkung), stroke: 1.6pt + p.ink)
+  circle((0, 0), radius: 0.06, fill: p.ink, stroke: none)
+  circle(ort(auslenkung), radius: 0.24, fill: p.ink, stroke: none)
+  arc((0, 0), start: -90deg - auslenkung + 8deg, stop: -90deg + auslenkung - 8deg,
+      radius: faden, anchor: "origin", stroke: 1.8pt + modell,
+      mark: (start: ">", end: ">", fill: modell, stroke: modell))
+  content((0, -faden - 0.36), text(size: klein, weight: "bold", fill: modell)[width])
+  content((ort(auslenkung).at(0) / 2 + 0.16, -faden / 2 * calc.cos(auslenkung) + 0.12),
+          text(size: klein, weight: "bold", fill: modell)[length], anchor: "west")
+  content((ort(auslenkung).at(0) + 0.32, ort(auslenkung).at(1)),
+          text(size: klein, weight: "bold", fill: modell)[mass], anchor: "west")
+})
 
 // `easing: "out-quad"` on the list. Three candidates that are equally likely
 // as far as the class knows should arrive at an even pace, without the small
 // run-up the house curve gives each of them.
-#stagger(easing: "out-quad", start: 2)[
-  - the *mass* of the bob -- a heavier weight, a slower swing?
-  - the *width* of the swing -- a longer way to travel, a longer time?
-  - the *length* of the string -- and if so, in what proportion?
-]
+#side-by-side(
+  split: (1fr, 270pt),
+  align: horizon,
+  [
+    A pendulum keeps time. What decides how fast?
+
+    #stagger(easing: "out-quad", start: 2)[
+      - the *mass*: heavier, so slower?
+      - the *width*: a longer way, a longer time?
+      - the *length*: and in what proportion?
+    ]
+  ],
+  align(right, kandidaten),
+)
 
 #anim(callout(title: [Two of the three are out after one lesson])[
-  Hang a rubber and a bolt on strings of the same length: they keep step.
-  Start one at $5degree$ and one at $20degree$: over ten swings they drift by
-  a fourteenth of a swing. Only the third candidate is left, and that one has a
-  number to it.
+  A rubber and a bolt on equal strings keep step. Started at $5degree$ and at
+  $20degree$, two pendulums drift by a fourteenth of a swing in ten.
 ], at: 5, enter: "fade-up")
 
 == Five lengths, one stopwatch
@@ -118,30 +155,27 @@ A pendulum keeps time. Something about it must decide how fast.
   second in a human hand, and a tenth spread over ten swings is a hundredth.
 ]
 
+// The three rows that double stand out in the table, so the eye has the pair
+// before the sentence beside it names it.
+#let doppelt = ([0.20], [0.40], [0.80])
 #side-by-side(
-  split: (1fr, 1.3fr),
-  align: top,
-  card(title: [What was measured])[
-    #v(0.3em)
-    #table(
-      columns: (auto, auto),
-      align: (right, right),
-      inset: (x: 10pt, y: 5pt),
-      stroke: (x, y) => if y == 0 { (bottom: 0.6pt + p.ink) }
-                        else { (bottom: 0.3pt + p.border) },
-      table.header([$L$ in m], [$T$ in s]),
-      ..messwerte.flatten(),
-    )
-    #v(0.3em)
-  ],
+  split: (230pt, 1fr),
+  gutter: 34pt,
+  align: horizon,
+  table(
+    columns: (1fr, 1fr),
+    align: center,
+    table.header([$L$ in m], [$T$ in s]),
+    ..messwerte.map(((l, d)) => if l in doppelt {
+      (text(fill: messung, weight: "bold", l), text(fill: messung, weight: "bold", d))
+    } else { (l, d) }).flatten(),
+  ),
   stagger(start: 2)[
-    - Five strings, a nut on the end of each, ten swings timed and divided
-      by ten.
-    - Double the length from $0.20$ to $0.40$ and the period goes from
-      $0.90$ to $1.28$ -- not to $1.80$.
-    - Double it again to $0.80$ and it goes to $1.79$. Doubling the length
-      does *not* double the period.
-    - Whatever the rule is, it is not proportionality. So plot it.
+    - Five strings, a nut on each. Ten swings timed, divided by ten.
+    - Double the length, $0.20$ to $0.40$: the period goes from $0.90$ to
+      $1.28$, not to $1.80$.
+    - Double it again, to $0.80$: it goes to $1.79$.
+    - Twice the length, but *not* twice the period.
   ],
 )
 
@@ -169,31 +203,46 @@ A pendulum keeps time. Something about it must decide how fast.
 // entrances -- the runtime only restores the state -- so a drawing on step one
 // would simply be there, and would never be seen to grow. It needs a step in
 // front of it.
-#anim[The five points, and the proportionality we half expected.]
-
-#align(center, build(from => lq.diagram(
-  width: 18cm, height: 6.1cm,
-  xlabel: [length $L$ in m], ylabel: [period $T$ in s],
+//
+// The two names stand at their curves and not in a legend: a legend is a second
+// place to look at, and here the drawing has room of its own.
+#let diagramm = lq.diagram.with(
+  width: 428pt, height: 236pt,
   xlim: (0, 1.08), ylim: (0, 2.3),
-  legend: (position: bottom + right),
-  lq.scatter(laenge, dauer, color: messung, size: (170,) * 5,
-             label: [measured]),
-  // Stage 2: the guess. Its entry in the legend has to be made of air as well
-  // -- a name standing there while its line is still missing is the one thing
-  // that is easy to forget.
-  lq.plot(fein, gerade, color: from(2, hilfs), mark: none,
-          stroke: from(2, (paint: hilfs, thickness: 1.2pt, dash: "dashed")),
-          label: from(2, [$T tilde L$])),
-  // Stage 3: what the points actually do.
-  lq.plot(fein, bogen, color: from(3, modell), mark: none,
-          stroke: from(3, 1.6pt + modell),
-          // The vinculum of the root rises above the line box lilaq gives the
-          // legend row, and without this it underlines the row above it.
-          label: from(3, box(inset: (top: 2.5pt))[$T tilde sqrt(L)$])),
-), steps: 3))
+  xaxis: (ticks: (0, 0.2, 0.4, 0.6, 0.8, 1.0), subticks: none),
+  yaxis: (ticks: (0, 0.5, 1, 1.5, 2), subticks: none),
+)
+#let neben(zeichnung, text-dazu) = side-by-side(
+  split: (500pt, 1fr),
+  gutter: 24pt,
+  align: horizon,
+  zeichnung,
+  text-dazu,
+)
 
-#anim[At $L = 0.20$ the straight line asks for $0.40$ s and the stopwatch said
-      $0.90$. That is not a bad line, it is a different shape.]
+#neben(
+  build(start: 3, from => text(size: klein, diagramm(
+    xlabel: [length $L$ in m], ylabel: [period $T$ in s],
+    // Stage 2: the guess.
+    lq.plot(fein, gerade, color: from(2, hilfs), mark: none,
+            stroke: from(2, (paint: hilfs, thickness: 1.8pt, dash: "dashed"))),
+    lq.place(0.52, 0.72, from(2, text(size: gross, fill: hilfs)[$T tilde L$])),
+    // Stage 3: what the points actually do.
+    lq.plot(fein, bogen, color: from(3, modell), mark: none,
+            stroke: from(3, 2.4pt + modell)),
+    lq.place(0.28, 1.55, from(3, text(size: gross, fill: modell)[$T tilde sqrt(L)$])),
+    lq.scatter(laenge, dauer, color: messung, size: (520,) * 5),
+  )), steps: 3),
+  [
+    #anim(at: 2)[Five points, and the straight line we half expected.]
+
+    #anim(at: 6, callout(title: [At $L = 0.20$ m])[
+      The line asks for $0.40$~s. The stopwatch said $0.90$~s.
+
+      Not a bad line: a different shape.
+    ])
+  ],
+)
 
 == Take the root and it straightens
 
@@ -203,31 +252,30 @@ A pendulum keeps time. Something about it must decide how fast.
   line is the only shape an eye can judge.
 ]
 
-#anim[The same five measurements, against $sqrt(L)$ instead of $L$.]
+#neben(
+  build(start: 3, from => text(size: klein, diagramm(
+    xlabel: [$sqrt(L)$ in $sqrt(upright(m))$], ylabel: [period $T$ in s],
+    lq.plot(stuetze, stuetze.map(x => 2.010 * x), color: from(2, modell),
+            mark: none, stroke: from(2, 2.4pt + modell)),
+    lq.place(0.36, 1.36, from(2, text(size: gross, fill: modell)[$T = k sqrt(L)$])),
+    // Stage 3: the slope, read off the line the way it is read off in a book.
+    lq.plot((0.55, 0.95, 0.95), (1.106, 1.106, 1.910),
+            color: from(3, p.ink), mark: none,
+            stroke: from(3, (paint: p.ink, thickness: 1.6pt, dash: "dashed"))),
+    lq.place(0.76, 0.86, from(3, text(size: gross)[$k approx 2.01$])),
+    lq.scatter(wurzel, dauer, color: messung, size: (520,) * 5),
+  )), steps: 3),
+  [
+    #anim(at: 2)[The same five points, now against $sqrt(L)$.]
 
-#align(center, build(from => lq.diagram(
-  width: 18cm, height: 6.1cm,
-  xlabel: [$sqrt(L)$ in $sqrt(upright(m))$], ylabel: [period $T$ in s],
-  xlim: (0, 1.08), ylim: (0, 2.3),
-  // Top left, because every line on this diagram runs from the bottom left
-  // corner to the top right one and leaves the two other corners empty.
-  legend: (position: top + left),
-  lq.scatter(wurzel, dauer, color: messung, size: (170,) * 5,
-             label: [measured]),
-  lq.plot(stuetze, stuetze.map(x => 2.010 * x), color: from(2, modell),
-          mark: none, stroke: from(2, 1.6pt + modell),
-          // Same as on the slide before: room for the root's overbar.
-          label: from(2, box(inset: (top: 2.5pt))[$T = k dot sqrt(L)$])),
-  // Stage 3: the slope, read off the line the way it is read off in a book.
-  lq.plot((0.55, 0.95, 0.95), (1.106, 1.106, 1.910),
-          color: from(3, p.ink), mark: none,
-          stroke: from(3, (paint: p.ink, thickness: 1pt, dash: "dashed")),
-          label: from(3, [$k approx 2.01$])),
-), steps: 3))
+    #anim(at: 6, callout(title: [And $k$ is not ours])[
+      $k = 2 pi slash sqrt(g)$
 
-#anim[A straight line through the origin, $T = k sqrt(L)$. And $k$ is not ours:
-      it is $2 pi slash sqrt(g)$, which hands back
-      $g approx 9.8 thin upright(m) slash upright(s)^2$.]
+      It hands back
+      #box($g approx 9.8 thin upright(m) slash upright(s)^2$).
+    ])
+  ],
+)
 
 
 = Why a root, of all things
@@ -249,35 +297,42 @@ A pendulum keeps time. Something about it must decide how fast.
 // An arrowhead is a filled shape, so its fill goes through `from` just as the
 // stroke does. A head left in full colour would arrive a stage before its
 // shaft, hanging in the air on its own.
-#let bob = (1.1832, -2.5378)      // 2.8 m of string, 25° off the vertical
-#let quer = (0.5705, -2.8235)     // m g sin θ, drawn to the same scale
-#let laengs = (1.7960, -3.8520)   // m g cos θ, the part the string holds
-#let unten = (1.1832, -4.1378)    // the tip of m g
+//
+// Everything follows from the angle and two lengths, so the drawing can be made
+// larger without a coordinate having to be worked out by hand.
+#let kraft-winkel = 32deg
+#let faden = 1.95                 // the string
+#let gewicht = 1.75               // m g, and the two parts to the same scale
+#let bob = (faden * calc.sin(kraft-winkel), -faden * calc.cos(kraft-winkel))
+#let quer = (bob.at(0) - gewicht * calc.sin(kraft-winkel) * calc.cos(kraft-winkel),
+             bob.at(1) - gewicht * calc.sin(kraft-winkel) * calc.sin(kraft-winkel))
+#let laengs = (bob.at(0) + gewicht * calc.cos(kraft-winkel) * calc.sin(kraft-winkel),
+               bob.at(1) - gewicht * calc.cos(kraft-winkel) * calc.cos(kraft-winkel))
+#let unten = (bob.at(0), bob.at(1) - gewicht)    // the tip of m g
 
-#anim[One pendulum, one instant, and the only force that is doing anything.]
-
-#align(center, build(from => cetz.canvas(length: 66pt, {
+#let kraefte(from) = cetz.canvas(length: 77pt, {
   import cetz.draw: *
   // No number: the pendulum itself is there from the first stage on.
-  line((-1.1, 0), (1.1, 0), stroke: 1pt + p.ink)
+  line((-1.1, 0), (1.1, 0), stroke: 1.4pt + p.ink)
   for i in range(0, 8) {
-    line((-1.05 + i * 0.3, 0), (-1.25 + i * 0.3, 0.22), stroke: 0.6pt + hilfs)
+    line((-1.0 + i * 0.29, 0), (-1.15 + i * 0.29, 0.18), stroke: 0.8pt + hilfs)
   }
-  line((0, 0), (0, -2.70),
-       stroke: (paint: hilfs, thickness: 0.7pt, dash: "dashed"))
-  line((0, 0), bob, stroke: 1pt + p.ink)
-  circle((0, 0), radius: 0.07, fill: p.ink, stroke: none)
-  circle(bob, radius: 0.22, fill: p.ink, stroke: none)
+  line((0, 0), (0, -1.3),
+       stroke: (paint: hilfs, thickness: 1pt, dash: "dashed"))
+  line((0, 0), bob, stroke: 1.6pt + p.ink)
+  circle((0, 0), radius: 0.06, fill: p.ink, stroke: none)
+  circle(bob, radius: 0.17, fill: p.ink, stroke: none)
 
   // Stage 2: the angle. Everything the rest of the talk is about sits in it.
-  arc((0, 0), start: -90deg, stop: -65deg, radius: 1.3, anchor: "origin",
-      stroke: from(2, 1pt + modell))
-  content((0.36, -1.55), from(2, text(fill: modell, size: 0.8em, $theta$)))
+  arc((0, 0), start: -90deg, stop: -90deg + kraft-winkel, radius: 0.95,
+      anchor: "origin", stroke: from(2, 1.8pt + modell))
+  content((0.19, -0.70), from(2, text(fill: modell, size: gross, $theta$)))
 
   // Stage 3: the weight. It points down and knows nothing about the string.
-  line(bob, unten, stroke: from(3, 1.4pt + messung),
+  line(bob, unten, stroke: from(3, 2.4pt + messung),
        mark: from(3, (end: ">", fill: messung, stroke: messung)))
-  content((1.66, -4.28), from(3, text(fill: messung, size: 0.8em, $m g$)))
+  content((unten.at(0), unten.at(1) - 0.05),
+          from(3, text(fill: messung, size: gross, $m g$)), anchor: "north")
 
   // Stage 4: the same weight, split along the string and across it. Only the
   // part across it moves anything; the rest the string simply holds.
@@ -290,20 +345,31 @@ A pendulum keeps time. Something about it must decide how fast.
   // keeps its measure, so all four stages still measure alike. It is also the
   // only form for what cannot be recoloured at all, a gradient for instance.
   let zerlegung = {
-    line(bob, quer, stroke: 1.6pt + messung,
+    line(bob, quer, stroke: 3pt + messung,
          mark: (end: ">", fill: messung, stroke: messung))
-    line(bob, laengs, stroke: 0.9pt + hilfs,
+    line(bob, laengs, stroke: 1.6pt + hilfs,
          mark: (end: ">", fill: hilfs, stroke: hilfs))
     line(quer, unten,
-         stroke: (paint: hilfs, thickness: 0.6pt, dash: "dashed"))
+         stroke: (paint: hilfs, thickness: 1pt, dash: "dashed"))
     line(laengs, unten,
-         stroke: (paint: hilfs, thickness: 0.6pt, dash: "dashed"))
-    content((-0.05, -3.28),
-            text(fill: messung, size: 0.8em, $m g sin theta$))
-    content((2.74, -3.72), text(fill: hilfs, size: 0.8em, $m g cos theta$))
+         stroke: (paint: hilfs, thickness: 1pt, dash: "dashed"))
+    content((quer.at(0) - 0.14, quer.at(1)), anchor: "east",
+            align(right, text(size: klein, fill: messung)[
+              #text(size: gross, $m g sin theta$) \ moves the bob]))
+    content((laengs.at(0) + 0.16, laengs.at(1)), anchor: "west",
+            text(size: klein, fill: hilfs)[
+              #text(size: gross, $m g cos theta$) \ held by the string])
   }
   if from(4) { zerlegung } else { hide(zerlegung, bounds: true) }
-}), steps: 4))
+})
+
+#side-by-side(
+  split: (200pt, 1fr),
+  align: horizon,
+  anim(at: 2)[One pendulum, one instant, and the only force that is doing
+              anything.],
+  align(center, build(kraefte, steps: 4, start: 3)),
+)
 
 == The three lengths that nearly agree
 
@@ -312,8 +378,6 @@ A pendulum keeps time. Something about it must decide how fast.
   the angle a real pendulum swings, this would be three lines lying on one
   another, which is the whole point and a useless picture.
 ]
-
-#anim[At $theta = 40degree$, drawn large: a height, an arc and a tangent.]
 
 // `enter: "draw"` sets a pen on a path and runs it from one end to the other.
 // It is right here and wrong on the diagrams above: six strokes across three
@@ -330,6 +394,7 @@ A pendulum keeps time. Something about it must decide how fast.
 // The labels are text, and text has no outline to trace: Typst sets glyphs as
 // filled shapes. They fade in while the lines draw themselves, which is what
 // the manual promises and what it looks like when a hand labels a drawing.
+#let einheit = 100pt
 #let r = 3.2
 #let winkel = 40deg
 #let punkt = (r * calc.cos(winkel), r * calc.sin(winkel))
@@ -341,21 +406,21 @@ A pendulum keeps time. Something about it must decide how fast.
 // different places.
 #let lage(schritt, takt, tinte, dauer: 1000) = place(top + left,
   anim(at: schritt, enter: "draw", duration: dauer, easing: takt,
-       cetz.canvas(length: 58pt, {
+       cetz.canvas(length: einheit, {
          import cetz.draw: *
-         hide(rect((-0.4, -0.4), (4.5, 3.2)), bounds: true)
+         hide(rect((-0.05, -0.1), (4.15, 2.9)), bounds: true)
          tinte
        })))
 
-#align(center, box(width: 4.9 * 58pt, height: 3.6 * 58pt, {
-  // Step 2: the two arms of the angle. Two long straight lines, nothing else.
+#let drei-laengen = box(width: 4.2 * einheit, height: 3.0 * einheit, {
+  // Step 2, with the sentence beside it: the two arms of the angle. Two long straight lines, nothing else.
   lage(2, "standard", dauer: 900, {
     import cetz.draw: *
-    line((0, 0), (3.5, 3.5 * calc.tan(winkel)), stroke: 1.1pt + p.ink)
-    line((0, 0), (4.1, 0), stroke: 1.1pt + p.ink)
+    line((0, 0), (3.4, 3.4 * calc.tan(winkel)), stroke: 1.6pt + p.ink)
+    line((0, 0), (4.1, 0), stroke: 1.6pt + p.ink)
     arc((0, 0), start: 0deg, stop: winkel, radius: 0.62, anchor: "origin",
-        stroke: 0.9pt + hilfs)
-    content((1.02, 0.33), text(fill: hilfs, size: 0.8em, $theta$))
+        stroke: 1.4pt + hilfs)
+    content((0.84, 0.30), text(fill: hilfs, size: gross, $theta$))
   })
   // Step 3: the arc. One long curve, and on a unit radius it *is* the angle.
   // A slower, evenly paced curve, because a pen tracing an arc that speeds up
@@ -363,26 +428,47 @@ A pendulum keeps time. Something about it must decide how fast.
   lage(3, "in-out-cubic", dauer: 1200, {
     import cetz.draw: *
     arc((0, 0), start: 0deg, stop: winkel, radius: r, anchor: "origin",
-        stroke: 1.8pt + modell)
-    content((2.78, 0.95), text(fill: modell, size: 0.8em, $theta$))
+        stroke: 3pt + modell)
+    content((2.78, 0.95), text(fill: modell, size: 26pt, $theta$))
   })
   // Step 4: the two uprights. The short one is the sine, the tall one the
   // tangent, and the arc runs between them. `out-expo` starts fast and eases
   // out: both are drawn almost before the eye has left the arc.
   lage(4, "out-expo", dauer: 1000, {
     import cetz.draw: *
-    line(punkt, (punkt.at(0), 0), stroke: 1.6pt + messung)
-    line((r, 0), spitze, stroke: 1.6pt + messung)
-    content((1.88, 0.92), text(fill: messung, size: 0.8em, $sin theta$))
-    content((3.76, 1.30), text(fill: messung, size: 0.8em, $tan theta$))
+    line(punkt, (punkt.at(0), 0), stroke: 2.6pt + messung)
+    line((r, 0), spitze, stroke: 2.6pt + messung)
+    content((punkt.at(0) - 0.1, 0.92), text(fill: messung, size: gross, $sin theta$),
+            anchor: "east")
+    content((r + 0.1, 1.30), text(fill: messung, size: gross, $tan theta$),
+            anchor: "west")
   })
-}))
+})
 
-#anim(at: 5, align(center, text(fill: hilfs)[
-  $sin theta < theta < tan theta$, always. At $10degree$: $0.1736$, $0.1745$,
-  $0.1763$. At $5degree$ the sine is within one part in seven hundred of the
-  angle -- and it is the sine the force is made of.
-]))
+#side-by-side(
+  split: (4.2 * einheit, 1fr),
+  gutter: 24pt,
+  align: horizon,
+  drei-laengen,
+  [
+    #anim(at: 2)[At $theta = 40degree$, drawn large: a height, an arc and a
+                 tangent.]
+
+    #anim(at: 5)[
+      #statement(size: 1.25em, above: 0.2em, below: 0.3em)[
+        $#text(messung)[$sin theta$] < #text(modell)[$theta$] < #text(messung)[$tan theta$]$
+      ]
+      #table(
+        columns: (auto, 1fr, 1fr, 1fr),
+        align: center,
+        inset: (x: 3pt, y: 7pt),
+        table.header([], [$sin theta$], [$theta$], [$tan theta$]),
+        [$10degree$], [$0.1736$], [$0.1745$], [$0.1763$],
+        [$5degree$], [$0.0872$], [$0.0873$], [$0.0875$],
+      )
+    ]
+  ],
+)
 
 == From the triangle to the beat
 
@@ -392,7 +478,7 @@ A pendulum keeps time. Something about it must decide how fast.
 ]
 
 The force across the string is $m g sin theta$. For a small angle that is
-$m g theta$, and $theta$ is the way out, $s$, divided by the length $L$:
+$m g theta$, and $theta$ is the way out, $s$, over the length $L$:
 
 // Two `alternatives` in step, both told to start on the same step: the
 // equations in one place and the sentence that reads them in another. That is
@@ -404,10 +490,10 @@ $m g theta$, and $theta$ is the way out, $s$, divided by the length $L$:
   start: 2,
   align: center + horizon,
   easing: "out-cubic",
-  statement(color: modell)[
+  statement(color: modell, size: 2em)[
     $ m a = - m g s / L $
   ],
-  statement(color: messung, size: 2em)[
+  statement(color: messung, size: 2.3em)[
     $ T = 2 pi sqrt(L / g) $
   ],
 )
@@ -415,11 +501,10 @@ $m g theta$, and $theta$ is the way out, $s$, divided by the length $L$:
 #alternatives(
   start: 2,
   easing: "out-cubic",
-  [The mass stands on both sides and cancels. What is left says the pull back
-   is proportional to how far out you are.],
-  [And that is the one equation whose answer is a sine wave. No $m$, so the
-   bolt and the rubber keep step; no $theta$, so the width of the swing hardly
-   matters. Both guesses from the first slide, answered.],
+  [The mass stands on both sides and cancels. What is left: the pull back is
+   proportional to how far out you are.],
+  [Its answer is a sine wave. No $m$, so the bolt and the rubber keep step. No
+   $theta$, so the width of the swing hardly matters.],
 )
 
 == A swing is not a lift
@@ -436,35 +521,46 @@ $m g theta$, and $theta$ is the way out, $s$, divided by the length $L$:
 // an `in-out` curve does and what a straight one does not.
 //
 // Only the bob is tracked. The rail stays where it is, so there is something
-// standing still to see the movement against.
-#let takt(kurve, farbe, erklaerung) = grid(
-  columns: (3.6cm, 1fr),
-  column-gutter: 18pt,
-  align: horizon,
-  box(width: 3.6cm, height: 20pt, {
-    place(left + horizon, line(length: 100%, stroke: 0.6pt + p.border))
-    place(right + horizon, anim(at: 2, enter: "fade-right", duration: 1400,
-                                easing: kurve,
-                                circle(radius: 7pt, fill: farbe,
-                                       stroke: none)))
-  }),
-  [*#raw(kurve)* -- #erklaerung],
+// standing still to see the movement against. The curve above it is the same
+// `easing` as a graph, way against time: what the bob shows in 1400 ms stays
+// there to be read.
+#let kurven = (
+  "linear": x => x,
+  "in-out-quad": x => if x < 0.5 { 2 * x * x } else { 1 - 2 * (1 - x) * (1 - x) },
+  "in-out-expo": x => if x <= 0 { 0 } else if x >= 1 { 1 }
+    else if x < 0.5 { calc.pow(2, 20 * x - 10) / 2 }
+    else { 1 - calc.pow(2, 10 - 20 * x) / 2 },
+)
+#let takt(kurve, farbe, titel, erklaerung) = card(title: raw(kurve), color: farbe, {
+  cetz.canvas(length: 1pt, {
+    import cetz.draw: *
+    line((0, 100), (0, 0), (196, 0), stroke: 1pt + hilfs)
+    line(..range(0, 61).map(i => (i / 60 * 196, 96 * kurven.at(kurve)(i / 60))),
+         stroke: 3pt + farbe)
+    content((4, 100), text(size: 15pt, fill: hilfs)[way], anchor: "north-west")
+    content((196, 4), text(size: 15pt, fill: hilfs)[time], anchor: "south-east")
+  })
+  block(above: 14pt, below: 14pt, width: 100%, height: 22pt, {
+    place(left + horizon, line(length: 100%, stroke: 1pt + hilfs))
+    place(center + horizon, anim(at: 2, enter: "fade-right", duration: 1400,
+                                 easing: kurve,
+                                 circle(radius: 10pt, fill: farbe,
+                                        stroke: none)))
+  })
+  [*#titel* \ #erklaerung]
+})
+
+#grid(
+  columns: (1fr,) * 3,
+  column-gutter: 14pt,
+  takt("linear", hilfs, [A lift], [even from end to end]),
+  takt("in-out-quad", modell, [A pendulum], [slow, quick, slow]),
+  takt("in-out-expo", messung, [A door on a spring], [nothing, then all at once]),
 )
 
-#stack(
-  spacing: 1.2em,
-  takt("linear", hilfs,
-       [even from end to end. A lift, or a hand pushing something along.]),
-  takt("in-out-quad", modell,
-       [slow, quick, slow. This is the one that hangs on a string.]),
-  takt("in-out-expo", messung,
-       [almost nothing, then everything at once. A door on a spring.]),
-)
-
-#anim(at: 3, enter: "fade-up", align(center, text(fill: hilfs)[
-  The same distance and the same $1400$ ms for all three. Only the pacing
-  differs, and only one of them is a pendulum.
-]))
+#anim(at: 3, enter: "fade-up", align(center)[
+  The same distance, the same $1400$ ms. Only the pacing differs.
+])
 
 
 = The metre that almost was
@@ -476,8 +572,8 @@ $m g theta$, and $theta$ is the way out, $s$, divided by the length $L$:
   $L = g T^2 slash 4 pi^2$. A calculator and twenty seconds.
 ]
 
-A clock wants a swing that takes exactly one second -- one tick out, one tick
-back, so $T = 2$ s. Turn the formula round:
+A clock wants one second out and one second back, so $T = 2$ s. Turn the formula
+round:
 
 #pause
 
@@ -495,8 +591,7 @@ back, so $T = 2$ s. Turn the formula round:
 ])
 
 #anim(at: 4, enter: "fade-up", align(center)[
-  Six millimetres short of a metre. Nobody arranged that -- and in 1790 it was
-  very nearly the point.
+  Six millimetres short of a metre. Nobody arranged that.
 ])
 
 == Two proposals, 1791
@@ -507,32 +602,52 @@ back, so $T = 2$ s. Turn the formula round:
   knew exactly what they were giving up.
 ]
 
+// Each proposal with its own length drawn in one and the same colour: a string
+// here, a quarter of the Earth there.
+#let bild-pendel = cetz.canvas(length: 1pt, {
+  import cetz.draw: *
+  line((-34, 0), (34, 0), stroke: 1.4pt + p.ink)
+  for i in range(0, 6) {
+    line((-28 + i * 12, 0), (-34 + i * 12, 8), stroke: 0.8pt + hilfs)
+  }
+  line((0, 0), (0, -108), stroke: 3pt + messung)
+  circle((0, -116), radius: 9, fill: p.ink, stroke: none)
+  content((8, -56), text(size: klein, fill: messung)[1 m], anchor: "west")
+})
+#let bild-erde = cetz.canvas(length: 1pt, {
+  import cetz.draw: *
+  circle((0, 0), radius: 56, stroke: 1.4pt + p.ink)
+  line((-56, 0), (56, 0), stroke: (paint: hilfs, thickness: 1pt, dash: "dashed"))
+  arc((0, 0), start: 0deg, stop: 90deg, radius: 56, anchor: "origin",
+      stroke: 4pt + messung)
+  circle((0, 56), radius: 4, fill: p.ink, stroke: none)
+  content((0, 61), text(size: klein)[pole], anchor: "south")
+  content((0, -4), text(size: klein)[equator], anchor: "north")
+})
+#let vorschlag(bild, breite, satz) = grid(
+  columns: (breite, 1fr), column-gutter: 14pt, align: (center + horizon, horizon),
+  bild, satz,
+)
+
 #side-by-side(
   split: (1fr, 1fr),
   align: top,
-  card(title: [Talleyrand, March 1790], color: hilfs)[
-    The metre is the length of a pendulum that beats seconds, taken at
-    $45degree$ latitude.
+  card(title: [Talleyrand, March 1790], color: hilfs, vorschlag(bild-pendel, 78pt)[
+    A pendulum that beats seconds, at $45degree$ latitude.
 
-    #v(0.4em)
-    Anyone with a string and a clock can rebuild it. No expedition, no
-    survey.
-  ],
-  card(title: [The Académie, 19 March 1791])[
-    The metre is one ten-millionth of the quarter meridian, pole to equator
-    through Paris.
+    Anyone with a string and a clock can rebuild it.
+  ]),
+  card(title: [The Académie, 19 March 1791], vorschlag(bild-erde, 118pt)[
+    The quarter meridian, divided by ten million.
 
-    #v(0.4em)
-    Seven years of surveying from Dunkirk to Barcelona, for a number nobody
-    could check at home.
-  ],
+    Seven years of surveying.
+  ]),
 )
 
 #pause
 
 #callout(title: [Why the harder one won])[
-  A pendulum borrows the second, which nobody had defined either. And it
-  borrows $g$.
+  A pendulum borrows the second, and it borrows $g$.
 ]
 
 == The reason it lost
@@ -542,10 +657,10 @@ back, so $T = 2$ s. Turn the formula round:
   a rounding error in a definition; it is the definition failing to be one.
 ]
 
-#anim[The same seconds pendulum in three places, drawn from $0.988$ m to the
-      metre -- the whole rail is twelve millimetres wide.]
+#anim[The same seconds pendulum in three places. The scale starts at $0.988$ m:
+      the whole rail is twelve millimetres.]
 
-// The last drawing and the smallest, and a `build` again rather than a pen:
+// The last drawing, and a `build` again rather than a pen:
 // three filled bars have no outline to trace, and a chart that grows a bar at
 // a time is exactly what stages are for. The rail and the hairline at its
 // right end carry no number, so they stand there from the start and every bar
@@ -555,34 +670,37 @@ back, so $T = 2$ s. Turn the formula round:
 // zero, the three bars would be the same bar: the difference the whole talk
 // is about is five parts in a thousand.
 #let von = 0.988
-#let voll = 9.5cm
+#let voll = 480pt
+#let dicke = 36pt
 #let balken(from, nummer, ort, wert, zahl, farbe) = grid(
-  columns: (2.6cm, voll, 3.6cm),
-  column-gutter: 12pt,
+  columns: (100pt, voll, 1fr),
+  column-gutter: 14pt,
   align: horizon,
-  align(right, from(nummer, text(fill: hilfs, size: 0.9em, ort))),
-  box(width: voll, height: 16pt, {
-    place(left + horizon, line(length: 100%, stroke: 0.5pt + p.border))
+  align(right, from(nummer, ort)),
+  box(width: voll, height: dicke, {
+    place(left + horizon, line(length: 100%, stroke: 1pt + p.border))
     place(left + horizon,
-          rect(width: voll * (wert - von) / (1 - von), height: 16pt,
+          rect(width: voll * (wert - von) / (1 - von), height: dicke,
                fill: from(nummer, farbe), stroke: none))
     place(left + horizon, dx: voll,
-          line(angle: 90deg, length: 16pt, stroke: 1.2pt + p.ink))
+          line(angle: 90deg, length: dicke, stroke: 2.4pt + p.ink))
   }),
   // Written out and not computed from the number beside it: Typst drops a
   // trailing zero, and 0.99390 would read as 0.9939 in a column whose whole
   // point is the fifth decimal place.
-  from(nummer, text(fill: farbe, weight: "bold", size: 0.9em, zahl)),
+  from(nummer, text(fill: farbe, weight: "bold", zahl)),
 )
 
-#align(center, build(from => stack(spacing: 1em,
+#build(from => stack(spacing: 14pt,
   balken(from, 1, [equator], 0.99095, [0.99095 m], modell),
   balken(from, 2, [Paris], 0.99390, [0.99390 m], messung),
   balken(from, 3, [the pole], 0.99621, [0.99621 m], modell),
-), steps: 3))
+  // The hairline at the right end is the metre, and it says so.
+  h(114pt + voll - 24pt) + text(size: klein)[1 metre],
+), steps: 3)
 
-#anim[Five millimetres from the equator to the pole. A definition that changes
-      when you carry it north is not a definition.]
+#anim[Five millimetres from equator to pole. A definition that changes when you
+      carry it north is not a definition.]
 
 == What the pendulum kept
 
@@ -592,12 +710,11 @@ back, so $T = 2$ s. Turn the formula round:
 ]
 
 #stagger(easing: "out-quad", start: 2)[
-  - The metre went to the meridian, and from there in 1983 to the speed of
-    light. No string anywhere in the chain.
-  - But turn $T = 2 pi sqrt(L slash g)$ round again and it gives $g$, and for
-    two hundred years that was how anyone measured the shape of the Earth.
-  - And what the pendulum was best at, it kept: no $m$, no $theta$. A clock
-    that does not care what it is made of, or how hard you push it.
+  - The metre went to the meridian, and in 1983 to the speed of light. No string
+    anywhere in the chain.
+  - Turned round, $T = 2 pi sqrt(L slash g)$ gives $g$. For two hundred years
+    that is how the shape of the Earth was measured.
+  - No $m$, no $theta$: a clock that does not care what it is made of.
 ]
 
 #anim(at: 5, enter: "scale", easing: "out-expo",

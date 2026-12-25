@@ -19,7 +19,7 @@ const WURZEL = path.resolve(__dirname, "..", "..");
 const arg = (n, v) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : v; };
 const NUR = arg("--nur", "");
 
-const DECK = `#import "@preview/typstage:0.6.0": *
+const DECK = `#import "@preview/typstage:0.7.0": *
 #show: presentation.with()
 
 == Eins
@@ -62,7 +62,7 @@ window.modus = function () { return document.documentElement.dataset.tsModus; };
   try {
     const pkg = path.join(tmp, "pkg", "preview", "typstage");
     fs.mkdirSync(pkg, { recursive: true });
-    fs.symlinkSync(WURZEL, path.join(pkg, "0.6.0"));
+    fs.symlinkSync(WURZEL, path.join(pkg, "0.7.0"));
     fs.writeFileSync(path.join(tmp, "deck.typ"), DECK);
     execFileSync("typst", ["compile", "--format", "html", "--features", "html",
       "--package-path", path.join(tmp, "pkg"), "--root", tmp,
