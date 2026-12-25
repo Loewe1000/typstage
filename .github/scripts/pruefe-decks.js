@@ -706,6 +706,12 @@ const SOLL_HINWEIS = [
   "und whats-new ist der geaenderte Text. satz und satzBytes, 1448881 auf 1448960: eine",
   "Regel im Stilblatt fuer den Streifen unter der Fusszeile. Gemessen nur auf darwin; die",
   "Werte fuer linux von `sprecher` sind in geogebra-sprecher und textfeld fort.",
+  "",
+  "Die Werte fuer linux, aus dem Lauf 51842107285 zu 0.7.0: satz, satzBytes und `sprecher`",
+  "von geogebra-sprecher und textfeld nachgetragen; `sprecher` von theme-editorial,",
+  "theme-lesson, theme-night und whats-new ist jetzt geteilt, je 1 bis 3 Knoten neben",
+  "darwin. Es sind die Schriften: Ein Mac ohne Systemschriften",
+  "(TYPST_IGNORE_SYSTEM_FONTS) misst in allen sechs Decks dieselben Zahlen wie Ubuntu.",
 ];
 
 // ── Welche Decks ────────────────────────────────────────────────────────────

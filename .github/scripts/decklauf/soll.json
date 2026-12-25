@@ -517,7 +517,13 @@
   "theme-editorial, theme-night, geogebra, geogebra-sprecher, mosaic-greyscale, textfeld",
   "und whats-new ist der geaenderte Text. satz und satzBytes, 1448881 auf 1448960: eine",
   "Regel im Stilblatt fuer den Streifen unter der Fusszeile. Gemessen nur auf darwin; die",
-  "Werte fuer linux von `sprecher` sind in geogebra-sprecher und textfeld fort."
+  "Werte fuer linux von `sprecher` sind in geogebra-sprecher und textfeld fort.",
+  "",
+  "Die Werte fuer linux, aus dem Lauf 51842107285 zu 0.7.0: satz, satzBytes und `sprecher`",
+  "von geogebra-sprecher und textfeld nachgetragen; `sprecher` von theme-editorial,",
+  "theme-lesson, theme-night und whats-new ist jetzt geteilt, je 1 bis 3 Knoten neben",
+  "darwin. Es sind die Schriften: Ein Mac ohne Systemschriften",
+  "(TYPST_IGNORE_SYSTEM_FONTS) misst in allen sechs Decks dieselben Zahlen wie Ubuntu."
  ],
  "decks": {
   "0.6.0-ho-unterrichten": {
@@ -1271,7 +1277,10 @@
    "federRueck": 0,
    "hash": 8,
    "hashStand": "4/0",
-   "sprecher": 614,
+   "sprecher": {
+    "darwin": 614,
+    "linux": 611
+   },
    "grund": [
     "#0f6350",
     "#fcfcfc",
@@ -1361,7 +1370,10 @@
    "federRueck": 0,
    "hash": 8,
    "hashStand": "3/0",
-   "sprecher": 313,
+   "sprecher": {
+    "darwin": 313,
+    "linux": 314
+   },
    "grund": [
     "#fffdf9",
     "#e2e9ef",
@@ -1453,7 +1465,10 @@
    "federRueck": 0,
    "hash": 8,
    "hashStand": "3/0",
-   "sprecher": 1163,
+   "sprecher": {
+    "darwin": 1163,
+    "linux": 1161
+   },
    "grund": [
     "#1f3a68",
     "#14171c",
@@ -1880,7 +1895,8 @@
    "hash": 8,
    "hashStand": "3/0",
    "sprecher": {
-    "darwin": 877
+    "darwin": 877,
+    "linux": 878
    },
    "grund": [
     "#fffdf9",
@@ -2761,7 +2777,8 @@
    "hash": 6,
    "hashStand": "1/0",
    "sprecher": {
-    "darwin": 404
+    "darwin": 404,
+    "linux": 403
    },
    "grund": [
     "#ffffff",
@@ -2943,7 +2960,10 @@
    "federRueck": 0,
    "hash": 8,
    "hashStand": "2/0",
-   "sprecher": 609,
+   "sprecher": {
+    "darwin": 609,
+    "linux": 606
+   },
    "grund": [
     "#fffdf9",
     "#fffdf9",
@@ -3204,10 +3224,12 @@
    "zeichnung": "3+3 Pfade · hinein/heraus · 0>1 · 0/0 offen · Sprung 0/1/6",
    "kurve": "cubic-bezier(.34,1.56,.64,1) · cubic-bezier(.34,1.56,.64,1) · cubic-bezier(.34,1.56,.64,1)",
    "satz": {
-    "darwin": "cde0cc9c578cf858"
+    "darwin": "cde0cc9c578cf858",
+    "linux": "ff6f5b04d8d25356"
    },
    "satzBytes": {
-    "darwin": 1448960
+    "darwin": 1448960,
+    "linux": 1359935
    },
    "szene": "4 Halte · 28 Bilder · 0/9/18/27/27 · Mitte 7 · Sprung 27",
    "kino": "at 1- 0/0/0/12/23 · at 3- 0/0/0/12/23",
