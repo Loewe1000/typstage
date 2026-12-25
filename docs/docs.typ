@@ -14,7 +14,13 @@
 #set text(lang: "de")
 
 #show: docs.with(
-  toml: pkg,
+  // Die Beschreibung in `typst.toml` ist englisch, weil Typst Universe sie zeigt.
+  toml: pkg.package + (
+    description: "Animierte HTML-Präsentationen aus einer einzigen Typst-Datei, und "
+      + "aus derselben Quelle ein Foliensatz und ein Handout als PDF. Typst setzt, der "
+      + "Browser bewegt: Magic Move, schrittweises Aufdecken, Folienübergänge, Medien "
+      + "und eine Sprecheransicht in derselben Datei.",
+  ),
   // Das Zeichen statt des Namens im Kopf. Als SVG: Typst setzt die Schrift
   // beim Ausgeben in Pfade um, es hängt also an keiner Schrift.
   logo: image("../assets/logo.svg", height: 1.7em, alt: "typstage"),

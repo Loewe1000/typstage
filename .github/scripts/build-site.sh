@@ -97,6 +97,18 @@ if [[ -f "$WURZEL/docs/manual-en.typ" ]]; then
   echo "  → Manual (en): en.html, typstage-en.pdf"
 fi
 
+# Ein Zeichen, das keine Schrift des Rechners kennt, setzt macOS aus „LastResort“:
+# ein Kästchen mit einem Code darin. Typst sagt dazu nichts. So stand „✕“ im PDF.
+if command -v pdffonts >/dev/null; then
+  for pdf in "$ZIEL/typstage.pdf" "$ZIEL/typstage-en.pdf"; do
+    [[ -f "$pdf" ]] || continue
+    if pdffonts "$pdf" | grep -q LastResort; then
+      echo "FEHLER: $(basename "$pdf") enthält ein Zeichen ohne Schrift (LastResort)" >&2
+      exit 1
+    fi
+  done
+fi
+
 # --- llms.txt ---------------------------------------------------------------
 # Aus den gebauten Seiten, nicht aus `docs/content.typ`: die Sprungmarken
 # vergibt schuldocs beim Setzen, und zweimal ausgerechnet driften sie auseinander.
@@ -151,10 +163,16 @@ done
 # Die Übersicht zweimal: die Decks selbst sind englisch und bleiben es -- sie
 # sind Vorträge, keine Oberfläche --, aber wer aus dem englischen Handbuch
 # kommt, soll nicht auf einer deutschen Seite landen.
+#
+# `whats-new` steht in der Übersicht vorn: Wer von der Projektseite kommt und
+# eine ältere Fassung kennt, sucht das zuerst. Der Rest bleibt nach dem Alphabet.
+reihe=()
+for n in "${namen[@]}"; do [[ "$n" == "whats-new" ]] && reihe+=("$n"); done
+for n in "${namen[@]}"; do [[ "$n" == "whats-new" ]] || reihe+=("$n"); done
 for sprache in de en; do
   ausgabe="$ZIEL/beispiele/index.html"
   [[ "$sprache" == "en" ]] && ausgabe="$ZIEL/beispiele/en.html"
-  BSP_PAKET="typstage" BSP_VERSION="$VERSION" BSP_NAMEN="${namen[*]}" \
+  BSP_PAKET="typstage" BSP_VERSION="$VERSION" BSP_NAMEN="${reihe[*]}" \
     BSP_SPRACHE="$sprache" \
     python3 "$AGGREGAT/.github/scripts/beispiele-index.py" "$ausgabe"
 done

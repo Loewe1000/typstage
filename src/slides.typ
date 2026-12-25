@@ -1,7 +1,9 @@
 // Slides, sections and what belongs to a single slide.
 
 #import "themes.typ": lesbar, theme-state
-#import "internal.typ": (clock-state, deck-info, html-output, note-state, notiz-pruefen,
+#import "annotations.typ": key-pruefen
+#import "notes.typ": loesung-merken, privat-pruefen
+#import "internal.typ": (clock-state, deck-info, ist-html, note-state,
                         im-dokument, papier-zahlen-hier,
                         uebergang-pruefen,
                         step-cursor, step-jetzt, transition-state)
@@ -21,7 +23,13 @@
 /// Only a regular slide inverts. A title slide and a section slide are whole
 /// pictures the theme draws itself, and three of the five bundled themes build
 /// them from colors an inversion would not reach; neither takes the argument.
-#let slide(title: none, note: none, transition: none, invert: false, ..rest) = {
+///
+/// `key: "third"` names the slide for good. What is written or drawn on it
+/// during a talk finds it by its title, or by this name where the title may
+/// still change or stands on several slides. In the heading notation a label
+/// does the same: `== Exercise <third>`.
+#let slide(title: none, note: none, transition: none, invert: false, key: none,
+           ..rest) = {
   // So that all three notations work: `slide[body]` (without a title),
   // `slide([title])[body]` and `slide(none)[body]`. A single piece is the
   // body, two are title and body.
@@ -31,8 +39,12 @@
   assert(rest.named().len() == 0,
          message: "typstage: slide() does not know "
                 + rest.named().keys().join(", ")
-                + ". It takes title, note, transition and invert.")
+                + ". It takes title, note, transition, invert and key.")
   let teile = rest.pos()
+  // Ein drittes Stück fiel sonst ohne ein Wort weg.
+  assert(teile.len() <= 2, message:
+    "typstage: slide() takes at most two pieces, the title and the body, not "
+    + str(teile.len()) + ". For columns put side-by-side() into the body.")
   let kopf = title
   let rumpf = []
   if teile.len() == 1 {
@@ -43,9 +55,9 @@
   }
   // Same rule as for `speaker-note`, because this is the other way of writing
   // the same thing. `none` stays legal: that is a slide without a note.
-  if note != none { notiz-pruefen(note) }
+  if note != none { privat-pruefen(note, "a speaker note") }
   (kind: "slide", title: kopf, note: note, transition: transition,
-   invert: invert, body: rumpf)
+   invert: invert, key: key-pruefen(key, "slide"), body: rumpf)
 }
 
 /// The same thing in the heading notation, written into the slide body.
@@ -163,12 +175,14 @@
 /// In the heading notation it comes from the heading; here it is written out.
 /// The five bundled themes draw a deeper section more quietly, and a theme of
 /// your own reads it from `s.depth`.
-#let section(title, depth: 1, transition: none) = {
+///
+/// `key` names the section slide for good, as in `slide`.
+#let section(title, depth: 1, transition: none, key: none) = {
   assert(type(depth) == int and depth >= 1, message:
     "typstage: section(depth: ..) is the heading level, an integer from 1 "
     + "upwards, not " + repr(depth))
   (kind: "section", title: title, depth: depth, note: none,
-   transition: transition, body: none)
+   transition: transition, key: key-pruefen(key, "section"), body: none)
 }
 
 /// The title slide.
@@ -286,7 +300,7 @@
   // number, and the cursor is read at that mark. The same forward reference as
   // "page 3 of 12", and read straight off the counter rather than passed
   // through a state, which would cost one layout run too many.
-  let gesamt = if not html-output.get() {
+  let gesamt = if not ist-html() {
     // Auf Papier aus dem Zustand: dort gibt es die Marke nicht, weil eine
     // Folie mehrere Seiten setzen kann. Beides, Zustand und Marke, aus dem
     // eigenen Dokument: in einem Bündel trägt jedes dieselben Foliennummern.
@@ -300,7 +314,7 @@
   stand.data + (step: (
     // Paged output has no current step. Every page shows the slide in its
     // final state, everything at once, so the step shown is the last one.
-    number: if html-output.get() { step-jetzt() } else { gesamt },
+    number: if ist-html() { step-jetzt() } else { gesamt },
     total: gesamt,
   ))
 }
@@ -484,12 +498,13 @@
     )[#entry.number.]
   } else if number == none { entry => [] }
   else { number }
+  let titel-text(entry) = text(
+    fill: if hebt and entry.when != "running" { blass(t.ink) } else { t.ink },
+    weight: if hebt and entry.when == "running" { "medium" } else { "regular" },
+  )[#entry.title]
   let title-render = if title == auto {
     (entry, destination) => link(destination)[
-      #text(fill: if hebt and entry.when != "running" { blass(t.ink) }
-                  else { t.ink },
-            weight: if hebt and entry.when == "running" { "medium" }
-                    else { "regular" })[#entry.title]
+      #titel-text(entry)
     ]
   } else { title }
   let gesetzt = roh => {
@@ -500,7 +515,19 @@
     // `im-dokument`).
     let destination = query(im-dokument(<typstage-slide-target>))
       .find(slide => slide.value == entry.target + 1)
-      .location()
+    // Ein PDF bis zur letzten gezeigten Folie: der Abschnitt gehört ins
+    // Verzeichnis, seine Folie ist nicht dabei. Die eigene Zeile verzichtet auf
+    // den Verweis, eine Funktion des Decks bekommt trotzdem einen Ort und kein
+    // `none`, denn `link(none)` bräche ab.
+    let title-render = title-render
+    if destination == none {
+      destination = query(im-dokument(<typstage-slide-target-dahinter>))
+        .find(slide => slide.value == entry.target + 1)
+      if destination != none and title == auto {
+        title-render = (entry, _) => titel-text(entry)
+      }
+    }
+    let destination = destination.location()
     if number == none {
       grid(
         columns: (1fr,),
@@ -572,13 +599,45 @@
 
 /// A note for the presenter view, which `n` opens in a second window.
 ///
-/// The note has to carry text: the presenter view transports it as a string,
-/// so a note made purely of layout would arrive nowhere. That is refused with
-/// a message rather than silently dropped.
+/// A note is content like any other: lists, formulas, tables, pictures and
+/// drawings. `/ 3: …` marks what belongs to step 3, and the speaker view puts
+/// it forward when that step is up; `/ Fast ones: …` sets the word in front.
+///
+/// ```typ
+/// #speaker-note[
+///   / 1: Question: "Which number is missing?"
+///   / 3:
+///     - Show: circle $+9$ and $-9$ in the same colour.
+///     - Mistake: $x^2 + 6x + 9$ becomes $(x + 9)^2$.
+///   #table(columns: 3, [$x$], [1], [2], [$y$], [3], [5])
+/// ]
+/// ```
+///
+/// What needs the slide has no place in it and stops with a message: footnotes,
+/// `bleed`, `fit`, and everything that appears on a step. A second note on the
+/// same slide replaces the first.
+///
+/// The HTML file carries the note as readable text in its source. To hand a
+/// deck out, build it with `--input typstage-audience=students`.
 #let speaker-note(body) = {
-  notiz-pruefen(body)
+  privat-pruefen(body, "a speaker note")
   note-state.update(body)
 }
+
+/// The solution to a slide, for the speaker only.
+///
+/// The speaker view shows it at the press of a button. It never reaches the
+/// stage, the overview or a PDF; the one exception is the handout built with
+/// `--input typstage-audience=teacher`.
+///
+/// It takes what a `speaker-note` takes, `/ 3: …` for a step included. Several
+/// on one slide stand below each other. The solution to a single field goes to
+/// the field instead: `textbox("ideas", solution: [..])`.
+///
+/// The HTML file carries it as readable text in its source, and hiding it from
+/// the class takes `--input typstage-audience=students`, which leaves notes
+/// and solutions out altogether.
+#let solution(body) = loesung-merken(body)
 
 /// Plans a class clock for this slide: how many minutes the work on it is
 /// meant to take.

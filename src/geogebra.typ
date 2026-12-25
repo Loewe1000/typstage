@@ -103,6 +103,8 @@
   // Absatz, der den Bau des Handbuchs mit "type string has no method `map`"
   // anhielt.
   font-size: 17,
+  // Eine eigene Kopie ist so abgelegt wie das Paket von GeoGebra, also
+  // `deployggb.js` und daneben `HTML5/5.0/web3d/`.
   codebase: "https://www.geogebra.org/apps/",
   width: 100%,
   // Measured against real decks: 8 calls out of 9 set about 330pt.
@@ -242,5 +244,5 @@
     name: value, to: to, duration: duration, easing: easing,
     ..if from != none { (from: from) },
   )), at: str(at))
-  bridge-job(who, ("set": ending), at: str(at + 1) + "-")
+  bridge-job(who, ("set": ending, nachher: true), at: str(at + 1) + "-")
 }

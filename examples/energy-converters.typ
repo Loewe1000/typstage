@@ -7,7 +7,7 @@
 // The drawing is in energy-converters/parts.typ, what makes it move in
 // energy-converters/motion.js.
 
-#import "@preview/typstage:0.5.1": *
+#import "@preview/typstage:0.6.0": *
 #import "energy-converters/devices.typ": device, still-of
 #import "energy-converters/chain.typ": chain, device-slide
 

@@ -1,6 +1,6 @@
 [package]
 name = "typstage"
-version = "0.5.1"
+version = "0.6.0"
 compiler = "0.15.0"
 entrypoint = "src/lib.typ"
 # Das Handle in spitzen Klammern, wie die Sammlung es vorsieht: "Each author can
@@ -58,3 +58,8 @@ exclude = ["app", "example.typ", "examples", "docs", ".github", ".gitignore",
            "assets/handout.png", "assets/slide.png", "assets/themes.png",
            "assets/logo.typ", "assets/logo.svg", "assets/logo.png",
            "assets/themes.typ"]
+
+# Der Name steht seit 0.1.0 in der Sammlung; der Pruefer hat ihn dort
+# ausdruecklich angenommen.
+[tool.package-check.lints]
+"manifest/package/name/typst" = { allow = true }

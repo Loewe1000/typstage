@@ -3,6 +3,9 @@ docs/build/
 
 # Gebaute Präsentationen aus example.typ
 *.html
+# Testseiten der App-Prüfung, keine gebauten Decks
+!app/pruefung/fremd.html
+!app/pruefung/bruecke.html
 *.pdf
 
 .DS_Store

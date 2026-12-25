@@ -36,6 +36,8 @@
 //  11. Ohne Plan gilt dasselbe: wer um 09:00 mitten im Video wegblättert und
 //      um 09:01 zurückkommt, sieht es von vorn -- so, wie die Folie und das
 //      Handbuch es sagen („at any other time it plays from the start").
+//  12. Ein Video mit Ton, dessen Start der Browser nach dem Laden ablehnt,
+//      läuft mit dem nächsten Tastendruck an.
 //
 // NICHT geprüft, und zwar wissentlich -- zwei Stellen, die ein Browserlauf
 // nicht erreicht:
@@ -67,7 +69,7 @@ const CHROME = arg("--browser",
 // dahinter" weit auseinanderliegen, klein genug für einen Prüflauf.
 const SEKUNDEN = 60;
 
-const DECK = `#import "@preview/typstage:0.5.1": *
+const DECK = `#import "@preview/typstage:0.6.0": *
 #show: presentation.with(
   theme: themes.lesson, title: [Frist],
   room: (bell: "08:15"),
@@ -88,6 +90,14 @@ Ein Satz.
 #video("probe.mp4", width: 100%, height: 200pt, ends-at: "08:15", at: "2-")
 `;
 
+const TON = `#import "@preview/typstage:0.6.0": *
+#show: presentation.with()
+== Leer
+== Ton
+#video("ton.mp4", height: 200pt, muted: false, loop: true)
+#anim[a] #anim[b]
+`;
+
 // 8:15 an einem Tag ohne Zeitumstellung, als Zeitstempel der Ortszeit.
 function um(stunde, minute, sekunde) {
   const d = new Date(2026, 5, 15, stunde, minute, sekunde || 0, 0);
@@ -98,6 +108,14 @@ function bauen(paket, ordner) {
   execFileSync("ffmpeg", ["-y", "-f", "lavfi", "-i",
     `testsrc=size=320x180:rate=15:duration=${SEKUNDEN}`,
     "-pix_fmt", "yuv420p", path.join(ordner, "probe.mp4")],
+    { stdio: ["ignore", "ignore", "pipe"] });
+  execFileSync("ffmpeg", ["-y", "-f", "lavfi", "-i", "testsrc=size=320x180:rate=15:duration=5",
+    "-f", "lavfi", "-i", "sine=duration=5", "-pix_fmt", "yuv420p", path.join(ordner, "ton.mp4")],
+    { stdio: ["ignore", "ignore", "pipe"] });
+  fs.writeFileSync(path.join(ordner, "ton.typ"), TON);
+  execFileSync("typst", ["compile", "--format", "html", "--features", "html",
+    "--package-path", paket, "--root", ordner,
+    path.join(ordner, "ton.typ"), path.join(ordner, "ton.html")],
     { stdio: ["ignore", "ignore", "pipe"] });
   fs.writeFileSync(path.join(ordner, "frist.typ"), DECK);
   execFileSync("typst", ["compile", "--format", "html", "--features", "html",
@@ -111,7 +129,7 @@ function bauen(paket, ordner) {
   const paket = fs.mkdtempSync(path.join(os.tmpdir(), "typstage-frist-pkg-"));
   for (const raum of ["schule", "preview"]) {
     fs.mkdirSync(path.join(paket, raum, "typstage"), { recursive: true });
-    fs.symlinkSync(WURZEL, path.join(paket, raum, "typstage", "0.5.1"));
+    fs.symlinkSync(WURZEL, path.join(paket, raum, "typstage", "0.6.0"));
   }
   const ordner = fs.mkdtempSync(path.join(os.tmpdir(), "typstage-frist-"));
   let deck;
@@ -146,6 +164,18 @@ function bauen(paket, ordner) {
     return JSON.parse(await b.ev(`JSON.stringify(typstage.pruef.video())`));
   };
   const nah = (a, b2, eps) => a != null && Math.abs(a - b2) <= (eps || 1.2);
+
+  // ── 12: der abgelehnte Start ────────────────────────────────────────────
+  // Zuerst, denn ein einziger Tastendruck vorher erlaubte dem Browser den Ton.
+  await b.navigiere("file://" + path.join(ordner, "ton.html") + "#slide-2");
+  await schlaf(2000);
+  const steht = `document.querySelector("#ts-stage video").paused`;
+  if (!await b.ev(steht)) {
+    klagen.push("12. der Browser lehnt den Ton nach dem Laden nicht ab, der Punkt misst nichts");
+  }
+  await b.taste("ArrowRight");
+  await schlaf(600);
+  if (await b.ev(steht)) klagen.push("12. nach dem Tastendruck steht das Video mit Ton immer noch");
 
   await b.navigiere("file://" + deck);
   await schlaf(2500);
@@ -233,6 +263,27 @@ function bauen(paket, ordner) {
       klagen.push("5. nach dem Verdunkeln stand das Video bei " + v[0].stand
                   + " statt bei rund " + (SEKUNDEN - 30)
                   + " (vorher " + vorSchwarz + ") -- es wurde fortgesetzt statt neu gestellt");
+    }
+    // Und eines, zu dem erst im Dunkeln geblättert wird: es wartet, bis es
+    // hell ist, und wird dann gestellt. Vorher lief es mit Ton im Schwarzen an.
+    const lage5 = async () => JSON.parse(await b.ev(`JSON.stringify((function(){
+      var v = typstage.slides[1].querySelector("video");
+      return { pausiert: v.paused, stand: v.currentTime };
+    })())`));
+    await pult.ev(`typstage.goto(0, true)`);
+    await schlaf(400);
+    await pult.taste("b");
+    await schlaf(400);
+    await b.ev(`typstage.pruef.wanduhr(${um(8, 14, 20)})`);
+    await pult.ev(`typstage.goto(${ersterSchritt(1)}, true)`);
+    await schlaf(900);
+    if (!(await lage5()).pausiert) klagen.push("5. im Dunkeln aufgeschlagen lief das Fristvideo an");
+    await pult.taste("b");
+    await schlaf(900);
+    const hell = await lage5();
+    if (hell.pausiert || !nah(hell.stand, SEKUNDEN - 40, 2)) {
+      klagen.push("5. im Dunkeln aufgeschlagen, dann hell: Stand " + hell.stand
+                  + (hell.pausiert ? ", angehalten" : "") + " statt laufend bei rund " + (SEKUNDEN - 40));
     }
     await pult.ende();
   }

@@ -97,8 +97,10 @@ async function zweiFenster(datei, saalB, saalH, pultB, pultH) {
 
 const buehne = async (w) => JSON.parse(await w.ev(BUEHNE));
 const lies = async (w) => JSON.parse(await w.ev(PUNKT));
+// Der Stift ist ein Schalter: gewählt schreibt er, sonst zeigt man.
 const werkzeug = (w, n) => w.ev(
-  "document.querySelector('.ts-sp-wz[data-wz=\"" + n + "\"]').click()");
+  "(function (n) { var k = document.querySelector('.ts-sp-fk[data-k=stift]');"
+  + " if ((k.getAttribute('aria-pressed') === 'true') !== (n === 'stift')) k.click(); })('" + n + "')");
 
 // Gruen ist nur, wer bis zum Urteil kommt. Endet node, weil nichts mehr zu
 // tun ist -- etwa weil der Browser mitten im Lauf starb und eine Zusage nie

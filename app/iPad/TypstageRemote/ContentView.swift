@@ -25,6 +25,7 @@ enum Lage: Equatable {
 struct PultScreen: View {
     @Environment(PairingStore.self) private var store
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.isSceneCaptured) private var gespiegelt
     @State private var web = WebController()
     @State private var lage: Lage = .suche
     @State private var suchlauf = 0
@@ -61,6 +62,7 @@ struct PultScreen: View {
             UIApplication.shared.isIdleTimerDisabled = (p == .active)
             if p == .active, !web.verbunden { neuVerbinden() }
         }
+        .onChange(of: gespiegelt, initial: true) { _, an in web.gespiegelt = an }
         .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
     }
@@ -69,7 +71,8 @@ struct PultScreen: View {
 
     /// Mac suchen und das Pult laden. Ohne offene Präsentation wird gewartet.
     private func verbinden() async {
-        if lage != .geladen { lage = .suche }
+        // Ein Pult, das schon dasteht, bleibt stehen: Darauf wird weitergeschrieben.
+        if lage != .geladen, !web.istPult { lage = .suche }
         var runde = 0
         while !Task.isCancelled {
             // Die Suche im Netz dauert: erst melden, was sofort antwortet, dann ab und
@@ -78,7 +81,7 @@ struct PultScreen: View {
             runde += 1
             guard !Task.isCancelled else { return }
             guard let info = gefunden else {
-                lage = .unerreichbar
+                if !web.istPult { lage = .unerreichbar }
                 try? await Task.sleep(for: .seconds(4))
                 continue
             }
@@ -87,7 +90,15 @@ struct PultScreen: View {
                 try? await Task.sleep(for: .seconds(2))
                 continue
             }
-            if let u = store.aktiv?.entryURL {
+            if let u = store.aktiv?.entryURL, web.istPult, web.geladeneURL?.path == u.path {
+                // Dasselbe Pult: Es verbindet sich selbst und reicht nach, was der Mac nicht
+                // hat. Neu geladen wird erst, wenn das nicht gelingt.
+                lage = .geladen
+                web.wecke(u, leitung: info.ws)
+                let bis = Date().addingTimeInterval(10)
+                while !web.verbunden, Date() < bis, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(300)) }
+                if !web.verbunden, !Task.isCancelled { web.laden(u); geladenSeit = Date() }
+            } else if let u = store.aktiv?.entryURL {
                 // Gleiche Adresse und Seite verbunden: nichts neu laden (Tinte, Notizen bleiben).
                 if !(web.verbunden && web.geladeneURL == u) { web.laden(u); geladenSeit = Date() }
             }

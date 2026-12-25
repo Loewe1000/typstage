@@ -17,7 +17,7 @@
 // hinzufügt, schreibt hin, was am Deck kaputtgehen muss, damit der Lauf es
 // meldet. Wer etwas wegnimmt, nimmt eine Prüfung weg.
 
-#import "@preview/typstage:0.5.1": *
+#import "@preview/typstage:0.6.0": *
 
 #show: presentation.with(
   title: [Prüfdeck],

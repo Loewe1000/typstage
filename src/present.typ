@@ -3,14 +3,24 @@
 #import "config.typ": *
 #import "internal.typ": *
 #import "slides.typ": *
+#import "annotations.typ": *
+#import "notes.typ": (audience, audience-pruefen, bruecken-auftraege, folien-schritte, mit-privatem,
+                     schritte-pruefen, solution-state, vorlagen)
 #import "theme.typ": (auf-leinwand, fortschritt-stil, handout-body, kopf-ebene,
                      leinwand-mass, slide-body, mit-leinwand, slide-chrome)
-#import "themes.typ": mit-palette, theme-state
+#import "themes.typ": font-args, mit-palette, theme-state
 #import "looks.typ": class-accent, themes
 #import "palettes.typ": palette-pruefen
 #import "render.typ": *
 #import "elements.typ": anim, pause
 #import "richtung.typ": von-rechts
+#import "textbox.typ": md-satz
+#import "collect.typ": rest-sammlungen, sammlung-bericht
+#import "surface.typ": (flaechen-benennen, flaechen-bericht, flaechen-buch,
+                        flaechen-loesungen, flaechen-ort, flaechen-zuruecksetzen,
+                        sammlung-buch, tafel-gruende,
+                        tafel-raster, tafeln-zu)
+#import "gap.typ": luecken-loesen
 
 /// Flatten a body into content pieces and pause markers.
 ///
@@ -177,7 +187,10 @@
       run = ()
     }
     if c.func() == heading {
-      out.push((kind: "heading", depth: ueberschrift-tiefe(c), body: c.body))
+      // Das Label reist mit, es wird zum Schlüssel der Folie. Hier steht noch
+      // das Element der Überschrift; danach gibt es nur ihren Rumpf.
+      out.push((kind: "heading", depth: ueberschrift-tiefe(c), body: c.body,
+                key: c.at("label", default: none)))
     } else if f == "styled" and c.has("child") {
       let maker = c.func()
       let inner = c.styles
@@ -192,6 +205,44 @@
     out.push((kind: "content", body: wrap(run.join()), still: stiller-lauf(run)))
   }
   out
+}
+
+/// Bricht ab, wo ein Wert des Pakets als Text auf die Folie geriete.
+///
+/// `slide(..)` und `collection(..)` geben ein Wörterbuch zurück, und mitten im
+/// Text druckt Typst davon den Aufbau: Bei `#slide(note: [..])[..]` in einem
+/// Deck aus `==`-Überschriften fehlte die Folie, und auf der davor stand die
+/// Notiz für die Klasse zu lesen.
+#let wert-statt-inhalt(body, titel) = {
+  let muster = regex("^\\(\\s*kind: \"(slide|section|title|ts-collection|ts-number-field)\"")
+  let art(c) = {
+    if type(c) != content { return none }
+    if c.func() == raw {
+      let m = if c.at("lang", default: none) == "typc" { c.text.match(muster) }
+      return if m != none { m.captures.first() }
+    }
+    if c.has("children") { return c.children.map(art).find(a => a != none) }
+    for k in ("child", "body") {
+      if c.has(k) { return art(c.at(k)) }
+    }
+  }
+  let a = art(body)
+  if a == none { return }
+  let wo = plain-text(titel).trim()
+  let wo = if wo != "" { " (the slide \"" + wo + "\")" }
+  let folie = (slide: "slide", section: "section", title: "title-slide")
+  assert(a not in folie, message:
+    "typstage: " + folie.at(a, default: "") + "() stands in the text of a slide" + wo + " and would be "
+    + "printed there as code, its note included. In a deck with headings write "
+    + (if a == "section" { "`= Title`" } else { "`== Title`" })
+    + " and #speaker-note, #invert or #transition below it. "
+    + "Or hand every slide of the deck to presentation(..) as slide().")
+  let name = if a == "ts-collection" { "collection" } else { "number-field" }
+  panic("typstage: " + name + "() describes values and prints nothing by itself" + wo + ". "
+    + if a == "ts-collection" {
+      ("Keep it with `#let dice = collection(..)` and hand `dice` to data-table, "
+        + "bar-chart or scatter-chart.")
+    } else { "It goes into collection(fields: ..)." })
 }
 
 /// Turn the tokens of a body into the deck's list of slides.
@@ -222,13 +273,14 @@
   // nothing.
   let mit-ueberschrift = marken.any(t => t.kind == "heading")
   for tok in marken {
+    wert-statt-inhalt(tok.body, if open != none { open.title })
     if tok.kind == "heading" {
       if open != none { out.push(open); open = none }
       if tok.depth < slide-level {
-        out.push(section(tok.body, depth: tok.depth))
+        out.push(section(tok.body, depth: tok.depth) + (key: tok.key))
         davor = tok.body
       } else {
-        open = (kind: "slide", title: tok.body, note: none,
+        open = (kind: "slide", key: tok.key, title: tok.body, note: none,
                 transition: none, body: [])
       }
     } else if open != none {
@@ -545,18 +597,15 @@
 /// ))
 /// ```
 ///
-/// A tile that is switched off takes its keys with it: with `clock: false`,
-/// `t` and `⇧t` do nothing and no longer stand in the key bar. A view that
-/// advertises a key which does nothing is worse than one that is missing it.
-/// `tools: false` removes the drawing bar the same way.
-/// `shortcuts: false` starts with the keyboard bar hidden. `h` or its `?`
-/// button toggles it during a talk, and the browser remembers the choice.
+/// What is switched off takes its keys with it: with `clock: false`, `t` and
+/// `⇧T` do nothing. `tools: false` removes pen, eraser and colours the same way;
+/// the bar with Back, Black, More and Next stays.
+/// `?` shows all keys. `shortcuts: true` keeps them in a bar at the bottom as well.
 /// Media controls show play/pause and a timeline. `k` toggles playback,
 /// `j`/`l` seek ten seconds; `Shift+L` switches the presenter's light theme.
 ///
 /// Those three say what the view *has*. What of it is *visible* is a second
-/// layer, chosen in the view itself (`,` or the gear button opens a small
-/// sheet) and stored by the browser for every local deck. `preset` and
+/// layer, chosen in the view itself ("More", then "View") and stored by the browser for every local deck. `preset` and
 /// `modules` give that choice its starting value:
 ///
 /// ```typ
@@ -567,9 +616,10 @@
 /// ```
 ///
 /// The modules are `next`, `notes`, `elapsed`, `progress`, `target`, `clock`,
-/// `tools` and `media`; the running slide is always there. `"full"` shows
-/// everything and is the default, `"lesson"` keeps next step, notes, class
-/// clock, drawing bar and media, `"minimal"` next step and notes. A hidden
+/// `tools`, `media`, `solution` and `values`; the running slide is always there. `"full"`
+/// shows everything and is the default, `"lesson"` keeps next step, notes, solution,
+/// values, class clock, pen and media, `"minimal"` next step, notes, solution and values.
+/// A hidden
 /// module keeps its keys, unlike one switched off above. What the speaker
 /// has chosen and the browser has stored wins over both, field by field;
 /// `#speaker&reset` on the address forgets it. A module in `modules` that the
@@ -680,6 +730,27 @@
 /// every frame on its own looks right, and only paging through shows the
 /// drawing travelling. Only the browser branch measures. On paper a scene is
 /// one still image, and a still image does not travel.
+///
+/// `annotations` is what a class wrote and drew during the talk, for the PDF of
+/// that lesson: the document the speaker view saves, as a dictionary, as bytes,
+/// as `path("7a.json")`, or as a function `p => json(p)`. It is usually handed
+/// in from outside, and then the deck needs no change at all:
+///
+/// ```sh
+/// typst compile deck.typ "7a.pdf" \
+///   --input typstage-annotations="$(cat 7a.json)"
+/// ```
+///
+/// `--input typstage-annotations=7a.json` with a file name instead of its
+/// contents needs `annotations: p => json(p)` in the deck, for a package cannot
+/// open a file by its name. The input goes before the argument, and a function
+/// without the input means no annotations.
+///
+/// The PDF ends with the last slide the class saw;
+/// `--input typstage-annotations-until=all` sets every slide. The page numbers
+/// stay those of the whole deck. Strokes and texts that belong to no slide or
+/// box of the deck any more stand on pages of their own at the end. The HTML
+/// ignores annotations, and without them every output is what it always was.
 #let presentation(
   ..slides,
   title: none,
@@ -708,6 +779,7 @@
   section-numbering: none,
   section-back: auto,
   pages: "slide",
+  annotations: none,
 ) = {
   // `..slides` would otherwise swallow any named argument without a word:
   // `presentation(pallete: palettes.dark)` did nothing and said nothing. The
@@ -718,7 +790,8 @@
     + ". It takes title, subtitle, author, date, assets, theme, class, accent, palette, "
     + "transition, transition-duration, duration, speaker-view, room, style, "
     + "width, height, margin, handout, overflow, drift, slide-level, "
-    + "section-numbering, section-back and pages.")
+    + "section-numbering, section-back, pages and annotations.")
+  let bis-wohin = annotations-pruefen(annotations)
   assert(pages in ("slide", "step"), message:
     "typstage: pages is \"slide\" -- one page per slide, every tracked "
     + "element in its final state -- or \"step\": one page per step, so the "
@@ -751,6 +824,7 @@
     + "function taking one dictionary -- location, word, contents, section "
     + "-- and returning content, or none to leave this one out. Not "
     + rueck-repr)
+  audience-pruefen()
   assert(overflow in ("none", "error", "record"), message:
     "typstage: overflow is \"none\" (the default), \"error\" or \"record\", "
     + "not " + repr(overflow))
@@ -830,7 +904,7 @@
   // `data-modul` und in `typstage.pult` -- englisch, weil sie oeffentlich
   // sind. `slide` fehlt: die laufende Folie ist immer da.
   let pult-module = ("next", "notes", "elapsed", "progress", "target",
-                     "clock", "tools", "media")
+                     "clock", "tools", "media", "solution", "values")
   let pult-module-liste = pult-module.map(m => "\"" + m + "\"").join(", ",
     last: " and ")
   assert(type(speaker-view) == dictionary, message:
@@ -853,8 +927,9 @@
     let p = speaker-view.preset
     assert(type(p) == str and p in pult-voreinstellungen, message:
       "typstage: speaker-view.preset is one of \"full\" (everything), "
-      + "\"lesson\" (next step, notes, class clock, drawing bar, media) or "
-      + "\"minimal\" (next step and notes), written as a string. Not "
+      + "\"lesson\" (next step, notes, class clock, drawing bar, media, "
+      + "solution, values) or \"minimal\" (next step, notes, solution, "
+      + "values), written as a string. Not "
       + repr(p))
   }
   if "modules" in speaker-view {
@@ -988,10 +1063,14 @@
     }
     if "step" in uhr {
       let s = uhr.step
-      assert(type(s) == int or type(s) == duration, message:
+      assert(type(s) == int or type(s) == std.duration, message:
         "typstage: room.clock.step is a number of seconds or a duration, not "
         + repr(s) + ". Write 5 or duration(seconds: 5).")
-      let sek = if type(s) == duration { s.seconds() } else { s }
+      // `std.`, hier und bei `clockStep` unten: `duration` ist in dieser
+      // Funktion die geplante Länge des Vortrags, eine Zahl.
+      let sek = if type(s) == std.duration { s.seconds() } else { s }
+      // `seconds()` gibt eine Kommazahl, auch für ganze Sekunden.
+      if type(sek) == float and calc.fract(sek) == 0 { sek = int(sek) }
       // Der Schritt muss 60 teilen. Sonst stimmt die Zahl schon im Augenblick
       // des Starts nicht: eine `class-clock(1)` staende bei einem Schritt von
       // 7 Sekunden sofort auf 00:56, und das liest sich wie ein Fehler der Uhr
@@ -1172,6 +1251,7 @@
          body: apply-pauses(s.body))
   })
   let total = all.filter(s => s.kind == "slide").len()
+  let schluessel = folien-schluessel(all)
 
   // ── The structure above the slides ──────────────────────────────────────
   //
@@ -1279,13 +1359,13 @@
         if j >= i { break }
         if t.kind == "slide" { n += 1 }
       }
-      let tieferK = k
+      let tiefer-k = k
       for (j, t) in all.enumerate() {
         if j <= i { continue }
         // Ein Abschnitt derselben oder einer flacheren Tiefe beendet den Lauf.
         if t.kind == "section" {
-          tieferK += 1
-          if abschnitte.at(tieferK).depth <= tiefe { break }
+          tiefer-k += 1
+          if abschnitte.at(tiefer-k).depth <= tiefe { break }
           continue
         }
         if t.kind == "slide" {
@@ -1385,6 +1465,8 @@
     }
     facts.push((
       nr: i + 1,
+      schluessel: schluessel.at(i),
+      breite: geo.width - margins(geo).left - margins(geo).right,
       data: daten + (
         slide: (number: gezaehlt, total: total, numbered: s.kind == "slide"),
         // The section stays what it always was: the level directly above the
@@ -1423,12 +1505,54 @@
   // lesen.
   let deck-ende = deck-info.update(
     x => if x == none { none } else { (..x, nach-deck: true) })
+
+  // Die Ergänzungen einer Klasse, für die beiden Zweige auf Papier. Eine
+  // Funktion, weil erst der Zweig sagt, dass es Papier ist: die HTML liest sie
+  // nie, sonst trüge jede Klasse die Striche der letzten.
+  //
+  // `total` und `facts` stehen da schon. Ein PDF bis Folie 8 von 30 trägt
+  // darum "8 / 30", und das Verzeichnis nennt auch, was noch kommt.
+  let papier-zusatz() = {
+    let erg = ergaenzungen-lesen(annotations)
+    let bis = bis-folie(erg, schluessel, bis-wohin)
+    (
+      bis: bis,
+      klasse: erg != none,
+      stand: ergaenzung-stand.update(if erg != none { ergaenzung-stand-von(erg) }),
+      darauf: i => striche-auf(erg, schluessel.at(i), geo, grund: thema(all.at(i)).paper),
+      tafeln: i => tafeln-zu(erg, schluessel.at(i),
+        if all.at(i).kind == "slide" { facts.at(i).data.slide.number }, geo, thema-hell, style),
+      // Nur wenn etwas fehlt oder übrig ist, kommt etwas hinter die Folien.
+      dahinter: if bis < all.len() {
+        folien-dahinter(all, bis, geo, style, thema, i => {
+          slide-counter.step()
+          deck-info.update(facts.at(i))
+          if wechselt { theme-state.update(thema(all.at(i))) }
+          step-cursor.update(0)
+          cue-basis.update(_ => (:))
+          szene-gruppen.update(_ => (:))
+          stagger-gruppen.update(_ => (:))
+          step-here.update(())
+          sprite-number.update(none)
+          flaechen-zuruecksetzen(facts.at(i))
+        })
+      },
+      rest: if erg != none {
+        () => (bilder: rest-bilder(erg, schluessel, geo, thema-hell,
+                 tafel: (_, e) => style(tafel-raster(e.at("grund", default: "leer"), geo, thema-hell))),
+               texte: rest-texte(erg, geo, thema-hell, (quelle, breite) =>
+                 md-satz(quelle, breite: breite, groesse: text.size),
+                 tabellen: rest-sammlungen(erg)))
+      },
+    )
+  }
   context if target() != "html" and handout != false {
     let per = if handout == true { 2 } else { handout }
     assert(type(per) == int and per >= 1 and per <= 6,
            message: "typstage: handout takes true or 1 to 6 slides per page")
     theme-state.update(thema-hell)
     html-output.update(false)
+    set repeat(gap: marke-papier)
     zaehler-je-dokument()
     papier-modus.update(pages)
     drift-modus.update(drift)
@@ -1450,12 +1574,26 @@
     // Kamerafahrt, er setzt keinen Schritt; hingeschrieben wird es dort also
     // über `bundle()`. Weiter misst im Bündel die HTML, sofern es eine hat.
     let ueberlauf-handzettel = if pages == "step" { "none" } else { overflow }
-    handout-body(all, facts, style, geo, thema-hell, per,
+    let zusatz = papier-zusatz()
+    zusatz.stand
+    flaechen-buch.update(_ => (:))
+    sammlung-buch.update(_ => (:))
+    luecken-loesen.update(audience == "teacher" and not zusatz.klasse)
+    handout-body(all.slice(0, zusatz.bis), facts, style, geo, thema-hell, per,
                  thema: if wechselt { thema } else { none },
-                 overflow: ueberlauf-handzettel)
+                 overflow: ueberlauf-handzettel, darauf: zusatz.darauf,
+                 tafeln: zusatz.tafeln,
+                 dahinter: zusatz.dahinter, rest: zusatz.rest,
+                 // Nie auf ein Blatt, das zeigt, was eine Klasse geschrieben
+                 // hat: Das geht an die Klasse zurück. Notizen stehen dort nur,
+                 // wer die Fassung der Lehrkraft ausdrücklich verlangt.
+                 loesungen: audience == "teacher" and not zusatz.klasse,
+                 notizen: audience == "teacher" or not zusatz.klasse)
     ueberlauf-bericht(ueberlauf-handzettel)
     cue-luecken-bericht()
     drift-bericht(drift)
+    flaechen-bericht()
+    sammlung-bericht()
     deck-ende
   } else if target() != "html" {
     // `flipped: false` ausdrücklich. Ein `#set page(flipped: true)` vor
@@ -1472,6 +1610,7 @@
     // stayed in `hide()` and was missing from the PDF. Measured on a bundle
     // with an `anim` and an `alternatives`, and the same for the handout above.
     html-output.update(false)
+    set repeat(gap: marke-papier)
     zaehler-je-dokument()
     papier-modus.update(pages)
     drift-modus.update(drift)
@@ -1552,6 +1691,11 @@
     //
     // `papier-zahlen` bleibt, `info()` liest es auf Papier. Der Handzettel hat
     // diese Schleife nicht und deshalb auch keine Marke.
+    let zusatz = papier-zusatz()
+    zusatz.stand
+    flaechen-buch.update(_ => (:))
+    sammlung-buch.update(_ => (:))
+    luecken-loesen.update(false)
     context {
       let zahlen = (:)
       for m in query(std.selector(<typstage-papier-ende>).after(here())) {
@@ -1564,7 +1708,7 @@
       }
 
       let seiten = ()
-      for (i, s) in all.enumerate() {
+      for (i, s) in all.slice(0, zusatz.bis).enumerate() {
         let nr = facts.at(i).nr
         // Eine Folie, eine Seite: gesetzt wird der *letzte* Schritt, und das
         // ist genau der Endzustand, den das Handbuch verspricht -- eine
@@ -1634,8 +1778,13 @@
                  // mehrere Seiten, und ohne den Rücksetzer stiegen ihre Marken
                  // von Seite zu Seite weiter.
                  + counter(footnote).update(0)
+                 // Lücken und Flächen ebenso, je Seite: Ihr Name ohne Angabe
+                 // ist ihre Nummer auf der Folie, und die ist auf jeder
+                 // Schrittseite dieselbe.
+                 + flaechen-zuruecksetzen(facts.at(i))
                  + (if wechselt { theme-state.update(thema(s)) } else { none })
                  + mit-leinwand(s, style, geo, thema(s), fuer-papier: true,
+                              darauf: (zusatz.darauf)(i),
                               overflow: ueberlauf-papier,
                               schritt: k, nr: nr,
                               // Abschnitte auf ihrer Ebene, Folien eine
@@ -1653,8 +1802,23 @@
                  // Vorschub des Zeigers, und nur auf der ersten Seite.
                  + (if j == 0 { [#metadata(nr)<typstage-papier-ende>] }))
         }
+        // Die Tafeln zu dieser Folie, einmal, hinter ihrer letzten Seite.
+        seiten += (zusatz.tafeln)(i)
       }
       seiten.join(pagebreak(weak: true))
+    }
+    zusatz.dahinter
+    if zusatz.rest != none {
+      context {
+        let (bilder, texte) = (zusatz.rest)()
+        for b in bilder { pagebreak(weak: true); b }
+        if texte != none {
+          // Mit Rand und in den Fluss: ein Text kann über mehrere Seiten gehen.
+          let m = margins(geo)
+          page(margin: (x: calc.max(m.left, m.right), y: calc.max(m.top, m.bottom)),
+               fill: thema-hell.paper, texte)
+        }
+      }
     }
     ueberlauf-bericht(ueberlauf-papier)
     // Nicht unter `pages: "step"`. Dort setzt dieselbe Folie eine Seite je
@@ -1677,9 +1841,15 @@
     // Papierfassung, die beide weiter pruefen.
     if pages != "step" { cue-luecken-bericht() }
     drift-bericht(drift)
+    flaechen-bericht()
+    sammlung-bericht()
     deck-ende
   } else {
     html-output.update(true)
+    set repeat(gap: marke-html)
+    ergaenzung-stand.update(none)
+    flaechen-buch.update(_ => (:))
+    sammlung-buch.update(_ => (:))
     zaehler-je-dokument()
     drift-modus.update(drift)
     theme-state.update(thema-hell)
@@ -1767,6 +1937,8 @@
         bridge-jobs.update(())
         kamera-liste.update(())
         note-state.update(s.note)
+        solution-state.update(())
+        flaechen-ort(hier)
         clock-state.update(none)
         transition-state.update(s.at("transition", default: none))
         // Only a deck that inverts somewhere writes this per slide. A `card`
@@ -1787,8 +1959,13 @@
         let name = if s.at("title", default: none) != none {
           plain-text(s.title).trim()
         } else { "" }
-        html.elem("section", attrs: (class: "ts-slide")
-                    + (if name != "" { (data-titel: name) } else { (:) }), {
+        html.elem("section", attrs: (class: "ts-slide",
+                                     data-schluessel: hier.schluessel)
+                    + (if name != "" { (data-titel: name) } else { (:) })
+                    // Nur wo die Folie auf anderem Papier steht als das Deck.
+                    + (if thema(s).paper != thema-hell.paper {
+                         ("data-papier": rgb(thema(s).paper).to-hex())
+                       } else { (:) }), {
           // Das Maß der Leinwand wird hier genommen und nicht erst im
           // Rahmen: Zwei hängen daran -- die Folie selbst und, wenn sie
           // gewachsen ist, die Kopfschicht darüber. Zweimal messen kostete
@@ -1832,8 +2009,14 @@
           }
           context {
             let tr = transition-state.get()
-            let note = plain-text(note-state.get()).trim()
+            // Der Klartext bleibt neben dem Inhalt (`vorlagen` unten) bestehen:
+            // die Blase der Taste `s` liest ihn, und ein Pult, das den Inhalt
+            // nicht kennt.
+            let note = if mit-privatem { 
+              plain-text(note-state.get()).replace(regex("\n{3,}"), "\n\n").trim()
+            } else { "" }
             let geplante-uhr = clock-state.get()
+            let elemente = flaechen-benennen(sprites.get(), hier.schluessel)
             html.elem("div", attrs: (class: "ts-ov")
               + (if tr != none {
                    ("data-transition": if type(tr) == str { tr } else { json.encode(tr) })
@@ -1844,7 +2027,7 @@
               // `ov`: der Ort dieser Schicht ist das Ende des Hintergrunds, an
               // dem die Sprites ihre Zähler ausrichten. `std.here()`, weil
               // `here` oben die Nummer der Folie ist.
-              sprites.get().enumerate()
+              elemente.enumerate()
                 .map(((i, sp)) => sprite-markup(sp, i + 1, style,
                                                 ov: std.here())).join()
               // Direkt hinter der Sprite-Schleife und aus derselben Abfrage,
@@ -1855,6 +2038,19 @@
               + (if s.kind != "title" and s.kind != "section" {
                   notiz-sprites(hier.nr, thema(s), geo)
                 } else { [] }))
+            // Hinter der Überlagerung: Was hierin gesetzt wird, kommt für die
+            // Lesungen der Folie davor zu spät und kann sie nicht ändern.
+            let notiz = note-state.get()
+            let loesungen = solution-state.get() + flaechen-loesungen(elemente)
+            vorlagen(notiz, loesungen)
+            if notiz != none or loesungen.len() > 0 {
+              // Ein eigener `context`: Im ersten Durchlauf ist die Schrittzahl noch 1 und die
+              // Prüfung schlägt an. Hier unten stünde dann die ganze Folie leer da, und das
+              // Deck brauchte einen Durchlauf mehr, als es gibt.
+              context schritte-pruefen(
+                ((notiz, "a speaker note"),) + loesungen.map(l => (l.body, "a solution")),
+                folien-schritte(hier.nr), wo(i))
+            }
             // For the check at the end of the document, note which morphs
             // sit on this slide and whether they stand from step one.
             // Evaluate first, then record: inside the update function
@@ -1913,7 +2109,7 @@
               .map(sp => (slide: hier.nr, nummer: here, bis: max-step(sp.at)))
             dim-index.update(a => a + meine-dims)
             html.elem("script", attrs: (class: "ts-bridge", type: "application/json"),
-                      json.encode(bridge-jobs.get()))
+                      json.encode(bruecken-auftraege()))
             // Die Fahrten dieser Folie. Ein eigenes Skript und nicht das der
             // Bruecke daneben: eine Kamerafahrt geht keine Bruecke.
             //
@@ -1969,10 +2165,26 @@
         }
       }
       html.elem("div", attrs: (id: "ts-fly"), [])
+      // Die Tafel, leer, und die Raster, aus denen die Laufzeit eines hineinlegt:
+      // einmal je Deck, auf dem Papier der Inhaltsfolien. Ohne Zeichenwerkzeuge
+      // gibt es keine Tafel.
+      if speaker-view.at("tools", default: true) {
+        html.elem("div", attrs: (id: "ts-tafel", "data-papier": rgb(thema-hell.paper).to-hex()), [])
+        for g in tafel-gruende {
+          html.elem("template", attrs: (class: "ts-tafel-grund", "data-grund": g),
+            html.frame(block(..nackt, width: geo.width, height: geo.height, {
+              set text(..font-args(thema-hell.font), size: thema-hell.size * geo.scale)
+              style(context tafel-raster(g, geo, thema-hell))
+            })))
+        }
+      }
       // The ink layer, empty. Like the chrome layer it sits above the stage
       // and does not travel along on a slide change: what gets drawn on the
       // slide does not belong to the slide. It is filled at runtime, from
       // the speaker view.
+      // Darunter der Textmarker. Er mischt sich mit der Folie, und das geht nur
+      // aus einer eigenen Ebene.
+      html.elem("div", attrs: (id: "ts-marker"), [])
       html.elem("div", attrs: (id: "ts-ink"), [])
     })
     // Die Vollbilduhr. Leer und ausserhalb der Buehne, weil sie die Buehne
@@ -2083,6 +2295,8 @@
     ueberlauf-bericht(overflow)
     cue-luecken-bericht()
     drift-bericht(drift)
+    flaechen-bericht()
+    sammlung-bericht()
 
     html.elem("div", attrs: (id: "ts-overview"), [])
     html.elem("div", attrs: (id: "ts-hint"), [])
@@ -2116,6 +2330,8 @@
         // dem Deck gehoeren und nicht dem Stilblatt. Immer die helle Form:
         // die Uhr steht auf Schwarz, egal was die Folie darunter tut, und
         // `invert-palette` traegt den Akzent ohnehin unveraendert weiter.
+        // Das Papier der Inhaltsfolien: Danach richten sich die Stiftfarben.
+        + ",\"paper\":" + json.encode(rgb(thema-hell.paper).to-hex())
         + ",\"accent\":" + json.encode(rgb(thema-hell.accent).to-hex())
         // Was die Sprecheransicht zeigt. Farben werden hier zu Hex-Zeichen-
         // ketten: die Laufzeit kennt keine Typst-Farben, und `json.encode`
@@ -2137,7 +2353,7 @@
         + ",\"room\":" + json.encode((
             clockStep: if "clock" in room and "step" in room.clock {
               let s = room.clock.step
-              if type(s) == duration { s.seconds() } else { s }
+              if type(s) == std.duration { int(s.seconds()) } else { s }
             } else { 1 },
             clockKeys: if "clock" in room and "digits" in room.clock {
               room.clock.digits
@@ -2162,7 +2378,6 @@
             textbox: worte.textbox,
             help: worte.help,
             helpSpeaker: worte.help-speaker,
-            helpSpeakerShort: worte.help-speaker-short,
             sp: worte.sp,
           )) + "}")
     if assets == "inline" { html.elem("script", runtime-js) } else { links.js }
@@ -2217,12 +2432,6 @@
 /// times in the document" where the deck alone compiles, and an
 /// `outline(target: figure)` lists the figures of all outputs, six entries for
 /// two figures.
-///
-/// With `pages: "step"` there is one limit more. Where a reveal sits in a
-/// version of `alternatives` or a stage of `build` and another slide follows --
-/// `#alternatives([A], [#anim[x]])` --, the bundle warns that it does not
-/// converge, and in the HTML the `x` never comes. Such a deck builds its HTML on
-/// its own, with `html: none` in the bundle.
 #let bundle(
   body,
   html: "talk.html",
@@ -2254,7 +2463,9 @@
   // der HTML hinten wichen die Schrittseiten jener Decks von den allein
   // gebauten ab, mit drei bis vierzehn Meldungen, während die HTML stimmte.
   // Dort bleibt die HTML vorn, wie bisher; ohne Foliensatz gibt es keine
-  // Schrittseiten, und die HTML geht nach hinten.
+  // Schrittseiten, und die HTML geht nach hinten. Was sie vorn störte, ist
+  // behoben, seit sie vom ersten Lauf an weiß, dass sie die HTML ist (siehe
+  // `ist-html`).
   //
   // Die HTML hinten braucht `auto-morph-nr` als Zähler, den
   // `zaehler-je-dokument` zurückstellt: als Zustand zählte er die Morphs der

@@ -23,14 +23,13 @@
 //
 // The slide transitions used below are "zoom", "fade", "push" and "cover". The
 // full set is none, fade, slide, push, cover, uncover, zoom, blur, iris, wipe,
-// flip and cube; a typo in one of them does not stop the build, it quietly
-// becomes a cross-fade.
+// flip and cube; a typo in one of them stops the build and lists them all.
 //
 // A body is a box of fixed height, so a short slide would stick to the top with
 // white space under it. `#v(1fr)` at both ends centres one; a pure `fr` spacer
 // is passed through untouched even where it stands next to tracked elements.
 
-#import "@preview/typstage:0.5.1": *
+#import "@preview/typstage:0.6.0": *
 
 // Two meaning colours, declared once here and passed in wherever they are
 // needed. This deck's theme keeps none of its own. `live` marks the parts of a
@@ -45,8 +44,12 @@
   title: [A Tour of typstage],
   subtitle: [Every function once, and what it is for],
   author: [typstage #runtime-version],
-  date: [21 September 2026],
-  speaker-view: (shortcuts: false),
+  date: [25 December 2026],
+  // Start with less in the speaker view: next step, note, solution, class clock,
+  // pen, media and values. "More -> View" brings the rest back during the talk.
+  // `pen: (colors: (red, blue, ..))` beside `preset` would replace the four pen
+  // colours; the sheet "Drawing" offers more during the talk.
+  speaker-view: (preset: "lesson"),
   transition: "slide",
   // Both in milliseconds: the slide change, and the reveal of one element.
   transition-duration: 420,
@@ -71,6 +74,10 @@
   // because the theme sets it in the accent and this deck's accent is blue on
   // a red section ground; the slide about `section-back` prints both numbers.
   section-back: back => text(fill: white)[#back.word · slide #back.contents.number],
+  // For the PDF of a lesson: with `--input typstage-annotations=7a.json` the
+  // strokes and texts of that class are set into it. Without the input this
+  // line does nothing. The slide "On paper" quotes the call.
+  annotations: p => json(p),
 )
 
 == The route
@@ -266,8 +273,9 @@
 // order was open.
 #speaker-note[
   Ask first, then press the digit. Whatever nobody names still arrives by
-  pressing the right arrow, one unrevealed point at a time. On this slide the digits belong to the group; on a slide
-  without one they start the class clock instead.
+  pressing the right arrow, one unrevealed point at a time. On this slide the digits belong to the group. On
+  a slide with gaps they reveal those, and everywhere else they start the
+  class clock.
 ]
 
 #v(1fr)
@@ -941,12 +949,179 @@ and the wrong two find each other), the piece gets a name instead.
 What does the room say? Click into the box and type: headings, *bold*, _italic_
 and lists in plain Markdown. Esc leaves it again.
 
-#textbox("room", height: 1fr, default: ```md
+// What could stand here goes along with the box and is seen in the speaker view
+// only, behind the button "Solution".
+#textbox("room", height: 1fr, solution: [
+  - Everybody has written one line before anybody speaks.
+  - If nothing comes: "What would you try first?"
+], default: ```md
 ## Ideas
 - Click here
 - **Type** along
 ```)
 #v(14pt)
+
+== ink-area: paper on the slide
+
+Draw with the pen of the speaker view. What stands on an area belongs to it: it
+travels with a camera, and an area of the same name shows it again elsewhere.
+
+// Named, so that a class finds its drawing again after this slide was edited.
+#side-by-side(
+  split: (1.4fr, 1fr), align: top,
+  ink-area("parabola", grid: (x: (-4, 4), y: (-2, 3)), height: 190pt,
+    solution: [Vertex $S(1|-2)$, zeros where $(x - 1)^2 = 2$.]),
+  ink-area("working", grid: "squares", height: 190pt),
+)
+
+Sketch $f(x) = (x - 1)^2 - 2$ on the left, work it out on the right. For anything
+else `⇧B` lays an empty board over the slide.
+#v(14pt)
+
+== gap: left open until the class has said it
+
+// The first two are revealed by a tap, on the slide or by their number in the
+// speaker view. The third comes with the arrow key as well, on a step of its own.
+// The last one has no answer: a tap opens it for typing.
+#v(1fr)
+#side-by-side(
+  split: (1.7fr, 1fr), align: horizon,
+  [
+    Half of $6$ is #gap[3], and so
+
+    $ x^2 + 6x + #gap[$9$] = (x + 3)^2 $
+
+    The square is complete with #gap("square", reveal: auto)[$(b\/2)^2$].
+
+    An example of your own: #gap("own", width: 7em)
+  ],
+  align(center, table(
+    columns: 4, inset: 9pt, stroke: 0.6pt + t.border,
+    [$b$], [$2$], [$6$], [$10$],
+    [$(b\/2)^2$], [$1$], [$9$], gap[$25$],
+  )),
+)
+#v(1fr)
+
+The finger reveals, the stylus writes into the gap. On paper it stays empty.
+#v(14pt)
+
+== collection: values the class calls out
+
+// One collection, two views of it. The speaker types the numbers in the speaker
+// view ("Values" in the bar) and shows them with "Result".
+#speaker-note[
+  Ask for a guess before "Result". One group alone looks unfair; let the
+  sample grow under "Details".
+]
+
+#let dice = collection("Dice", fields: range(1, 7), groups: 6, total: 80)
+
+80 throws per group. Until the result is shown, the room sees who has finished
+and no number.
+
+#side-by-side(
+  align: top,
+  data-table(dice, height: 250pt),
+  bar-chart(dice, percent: true, reference: 1/6, height: 250pt),
+)
+#v(14pt)
+
+== Result: covered first, then for everyone
+
+// The slide before is live, and so it is empty until somebody types: a
+// collection takes no starting values. What a filled one looks like stands here
+// as pictures, taken from a lesson made up for them; `medien/PROVENANCE.md` says
+// how. On the left the desk while group 5 is being entered. On the right the
+// room at the same moment, and one step later, after "Result".
+//
+// Paper shows the last version alone. The covered room is not lost there: the
+// slide copy on the left carries the same ticks.
+//
+// A hairline round the pictures of the room: white on white they would look
+// like a part of this slide.
+#let aufnahme(datei, was) = block(stroke: 0.75pt + t.border,
+  image(datei, width: 100%, alt: was))
+
+#speaker-note[
+  Two pictures of one lesson, nothing on this slide can be typed into. The live
+  one is the slide before.
+]
+
+#v(1fr)
+
+#side-by-side(
+  split: (1fr, 1fr), gutter: 20pt, align: top,
+  {
+    set block(spacing: 0pt)
+    set par(spacing: 0pt)
+    image("medien/pult-values.png", width: 100%,
+      alt: "The speaker view: the slide with ticks, beside it the typed numbers of five groups.")
+    v(10pt)
+    align(center, text(size: 0.72em, fill: t.muted)[The desk: "Values", group 5 being typed in])
+  },
+  {
+    set block(spacing: 0pt)
+    set par(spacing: 0pt)
+    alternatives(start: 1,
+      aufnahme("medien/pult-values-room.png",
+        "The room: a tick per number and 4 of 6, no value."),
+      aufnahme("medien/pult-result-bars.png",
+        "The room after Result: the table with sums and the bar chart in percent."),
+    )
+    v(10pt)
+    align(center, alternatives(align: center,
+      text(size: 0.72em, fill: t.muted)[The room: who has finished, and no number],
+      text(size: 0.72em, fill: t.muted)[The room after "Result"], start: 1))
+    v(20pt)
+    anim(text(size: 0.8em)[
+      Under "Details" the sample grows group by group, and a second press on
+      "Result" covers it all again.
+    ], at: "2-", enter: "fade-up")
+  },
+)
+
+#v(1fr)
+
+== scatter-chart: a series of measurements
+
+// `multiple: true` takes as many entries as the lesson brings. The fixed `axis`
+// keeps a guess drawn into the empty chart in its place when the points arrive.
+#let ohm = collection("Resistor", multiple: true, fields: (
+  number-field("I", label: [$I$], unit: [A], min: 0, axis: (0, 0.6)),
+  number-field("U", label: [$U$], unit: [V], min: 0, axis: (0, 12)),
+))
+
+Draw a guess first, then measure. "Line" under "Details" adds the best fit.
+
+#side-by-side(
+  align: top,
+  data-table(ohm, rows: 6, height: 260pt),
+  scatter-chart(ohm, fit: "proportional", height: 260pt),
+)
+#v(14pt)
+
+== The same kind of chart, once it is filled
+
+// Again a picture, for the same reason: another series, a spring instead of a
+// resistor, out of the same made-up lesson.
+#v(1fr)
+
+#side-by-side(
+  split: (1.45fr, 1fr), align: horizon,
+  aufnahme("medien/pult-result-line.png",
+    "Five measurements of a spring as a table and as points, with the line s = 2.90 F."),
+  text(size: 0.8em, stagger[
+    - `fit: "proportional"` is the line through the origin. It waits for
+      "Line" under "Details".
+    - A slip? Tap the line on the sheet, then "counts": the point leaves chart
+      and line but stays stored.
+    - "Save as CSV" takes all of it along. Reading a CSV file in is left to the
+      optional Mac app.
+  ]),
+)
+
+#v(1fr)
 
 == model: a device that keeps running
 
@@ -959,7 +1134,8 @@ and lists in plain Markdown. Esc leaves it again.
 #let disc(x, y, r) = range(48).map(i => (x + r * calc.cos(i * 7.5deg), y + r * calc.sin(i * 7.5deg)))
 #let pen = (paint: luma(20%), thickness: 0.05)
 #let engine = {
-  shape((-5.2, -0.6), (-2.2, -0.6), (-2.2, 0.6), (-5.2, 0.6),
+  // The piston travels from -3.8 to -6.2, so the cylinder has to reach that far.
+  shape((-6.4, -0.6), (-3.4, -0.6), (-3.4, 0.6), (-6.4, 0.6),
     paint: ((view: 0, fill: gray, stroke: pen), (view: 1, stroke: pen)))
   shape((-4.2, -0.55), (-3.8, -0.55), (-3.8, 0.55), (-4.2, 0.55),
     group: "piston", view: 1, fill: accent)
@@ -988,11 +1164,11 @@ return {
     labels: ((name: "piston", text: "piston", at: (120pt, 20pt), target: (-4, 0.2)),),
     steps: (
       (2, (running: 1)),
-      (3, (view: 1, camera: (-5.6, -1, -1.4, 1), visible: ("piston",))),
+      (3, (view: 1, camera: (-7, -1, -2.8, 1), visible: ("piston",))),
     )),
   model-still(engine, view: 1, height: 90pt))
 
-The shapes are Typst, the motion is fifteen lines of JavaScript. Set the same
+The shapes are Typst, the motion is twelve lines of JavaScript. Set the same
 model on the next slide and it runs on from where it stood.
 
 == YouTube: control the video from the presenter
@@ -1049,7 +1225,11 @@ model on the next slide and it runs on from where it stood.
   + "<div><div id=p></div></div><script>"
   // Without this announcement the frame stays mute: the runtime marks a frame
   // live only once the document has said hello, and sends it nothing until then.
-  + "parent.postMessage({typstage:1,ready:1},'*');"
+  // Said again until the mark is there: a frame this small is done before a deck
+  // this large listens. Measured here, saying it once left the lamp dead.
+  + "var n=0,ruf=setInterval(function(){"
+  + "if(n++>100||frameElement?.dataset.live==='1')clearInterval(ruf);"
+  + "else parent.postMessage({typstage:1,ready:1},'*');},100);"
   + "addEventListener('message',function(e){var d=e.data;"
   + "if(!d||d.typstage!==1||!d.jobs)return;"
   + "d.jobs.forEach(function(j){if(j.color)"
@@ -1069,18 +1249,19 @@ model on the next slide and it runs on from where it stood.
   stagger[
     - `bridge: "lamp"` names the frame, `bridge-job` sends it a dictionary on
       a step. The lamp changes for that reason and no other.
-    - The document announces itself once with
+    - The document announces itself with
       `postMessage({typstage: 1, ready: 1})`, or it gets nothing.
     - Paging back replays the run with a `reset`, so a job has to be
       repeatable.
   ],
 )
 
-// The three jobs sit on the first three steps, next to the first three bullets:
-// the lamp is the proof that the sentence beside it is true.
-#bridge-job("lamp", (color: t.muted.to-hex()), at: 1)
+// The three jobs sit on steps 2 to 4, where the three bullets come: the lamp is
+// the proof that the sentence beside it is true. Step 1 shows it at rest, and
+// the last job puts it back there.
 #bridge-job("lamp", (color: live.to-hex()), at: 2)
 #bridge-job("lamp", (color: done.to-hex()), at: 3)
+#bridge-job("lamp", (color: t.muted.to-hex()), at: 4)
 
 // `bridge-targets()` reports the names on the current slide, which is how a
 // companion package can leave the applet unnamed when there is only one.
@@ -1103,7 +1284,7 @@ model on the next slide and it runs on from where it stood.
 
 // The lamp on the last slide was a document of our own with three lines of
 // JavaScript in it. An applet is the same arrangement with the words already
-// written down: `geogebra` opens the frame, and the nine `ggb-*` calls are
+// written down: `geogebra` opens the frame, and the eight `ggb-*` calls are
 // jobs over that same bridge. A deck that never calls `geogebra` carries none
 // of this.
 //
@@ -1160,7 +1341,8 @@ model on the next slide and it runs on from where it stood.
   ],
 )
 
-// The construction, and the two legs kept back until step three.
+// The construction, and the two legs kept back until step four. It stands from
+// the start; the first bullet, on step two, names what is already there.
 #ggb-run("k=Circle((0,0),1)", "t=Slider(0,6.2832,0.02)",
          "P=(cos(t),sin(t))", "s=Segment((cos(t),0),P)", "c=Segment((0,0),P)",
          target: "circle", at: "1-")
@@ -1175,17 +1357,18 @@ model on the next slide and it runs on from where it stood.
 #ggb-style("s", "c", target: "circle", at: "1-", thickness: 4, label: false)
 #ggb-hide("s", "c", target: "circle", at: "1-")
 
-// Step two: the point travels a third of the way round, and the value it hangs
-// on is counted up frame by frame in the browser.
-#ggb-tween("t", target: "circle", to: 2.0944, at: 2, duration: 1100)
+// Step three, with the second bullet: the point travels a third of the way
+// round, and the value it hangs on is counted up frame by frame in the browser.
+#ggb-tween("t", target: "circle", to: 2.0944, at: 3, duration: 1100)
 
-// Step three: the radius and the sine, now that there is something to say
-// about them.
-#ggb-show("s", "c", target: "circle", at: 3)
-#ggb-style("s", target: "circle", at: 3, color: live)
+// Step four, with the third bullet: the radius and the sine, now that there is
+// something to say about them.
+#ggb-show("s", "c", target: "circle", at: 4)
+#ggb-style("s", target: "circle", at: 4, color: live)
 
-// Step four: the same kind of value, set instead of travelled. That is the
-// whole difference between `ggb-tween` and `ggb-set`.
+// And the same kind of value, set instead of travelled: the point sits at
+// thirty degrees at once, where the sine is a half. That is the whole
+// difference between `ggb-tween` and `ggb-set`.
 #ggb-set((t: 0.5236), target: "circle", at: 4)
 
 // Step five: GeoGebra's own, which has no end of its own.
@@ -1305,6 +1488,130 @@ model on the next slide and it runs on from where it stood.
 
 = In the room
 
+== n: the speaker view
+
+// The window everything in this section is worked from. The picture is one of
+// the shots in `medien/`; the discs lie on it as fractions of its width and
+// height, so they stay in place at any size.
+//
+// The disc in the text has no height of its own: a box as tall as the disc
+// would push the lines apart, and a column beside the text would not share its
+// baseline.
+#let nummer(n) = text(size: 11pt, fill: white, weight: 700,
+  top-edge: "cap-height", bottom-edge: "baseline", str(n))
+#let marke(n) = circle(radius: 9pt, inset: 0pt, fill: live, stroke: 1.5pt + white,
+  align(center + horizon, nummer(n)))
+#let punkt-text(n, body) = par(hanging-indent: 26pt, {
+  context box(width: 18pt, place(top + left,
+    dy: -9pt - measure(nummer(0)).height / 2 - 0.5pt, marke(n)))
+  h(8pt)
+  body
+})
+
+#let teile = (
+  ((43%, 3.3%), [*What the room sees*, in words. `b` blacks it out, `e`
+    freezes it; a tap here undoes both.]),
+  ((0.4%, 9.4%), [*The slide.* The pen writes on it, and the room sees the
+    strokes.]),
+  ((60.3%, 5.4%), [*The note.* The part for this step stands large.]),
+  ((31.8%, 88.5%), [*Up next* is the next step, not the next slide.]),
+  ((1%, 90.2%), [*The bar.* Every button keeps its place; what does not work here
+    is pale.]),
+)
+
+#speaker-note[
+  Press `n` now and compare: the same five parts. The first press opens the
+  window, a later one brings it forward. Extend the screen, do not mirror it --
+  otherwise the room reads this note.
+]
+
+#v(1fr)
+
+#side-by-side(
+  split: (1.6fr, 1fr), gutter: 26pt, align: horizon,
+  layout(size => {
+    let w = size.width
+    let h = w * 1640 / 2360
+    box(width: w, height: h, {
+      image("medien/pult-notes-pen.png", width: w,
+        alt: "The speaker view: header, slide with pen strokes, note with step 3 marked, next step and the bar.")
+      for (i, ((x, y), _)) in teile.enumerate() {
+        place(top + left, dx: x * w - 9pt, dy: y * h - 9pt,
+          anim(marke(i + 1), at: str(i + 2) + "-", enter: "fade"))
+      }
+    })
+  }),
+  {
+    set text(size: 0.72em)
+    set block(spacing: 0pt)
+    set par(spacing: 0pt)
+    for (i, (_, satz)) in teile.enumerate() {
+      anim(punkt-text(i + 1, satz), at: str(i + 2) + "-", enter: "fade-up")
+      v(18pt)
+    }
+    anim(text(fill: t.muted)[`,` opens "More", `?` lists all the keys.],
+         at: "6-", enter: "fade")
+  },
+)
+
+#v(1fr)
+
+== Highlighter, eraser, and an empty board
+
+// Cut out of two shots: the slide of one with the tools from its bar, and the
+// board of the other. Corners in pixels of the picture, 2360 by 1640.
+#let ausschnitt(datei, von, bis, breite, alt: none) = {
+  let k = breite / (bis.at(0) - von.at(0))
+  block(width: breite, height: (bis.at(1) - von.at(1)) * k, clip: true, radius: 4pt,
+      stroke: 0.75pt + t.border,
+      place(top + left, dx: -von.at(0) * k, dy: -von.at(1) * k,
+            image(datei, width: 2360 * k, height: 1640 * k, alt: alt)))
+}
+
+#speaker-note[
+  Open the speaker view with `n` and try it on this very slide: `⇧M`, a stroke
+  through a word, `z` takes it back. Then `⇧B`.
+]
+
+#v(1fr)
+
+#side-by-side(
+  split: (1fr, 1fr), gutter: 24pt, align: top,
+  {
+    set block(spacing: 0pt)
+    set par(spacing: 0pt)
+    ausschnitt("medien/pult-marker.png", (24, 112), (1412, 892), 366pt,
+      alt: "A word problem, the given numbers marked yellow and the question green.")
+    v(10pt)
+    ausschnitt("medien/pult-marker.png", (704, 1482), (1408, 1606), 366pt,
+      alt: "Part of the bar: four highlighter colours, highlighter, eraser, undo, drawing settings.")
+    v(10pt)
+    text(size: 0.72em)[
+      `⇧M`: the highlighter lies behind the text. The eraser takes a whole stroke
+      or only that spot.
+    ]
+  },
+  {
+    set block(spacing: 0pt)
+    set par(spacing: 0pt)
+    anim(ausschnitt("medien/pult-board.png", (24, 112), (1412, 892), 366pt,
+      alt: "A board with squares: a triangle, its angles in colour, their sum 180 degrees."),
+      at: "2-", enter: "fade-up")
+    v(10pt)
+    anim(text(size: 0.72em)[
+      `⇧B` or "Board": an empty board over any slide, with squares, lines, dots,
+      axes or nothing. "Next" and "Back" only close it.
+    ], at: "2-", enter: "fade-up")
+    v(16pt)
+    anim(text(size: 0.72em)[
+      The sliders open "Drawing": three widths, more colours, one of your own.
+      `speaker-view: (pen: (colors: ..))` sets the four in the deck.
+    ], at: "3-", enter: "fade-up")
+  },
+)
+
+#v(1fr)
+
 == m: a dot on the wall
 
 // What the class sees of the speaker's hand. `m` in the speaker view used to
@@ -1320,15 +1627,11 @@ model on the next slide and it runs on from where it stood.
   place(center + horizon, circle(radius: d * 0.25, fill: live))
 })
 
-// The seam between slide and note in the speaker view is a handle, new in
-// this release as well. It gets a line under the card, and the note says it
-// again: in the speaker view the note stands right under that seam.
 #speaker-note[
   Open the speaker view with `n`, press `m` there and move the mouse over the
   slide: the dot on the wall follows. Page on and it goes; step on and it
-  stays. In the speaker view the seam above this note is a handle: drag it
-  down for more slide, up for more note. Tab to it and the arrow keys move it;
-  a double-click puts it back.
+  stays. The seam between the slide and this note is a handle: drag it left for
+  more note, right for more slide. A double-click puts it back.
 ]
 
 #v(1fr)
@@ -1348,8 +1651,8 @@ model on the next slide and it runs on from where it stood.
     ]
     v(10pt)
     text(size: 0.72em)[
-      In the speaker view the seam over the note is a handle: drag it for
-      more slide or more note.
+      In the speaker view the seam between slide and note is a handle: drag it
+      for more slide or more note.
     ]
   },
   stagger[
@@ -1364,34 +1667,96 @@ model on the next slide and it runs on from where it stood.
 
 #v(1fr)
 
-== The presenter: make room for your notes
+== Notes that follow the step, and a solution only you see
 
+// `/ 2:` belongs to step 2 of this slide, counted as the arrow key counts: the
+// slide as it appears is step 1, the first line of the calculation is step 2.
+// The table and the drawing do not stand between the lines but beside them.
 #speaker-note[
-  Open with `n`. Drag the horizontal divider above these notes, then the
-  vertical divider between notes and the next preview. Resize the window:
-  the chosen notes/preview ratio stays until space requires a constraint.
-  Press `h` to show or hide the shortcuts. Hidden help leaves no empty strip.
-  Try the colour swatches and `Shift+L` for light/dark.
+  / 1: Let them look at the term for half a minute, no hands yet.
+  / 2: Question: "Which number is missing for a square?"
+  / 3:
+    - Show: circle $+9$ and $-9$ in the same colour, together they are zero.
+    - Mistake: $6$ is squared instead of $3$. Ask back: "What is $2b$ here?"
+  / 4: Point at the lowest point of the curve before you say its name.
+  / Fast ones: the same for $x^2 - 8x + 7$.
+  #table(columns: 6,
+    [$x$], [$-5$], [$-4$], [$-3$], [$-2$], [$-1$],
+    [$y$], [$0$], [$-3$], [$-4$], [$-3$], [$0$])
+  #block(width: 150pt, height: 130pt, {
+    // f(x) = (x + 3)^2 - 4, one unit is 24pt, the origin at (130pt, 28pt).
+    place(line(start: (0pt, 28pt), end: (150pt, 28pt), stroke: 1pt))
+    place(line(start: (130pt, 0pt), end: (130pt, 130pt), stroke: 1pt))
+    let punkt(x) = (130pt + x * 24pt, 28pt - ((x + 3) * (x + 3) - 4) * 24pt)
+    let stellen = range(41).map(i => -5.2 + i * 0.11)
+    place(curve(stroke: 2pt + accent,
+      curve.move(punkt(stellen.first())),
+      ..stellen.slice(1).map(x => curve.line(punkt(x)))))
+    place(dx: 58pt - 3pt, dy: 124pt - 3pt, circle(radius: 3pt, fill: black))
+  })
+]
+
+#solution[
+  / 3: The added $9$ is $(6/2)^2$.
+  / 4: Vertex $S(-3|-4)$, because $(x + 3)^2$ is never negative.
 ]
 
 #v(1fr)
 #side-by-side(
-  split: (1fr, 1fr), align: top,
-  card(title: [Two dividers])[
-    Above the notes: current slide height.
-
-    Beside the notes: notes versus next preview.
-
-    Your chosen proportions survive resizing.
+  split: (1fr, 1.15fr), align: top,
+  stagger[
+    - $x^2 + 6x + 5$
+    - $= x^2 + 6x + 9 - 9 + 5$
+    - $= (x + 3)^2 - 4$
   ],
-  card(title: [Only the controls you need])[
-    `h` toggles the shortcut bar without reserving space when hidden.
+  card(title: [What you see and the class does not])[
+    #text(size: 0.72em, raw(lang: "typ",
+      "#speaker-note[\n  / 2: Which number is missing?\n  / 3: Mistake: 6 is squared.\n]\n#solution[Vertex $S(-3|-4)$]"))
 
-    This deck starts with `speaker-view: (shortcuts: false)`.
+    #text(size: 0.8em)[
+      `n` opens the speaker view, `⇧S` the solution in it. Both are readable in
+      the HTML file. The one to hand out is built with
+    ]
 
-    `Shift+L` switches light/dark; `j` / `k` / `l` control media.
+    #text(size: 0.72em, raw("--input typstage-audience=students"))
+
+    #text(size: 0.8em)[
+      With `teacher` and `handout:` the paper carries notes and solutions.
+    ]
   ],
 )
+#v(1fr)
+
+== One class, one lesson, one PDF
+
+// The same talk in 7a and in 7b: what is written belongs to the class that is
+// chosen. The sheet is cut out of a shot of the speaker view; both classes are
+// made up. The command that sets such a state with Typst stands on the slide
+// "On paper", and `annotations` at the top of this file is what reads it.
+#speaker-note[
+  Whoever creates no class is never asked for one. Without the speaker view,
+  `⇧K` in the talk window opens the choice as well -- there the whole room reads
+  the names.
+]
+
+#v(1fr)
+
+#side-by-side(
+  split: (1fr, 1.15fr), gutter: 26pt, align: horizon,
+  ausschnitt("medien/pult-class.png", (1430, 110), (2338, 780), 340pt,
+    alt: "The sheet Class: 7a chosen and saved, 7b, No class, a field for a new class, Save file and Load file."),
+  text(size: 0.88em, stagger[
+    - `⇧K` picks the class. Each keeps its own strokes, texts, gaps, boards and
+      values. Chosen in the speaker view, the name stays off the wall.
+    - The browser on this computer keeps them. For good, or for another
+      computer, there is "Save file".
+    - `,` and "Lesson as PDF …": the slides the class has seen, with all that
+      was added, and without notes and solutions.
+    - Print it from the browser, or have Typst set it: the sheet saves the
+      file and copies the command.
+  ]),
+)
+
 #v(1fr)
 
 == 1 to 9: the class clock, from the keyboard
@@ -1425,8 +1790,8 @@ model on the next slide and it runs on from where it stood.
     - Pinned: resize the stage; the clock follows its position and scale.
     - `step: 5`: first 03:00, then 02:55 after five seconds.
       The last five seconds count singly.
-    - On a `cue` slide the digits call its points. `b` in the speaker view
-      blacks out the hall and leaves the clock.
+    - On a slide with a `cue` or gaps the digits reveal those instead. `b`
+      blacks out the hall, not the clock.
   ],
   card(title: [The call])[
     #text(size: 0.72em, raw(lang: "typ",
@@ -1482,7 +1847,7 @@ model on the next slide and it runs on from where it stood.
   split: (1fr, 1fr), align: top,
   stagger[
     - `a` plays it, in either window, and it sounds in the hall only.
-    - #box(text(size: 0.85em, raw("a g h i j k p q s u v w y"))) are free. A
+    - #box(text(size: 0.85em, raw("a g i p q s u v w y"))) are free. A
       key the runtime already has stops the build and lists them.
     - A missing file shows up in the runtime's error list as the page loads,
       not when somebody presses the key.
@@ -1645,7 +2010,7 @@ model on the next slide and it runs on from where it stood.
 #side-by-side(
   split: (1.2fr, 1fr), align: top,
   card(title: [Three ways])[
-    `themes.night` takes one of the five that ship with the package.
+    `themes.night` takes one of the #themes.len() that ship with the package.
 
     `themes.lesson + (accent: blue)` changes one. A theme is a dictionary, so
     `+` is all it takes.
@@ -1654,8 +2019,9 @@ model on the next slide and it runs on from where it stood.
   ],
   callout(title: [What is inside])[
     Colours, fonts, sizes, and one word each for the built shapes: `header`,
-    `footer`, `progress`. Only the title and section slides are functions: they
-    are whole pictures, not variations on one another.
+    `footer`, `progress`. The title and section slides are functions, whole
+    pictures and not variations on one another. In the classroom themes the
+    header is one too.
   ],
 )
 
@@ -1685,13 +2051,15 @@ model on the next slide and it runs on from where it stood.
 
 == Classroom themes and the class code
 
-// The eight classroom themes take their accent from a class code. The four
+// The classroom themes take their accent from a class code, all but `siegel`,
+// whose red belongs to the picture. The number is counted and not written: a
+// ninth theme came in 0.4.0, and "eight" stood here above nine names. The four
 // helpers behind that are exported, so a deck can colour its own pieces the
 // same way: here they are called rather than described.
-Eight of the themes are made for the classroom:
+The package has #themes.keys().slice(5).len() themes for the classroom:
 #themes.keys().slice(5).map(raw).join([, ]).
-`presentation(class: "MA-07")` picks the subject colour and the line above the
-title.
+`presentation(class: "MA-07")` picks the line above the title and the subject
+colour; `siegel` keeps its own red.
 
 #v(0.6em)
 
@@ -1700,7 +2068,7 @@ title.
   card(title: [From the class code])[
     `subject-line("MA-07")` gives #subject-line("MA-07").
 
-    `class-accent("PH-9")` gives #swatch(class-accent("PH-9"), "PH").
+    `class-accent("PH-9")` gives #swatch(class-accent("PH-9"), "PH")
   ],
   card(title: [Every subject])[
     #set text(size: 0.8em)
@@ -1932,7 +2300,9 @@ title.
   above did not: it stays put while the lines pass under it.
 ]
 
-== On paper: an outline, and a page per step
+// The label is this slide's name for good: strokes of a class find it by that
+// name, even once the title reads differently. In a call it is `key:`.
+== On paper: an outline, and a page per step <on-paper>
 
 // Two things the PDF of this deck does without a line of its own. It carries
 // an outline, a bookmark for every slide with a title, under its section --
@@ -1951,6 +2321,9 @@ title.
   split: (1fr, 1fr), align: top,
   card(title: [The call])[
     #text(size: 0.72em, raw(lang: "sh", "typst compile tour.typ tour.pdf"))
+
+    #text(size: 0.72em, raw(lang: "sh",
+      "# with what class 7a wrote:\ntypst compile tour.typ 7a.pdf \\\n  --input typstage-annotations=7a.json"))
 
     #text(size: 0.72em, raw(lang: "typ",
       "// a page per step:\n#show: presentation.with(\n  pages: \"step\",\n)"))
@@ -2014,8 +2387,14 @@ title.
 #v(1fr)
 
 #statement(size: 1.45em)[
-  One file, and every function of the package has now stood on a slide of it.
+  One file, and the functions of the package have now stood on a slide of it.
 ]
+
+// Named and not passed over: the subtitle promises every function.
+#align(center, text(size: 0.8em)[
+  All but one group: `desmos` and its `dsm-*` calls work like GeoGebra, but
+  need an API key, and this file is public.
+])
 
 #v(1fr)
 
@@ -2036,7 +2415,7 @@ title.
   split: (1fr, 1fr), align: top,
   card(title: [The whole file])[
     #text(size: 0.68em, raw(lang: "typ",
-      "#import \"@preview/typstage:0.5.1\": *\n#show: presentation.with(\n  theme: themes.default,\n  title: [My talk],\n  handout: 3,\n)\n\n= First section\n== First slide\nOne point."))
+      "#import \"@preview/typstage:0.6.0\": *\n#show: presentation.with(\n  theme: themes.default,\n  title: [My talk],\n  handout: 3,\n)\n\n= First section\n== First slide\nOne point."))
   ],
   card(title: [The three commands])[
     #text(size: 0.68em, raw(lang: "sh",
@@ -2049,10 +2428,11 @@ title.
 // stood here for a while and neither exists: there is no branch for either,
 // in the talk window or in the speaker view.
 #anim(callout(title: [In the browser])[
-  #text(size: 0.85em)[
+  #text(size: 0.78em)[
     `→` `←` one step · `Home` `End` first, last · `o` overview · `f` full
-    screen · `n` speaker view · `1`--`9` class clock, or a `cue` point · `0`
-    clock off · `a` the horn · `?` key help
+    screen · `b` black · `n` speaker view · `⇧B` board · `⇧K` class ·
+    `1`--`9` class clock, `cue` point or gap · `0` clock off · `a` the
+    horn · `?` key help
   ]
 ], at: 2, enter: "rise")
 

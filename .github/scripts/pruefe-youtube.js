@@ -29,8 +29,8 @@ HTMLHeadElement.prototype.appendChild=function(n){
 (async()=>{
  let b,server;const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'typstage-youtube-'));
  try{
-  const pkg=path.join(tmp,'pkg/preview/typstage');fs.mkdirSync(pkg,{recursive:true});fs.symlinkSync(root,path.join(pkg,'0.5.1'));
-  fs.writeFileSync(path.join(tmp,'deck.typ'),`#import "@preview/typstage:0.5.1": *
+  const pkg=path.join(tmp,'pkg/preview/typstage');fs.mkdirSync(pkg,{recursive:true});fs.symlinkSync(root,path.join(pkg,'0.6.0'));
+  fs.writeFileSync(path.join(tmp,'deck.typ'),`#import "@preview/typstage:0.6.0": *
 #show: presentation.with(title: [YouTube])
 == Video
 #embed(url: "https://www.youtube.com/embed/M7lc1UVf-VE", width: 480pt, height: 270pt)
@@ -38,10 +38,12 @@ HTMLHeadElement.prototype.appendChild=function(n){
 #embed(url: "https://www.youtube-nocookie.com/embed/M7lc1UVf-VE?controls=1", width: 480pt, height: 270pt, at: "2")
 == Other
 #embed(url: "https://youtube.com.example.org/embed/M7lc1UVf-VE")
+== Autoplay
+#embed(url: "https://www.youtube.com/embed/M7lc1UVf-VE?autoplay=1", width: 480pt, height: 270pt)
 `);
   execFileSync('typst',['compile','--features','html','--format','html','--package-path',path.join(tmp,'pkg'),'--root',tmp,path.join(tmp,'deck.typ'),path.join(tmp,'deck.html')],{stdio:'pipe'});
   let html=fs.readFileSync(path.join(tmp,'deck.html'),'utf8');
-  assert.equal((html.match(/data-ts-youtube=/g)||[]).length,2,'recognize only official embed hosts');
+  assert.equal((html.match(/data-ts-youtube=/g)||[]).length,3,'recognize only official embed hosts');
   assert(html.includes('src="https://youtube.com.example.org/'),'generic embeds unchanged');
   if(!live)html=html.replace('<head>','<head>'+fixture);
   server=http.createServer((req,res)=>{res.setHeader('Content-Type','text/html');res.end(html);});
@@ -73,6 +75,7 @@ HTMLHeadElement.prototype.appendChild=function(n){
    assert(await b.ev(`__p.document.querySelector('iframe[data-ts-youtube]').tsYouTube.player.isMuted()`),'live preview muted');
    await b.ev(`__p.dispatchEvent(new __p.KeyboardEvent('keydown',{key:'k',bubbles:true}))`);await schlaf(1500);
    assert(await b.ev(`${frame}.paused`),'live presenter pauses stage');
+   await b.ev(`__p.typstage.pult.blatt('medien')`);
    await b.ev(`let s=__p.document.querySelector('.ts-sp-medien input');s.value='30';s.dispatchEvent(new __p.Event('input',{bubbles:true}))`);await schlaf(2000);
    assert(Math.abs(await b.ev(`${frame}.currentTime`)-30)<1,'live presenter scrubs stage');
    assert(Math.abs(await b.ev(`__p.document.querySelector('iframe[data-ts-youtube]').currentTime`)-30)<1,'live preview follows seek');
@@ -96,6 +99,7 @@ HTMLHeadElement.prototype.appendChild=function(n){
    await key('k');assert.equal(await b.ev('players[0].state'),2,'presenter pauses stage');
    await key('l');assert.equal(await b.ev('players[0].time'),10,'l forward ten seconds');assert.equal(await b.ev('__p.players[0].time'),10,'preview follows seek');
    await key('j');assert.equal(await b.ev('players[0].time'),0,'j backwards');
+   await b.ev(`__p.typstage.pult.blatt('medien')`);
    await b.ev(`let s=__p.document.querySelector('.ts-sp-medien input');s.value='37';s.dispatchEvent(new __p.Event('input',{bubbles:true}))`);await schlaf(600);
    assert.equal(await b.ev('players[0].time'),37,'presenter timeline');
    // Real pointer drag, with delayed provider acknowledgements in both windows.
@@ -142,9 +146,15 @@ HTMLHeadElement.prototype.appendChild=function(n){
    await b.ev('typstage.goto(1)');await schlaf(500);
    await b.ev(`players[0].events.onAutoplayBlocked();window.beforeCalls=players[0].calls.length`);await schlaf(1000);
    assert.equal(await b.ev('players[0].calls.length'),await b.ev('beforeCalls'),'no autoplay retry loop');
+   assert.equal(await b.ev(`__p.document.querySelector('[data-k=medien] b').textContent`),'!','the bar says that something is wrong, even with the sheet closed');
+   await b.ev(`__p.typstage.pult.blatt('medien')`);
    assert(await b.ev(`__p.document.querySelector('.ts-sp-medien output').textContent.includes('Play')`),'blocked notice visible');
    await b.ev(`players[0].events.onError({data:153})`);await until(`__p.document.querySelector('.ts-sp-medien output').textContent.includes('153')`,'provider error shown');
    assert(await b.ev(`__p.document.querySelector('.ts-sp-medien button').disabled`),'unavailable player disabled');
+   // Paged to while the hall is black: silent there, started once it is light.
+   await key('b');await b.ev('__p.typstage.goto(5)');await until('players.length===3','autoplay player loads');await schlaf(1200);
+   assert.equal(await b.ev('players[2].state'),2,'no autoplay in the dark');
+   await key('b');await until('players[2].state===1','autoplay starts after the dark');
    await b.ev('__p.close()');await b.navigiere(url+'?fail');await schlaf(700);await b.taste('ArrowRight');await schlaf(700);
    assert(await b.ev(`${frame}.tsYouTube.error.length>0`),'failed external API surfaced');
    console.log('PASS: lazy loading, official hosts, two-window controls, muted preview, seeking, slide/reveal/black lifecycle, API failure and provider errors.');

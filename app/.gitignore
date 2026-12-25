@@ -1,2 +1,4 @@
 build/
 xcuserdata/
+# Testseiten und die Quelle der Eingabeseite; `*.html` schließt sie sonst aus
+!pruefung/*.html

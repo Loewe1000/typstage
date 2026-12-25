@@ -1,0 +1,44 @@
+
+<style>
+/* Vorgriff auf den Druckstil des Decks: eine Seite je Folie. */
+@media print {
+  body > *:not(#ts-stage), #ts-stage > *:not(.ts-slide) { display: none !important }
+  html, body { margin: 0; width: 841.89pt }
+  #ts-stage { width: 841.89pt !important }
+  .ts-slide { width: 841.89pt !important; height: 473pt !important; padding-bottom: 0 !important; overflow: hidden; break-inside: avoid }
+  .ts-slide:last-of-type { break-after: auto }
+}
+</style>
+<script>
+// Steht für das Deck, bis es die Brücke selbst benutzt: schreibt über `typstageApp` und
+// stellt sich fürs Papier um. `window.OFFEN` ist, was noch nicht gesichert ist.
+(function () {
+  var b = window.webkit && webkit.messageHandlers && webkit.messageHandlers.typstageApp;
+  function setze(name, wert) { Object.defineProperty(window.typstage, name, { value: wert, configurable: true, writable: true }); }
+  window.OFFEN = null;
+  window.DRUCKT = 0;
+  addEventListener("beforeprint", function () { DRUCKT++; });
+  window.ruf = function (o) { return b.postMessage(o); };
+  // Nacheinander abfragbar: evaluateJavaScript wartet auf kein Promise.
+  window.frag = function (n, o) { window[n] = "…"; ruf(o).then(function (r) { window[n] = JSON.stringify(r); }, function (e) { window[n] = "abgelehnt: " + (e && e.message || e); }); return 1; };
+  function sichern() { if (!OFFEN) return Promise.resolve(); var o = OFFEN; OFFEN = null; return ruf({ tu: "schreib", k: o.k, doc: o.doc }); }
+  addEventListener("pagehide", sichern);
+  setze("klasse", {
+    pdf: function () { window.PDFRUF = (window.PDFRUF || 0) + 1; },
+    sichernJetzt: function () {
+      if (window.HAENGT) return new Promise(function (f) { window.NIE = f; });
+      return new Promise(function (f) { setTimeout(f, 300); }).then(sichern);
+    }
+  });
+  setze("app", { nimm: async function (art, d) {
+    if (art !== "druck") return;
+    var doc = JSON.parse(d.doc), alle = [].slice.call(document.querySelectorAll(".ts-slide"));
+    // Der Auftritt eines Decks ohne Fenster, ohne Brücke, ohne Weiche.
+    var allein = !b && !window.opener && !window.__tsHub && /#druck$/.test(performance.getEntriesByType("navigation")[0].name);
+    alle.forEach(function (s, i) { var p = document.createElement("p"); p.style.cssText = "position:absolute;left:20pt;top:20pt;font:20pt sans-serif;color:#000;z-index:9";
+      p.textContent = "Blatt " + (i + 1) + " " + (doc.titel || "") + (allein ? " allein" : " NICHT allein"); s.appendChild(p); });
+    localStorage.setItem("typstage:druckprobe", "1");
+    return { seiten: doc.titel === "falsch" ? 99 : alle.length, format: [841.89, 473.56] };
+  } });
+})();
+</script>

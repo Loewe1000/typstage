@@ -23,7 +23,7 @@
 // Ausdehnung, die drei gesetzten auf einer Höhe und in gleichem Abstand, und
 // die Fehlerliste der Laufzeit leer.
 
-#import "@preview/typstage:0.5.1": *
+#import "@preview/typstage:0.6.0": *
 
 #show: presentation.with(
   title: [Was im Fluss nichts misst],

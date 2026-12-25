@@ -14,7 +14,7 @@
 // darüber, und beide überlappen die Bahn des Fluges. Ohne diese Überlappung
 // prüfte der Lauf nichts.
 
-#import "@preview/typstage:0.5.1": *
+#import "@preview/typstage:0.6.0": *
 
 #presentation(
   title: [Flugdeck],

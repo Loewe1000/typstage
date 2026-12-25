@@ -25,8 +25,9 @@
 // says so: "content labelled multiple times", and the last one is used.
 
 #import "config.typ": *
-#import "internal.typ": (cue-basis, deck-info, folien-notizen, html-output,
-                        leerer-titel, titel-hat-text, leinwand, platzierungen,
+#import "internal.typ": (cue-basis, deck-info, folien-notizen, ist-html,
+                        in-fussnote, leerer-titel, titel-hat-text, leinwand,
+                        platzierungen,
                         marker, nackt, note-state, notiz-marke-ab,
                         papier-modus, papier-schritt, papier-verborgen,
                         papier-zahlen, im-dokument,
@@ -35,8 +36,12 @@
                         ueberlauf-pruefen,
                         umgebungs-block)
 #import "slides.typ": info
+#import "notes.typ": (audience, loesung-papier, mit-privatem, privat,
+                      schritte-pruefen, solution-state, tief)
 #import "themes.typ": font-args, sichtbar, theme-state
+#import "looks.typ": kopf-satz
 #import "richtung.typ": am-anfang, am-ende
+#import "surface.typ": flaechen-zuruecksetzen
 
 /// The body of one slide, background included.
 ///
@@ -86,6 +91,11 @@
   // Seiten zusammen (das `box` nimmt einer langen Anmerkung den Umbruch).
   // Eine Fußnote trägt Text; wer eine Formel in eine Anmerkung setzt, bekommt
   // sie in beiden Ausgaben zu sehen, nur nicht an derselben Stelle.
+  // Nur wo etwas darin steckt, was sich erst beim Setzen zeigt: Eine Fußnote aus
+  // Text bekommt keinen Zustand dazu.
+  let koerper = if tief(koerper, c => repr(c.func()) == "context") {
+    in-fussnote.update(true) + koerper + in-fussnote.update(false)
+  } else { koerper }
   [#super[#zahl]#h(0.35em)#koerper]
 }
 
@@ -157,7 +167,7 @@
     // 2em)` und `margin: 1em` rückte die Nummer im PDF sonst um 22pt nach
     // links, die Laufzeile von `themes.lesson` mit `size: 1.8em` um 24pt ein.
     set text(..font-args(t.font))
-    set text(size: t.size * k, fill: t.ink) if html-output.get()
+    set text(size: t.size * k, fill: t.ink) if ist-html()
     // Und alles darin `nackt`. Ein `rect` nimmt in Typst 0.15 Einzug, Fläche
     // und Rand einer `set block`-Regel an: unter `#set block(inset: 8pt)` kam
     // die Leiste auf Papier als Block von 8pt Höhe heraus, um den Einzug vom
@@ -306,6 +316,47 @@
 /// 10pt)` vor `presentation` rückte sonst auf Papier alles darin um 10pt ein,
 /// den Grund der Folie und die Zier eingeschlossen -- die Zier dort, aber nicht
 /// im Browser (siehe `slide-chrome`).
+
+/// Der Titel einer Folie, wie der Kopf ihn setzt.
+#let titel-satz(s, t, k) = text(
+  ..font-args(t.title-font), size: t.title-size * k, weight: t.weight,
+  fill: t.title-fill, tracking: t.tracking * k, [#s.title <ts-slide-title>],
+)
+
+/// Um wie viel ein Titel über mehrere Zeilen höher baut als derselbe Titel in
+/// einer. Null bei einem einzeiligen, sodass sich an ihm nichts verschiebt.
+///
+/// Die Maße der Themes (`band-height`, `title-size * 1.35`) rechnen mit einer
+/// Zeile. Der Rest wird gemessen und aufgeschlagen: gemessen an 14 Themes lag
+/// die zweite Zeile sonst unter dem Rumpf oder außerhalb des Bandes, und
+/// `overflow` sah es nicht, weil es nur den Rumpf misst.
+///
+/// Verglichen wird mit demselben Titel ohne Umbruch und nicht mit einer festen
+/// Zeilenhöhe: eine Formel mit Bruch macht auch eine einzelne Zeile höher, und
+/// der Kopf hat ihr dafür noch nie Platz gegeben.
+///
+/// Braucht einen Kontext. `measure` nimmt dessen Stil und nicht den der Folie
+/// (`slide-body` setzt seine Schrift darin), also steht die Schrift hier dabei.
+#let titel-mehr(s, t, geo) = {
+  if leerer-titel(s.title) { return 0pt }
+  let k = geo.scale
+  let m = margins(geo)
+  let hoehe(b, einzeilig) = {
+    let titel = titel-satz(s, t, k)
+    let satz = if type(t.header) == function { kopf-satz(t, titel, k, b) }
+               else { block(width: b, titel) }
+    if satz == none { return 0pt }
+    measure({
+      set text(..font-args(t.font), size: t.size * k)
+      show linebreak: it => if einzeilig { [ ] } else { it }
+      satz
+    }).height
+  }
+  let mehr = hoehe(geo.width - m.left - m.right, false) - hoehe(100 * geo.width, true)
+  // Unter einem halben Punkt ist es Rundung.
+  if mehr > 0.5pt { mehr } else { 0pt }
+}
+
 /// Wie hoch der Kopf einer Folie baut: Band, Titelzeile oder nur der Rand.
 ///
 /// Steht hier und nicht mitten in `slide-body`, weil die Leinwand dieselbe
@@ -317,12 +368,13 @@
   let titel = not leerer-titel(s.title)
   let randlos = s.at("bleed", default: none)
   if not titel { return m.top }
-  if t.header == "band" or type(t.header) == function { return t.band-height * k }
+  let mehr = titel-mehr(s, t, geo)
+  if t.header == "band" or type(t.header) == function { return t.band-height * k + mehr }
   let strich = if t.rule-size > 0pt {
     t.rule-size * k + t.title-size * 0.34 * k
   } else { 0pt }
   let lauf = if randlos == none { lauf-hoehe(t, k) } else { 0pt }
-  m.top + lauf + t.title-size * 1.35 * k + strich
+  m.top + lauf + t.title-size * 1.35 * k + strich + mehr
 }
 
 /// Was der Kopf einer Folie zeichnet: Band und Titel, oder Titelzeile und
@@ -338,18 +390,17 @@
   let k = geo.scale
   let m = margins(geo)
   let inner = geo.width - m.left - m.right
-  let bar = t.band-height * k
+  let mehr = titel-mehr(s, t, geo)
+  let bar = t.band-height * k + mehr
   let randlos = s.at("bleed", default: none)
   let lauf = if randlos == none { lauf-hoehe(t, k) } else { 0pt }
-  let titel-text = text(
-    ..font-args(t.title-font), size: t.title-size * k, weight: t.weight,
-    fill: t.title-fill, tracking: t.tracking * k, [#s.title <ts-slide-title>],
-  )
+  let titel-text = titel-satz(s, t, k)
   if type(t.header) == function {
     // Der Kopf als ganzes Bild: das Theme setzt den fertig gestalteten Titel
     // selbst, auf die volle Folie. Wie tief der Rumpf beginnt, sagt
-    // `band-height`, wie beim Band.
-    (t.header)(t, titel-text, geo, s)
+    // `band-height`, wie beim Band. `title-extra` ist die Mehrhöhe eines
+    // Titels über mehrere Zeilen, für einen Kopf mit fester Höhe.
+    (t.header)(t, titel-text, geo, s + (title-extra: mehr))
   } else if t.header == "band" {
     place(top + left, {
       set rect(fill: t.strong, stroke: none)
@@ -417,7 +468,7 @@
     // Marke käme je Seite noch einmal -- ihre Zahl wüchse mit der Seitenzahl,
     // die Seitenzahl hängt an ihr, und daran gibt Typst auf. Dort sagt
     // `papier-zahlen` dasselbe, ohne zu wachsen.
-    if html-output.get() {
+    if ist-html() {
       [#metadata(deck-info.get().nr) <typstage-slide-end>]
     }
     // Die Halte dieser Folie und ihre Schrittzahl unter ihre Nummer schreiben.
@@ -585,20 +636,12 @@
     // dem Rumpf gezogen; ob eine Folie randlos ist, steht damit vor jedem
     // Layout fest.
     let randlos = s.at("bleed", default: none)
-    let bar = t.band-height * k
-    let strich = if t.rule-size > 0pt {
-      t.rule-size * k + t.title-size * 0.34 * k
-    } else { 0pt }
     // How tall the head builds. With the bar, that is set in the theme;
-    // without a bar, the title line's height is computed rather than
-    // measured: measuring would mean setting the title twice, and the
-    // spacing below absorbs the few points of difference anyway.
+    // without a bar, the title line's height is computed, and only what a
+    // title of several lines needs on top is measured.
     // Eine Folie mit `bleed` trägt kein Chrome, also auch keine Laufzeile, und
     // ihr Titel rückt um deren Höhe hinauf.
-    let lauf = if titel and randlos == none { lauf-hoehe(t, k) } else { 0pt }
-    let kopf = if not titel { m.top } else if t.header == "band" or type(t.header) == function { bar } else {
-      m.top + lauf + t.title-size * 1.35 * k + strich
-    }
+    let kopf = kopf-hoehe(s, t, geo)
     {
       set rect(fill: t.paper, stroke: none)
       [#rect(width: 100%, height: 100%) <ts-slide-ground>]
@@ -660,7 +703,9 @@
     // `place`, sondern als eigener Rahmen über der Bühne; ein
     // `#set place(dx: 10pt, dy: 10pt)` vor `presentation` verschob sie also
     // nur auf Papier, gemessen um 10pt nach rechts unten.
-    if chrome and randlos == none {
+    //
+    // Gesetzt wird sie nach dem Rumpf, siehe unten.
+    let zier = if chrome and randlos == none {
       place(top + left, dx: 0pt, dy: 0pt, slide-chrome(geo, t, laufzeile: titel))
     }
 
@@ -686,6 +731,9 @@
     am-anfang(top, m, dy: kopf + t.head-gap * k,
       block(width: inner, height: if rumpf-hoehe == auto { raum } else { rumpf-hoehe },
             style(s.body)))
+    // Über dem Rumpf, wie auf der Bühne: Eine gefüllte Schreibfläche bis an den
+    // Fuß deckte die Seitenzahl sonst zu.
+    zier
     // Die Anmerkungen der Folie, unter dem Rumpf und über der Fußzeile.
     //
     // Gefragt wird die Abfrage und nicht der Rumpf. Ein Gang durch den Inhalt
@@ -737,7 +785,7 @@
       // es derselbe Block ist wie zuvor. Zwei Sprites können sich damit nicht
       // überlagern: ihre Marken liegen untereinander, und ein Sprite ist so
       // groß wie seine Marke.
-      let im-browser = html-output.get()
+      let im-browser = ist-html()
       // Unter `pages: "step"` blättert der Fuß der Seite wie ihr Rumpf: eine
       // Anmerkung steht erst auf der Seite, auf der auch ihre Marke steht.
       // Verborgen ist die Fußnote, wenn eines der verfolgten Elemente um sie
@@ -870,7 +918,7 @@
         //
         // Gemessen wird nur der Rumpf; ein `bleed` läuft nie über. Seine
         // Sprites stehen aber mit in der Liste, aus der der Schritt kommt.
-        schritte: html-output.get(), randlos: randlos != none))
+        schritte: ist-html(), randlos: randlos != none))
     }
   }
   // ── Das Lesezeichen dieser Folie ──────────────────────────────────────
@@ -904,7 +952,7 @@
     // Zeichen trägt: ein Kasten, ein Bild, ein `context`. Der zieht sein Band,
     // aber Typst holt aus ihm keine Zeile für das Verzeichnis.
     let leer = leerer-titel(titel) or not titel-hat-text(titel)
-    if html-output.get() or not erste or leer { [] } else {
+    if ist-html() or not erste or leer { [] } else {
       hide(heading(level: buchtiefe, outlined: false, bookmarked: true, titel))
     }
   })
@@ -1029,7 +1077,11 @@
 /// hängt auch die Kopfschicht daran, und eine zweite Messung je Folie kostete
 /// einen Layoutdurchgang, den das Paket nicht hat (siehe CONTRIBUTING,
 /// „Konvergenz").
-#let auf-leinwand(s, style, geo, t, lw, fuer-papier: false, ..args) = {
+///
+/// `darauf` ist, was über der Folie liegt und mit ihr skaliert: die Striche
+/// der Klasse, in den Koordinaten der Folie und nicht der Leinwand.
+#let auf-leinwand(s, style, geo, t, lw, fuer-papier: false, darauf: none,
+                  ..args) = {
   {
     let k = geo.scale
     let hoch = lw.rumpf-hoehe
@@ -1039,7 +1091,7 @@
     // Ohne diese Unterlage stünde alles daneben auf dem Weiß der Seite, und
     // der Schwenk liefe aus dem Band heraus.
     let bar = if not leerer-titel(s.title) and t.header == "band" {
-      t.band-height * k
+      kopf-hoehe(s, t, geo)
     } else { 0pt }
     let unterlage = {
       place(top + left, {
@@ -1072,6 +1124,7 @@
     let inhalt = block(..nackt, width: lw.width, height: lw.height, {
       place(top + left, inhalt)
       place(top + left, slide-chrome(geo-lw, t))
+      if darauf != none { place(top + left, dx: -lw.links, dy: -lw.oben, darauf) }
     })
     // Einpassen: die ganze Leinwand auf die Seite, mittig, und in dem Rand,
     // der dabei frei bleibt, die Zeile, die sagt, was im Vortrag geschieht.
@@ -1105,10 +1158,18 @@
 /// Auf Papier gibt es keine Kopfschicht: Die ganze Leinwand steht auf der
 /// Seite, und der Kopf steht da, wo er hingehört. Deshalb reicht hier die eine
 /// Funktion, und nur `present.typ` nimmt für HTML die zwei Stücke auseinander.
-#let mit-leinwand(s, style, geo, t, fuer-papier: false, ..args) = context {
+#let mit-leinwand(s, style, geo, t, fuer-papier: false, darauf: none, ..args) = context {
   let lw = leinwand-mass(s, style, geo, t)
-  if lw == none { slide-body(s, style, geo, t, ..args) }
-  else { auf-leinwand(s, style, geo, t, lw, fuer-papier: fuer-papier, ..args) }
+  if lw == none {
+    let folie = slide-body(s, style, geo, t, ..args)
+    if darauf == none { folie } else {
+      block(..nackt, width: geo.width, height: geo.height,
+            folie + place(top + left, darauf))
+    }
+  } else {
+    auf-leinwand(s, style, geo, t, lw, fuer-papier: fuer-papier,
+                 darauf: darauf, ..args)
+  }
 }
 
 /// Der Kopf als eigene Schicht über der Leinwand.
@@ -1171,8 +1232,16 @@
 /// Where a slide has a speaker note it stands in that room; where it has none,
 /// ruled lines take its place. Both are the same thing really: the space is
 /// for whatever is not on the slide itself.
+///
+/// `darauf(i)` is what lies on top of slide `i`: the strokes of a class.
+/// `rest` is a function called in a context behind the last slide; it returns
+/// `(bilder: .., texte: ..)`, pages of the size of a slide that become tiles
+/// like one, and text that runs over the paper. `dahinter` is set hidden behind
+/// the last slide.
 #let handout-body(all, facts, style, geo, t, per-page, thema: none,
-                  overflow: "none") = {
+                  overflow: "none", darauf: i => none, dahinter: none,
+                  rest: none, loesungen: false, notizen: true,
+                  tafeln: i => ()) = {
   // Which theme a single slide is set in. A slide carrying `invert` is set in
   // the turned palette on paper too, or the handout would show a different
   // slide than the talk did. `presentation` hands the function in only for a
@@ -1181,6 +1250,9 @@
   let wechselt = thema != none
   let thema = if thema == none { s => t } else { thema }
   set page(paper: "a4", margin: (x: 1.5cm, y: 1.4cm))
+  // Das Blatt sagt selbst, dass es nicht ausgeteilt werden soll.
+  set page(header: context align(right, text(size: 8pt, fill: luma(35%),
+    doc-word("teacher-copy")))) if audience == "teacher"
   set text(size: 10pt, fill: t.strong)
   let gap = 14pt
   let column-gap = 10pt
@@ -1199,30 +1271,30 @@
     [#stack(dir: ttb, spacing: pitch,
             ..range(count).map(_ => line(length: 100%))) <ts-handout-lines>]
   }
+  // Die Fassung für die Klasse hat hier nur Linien, die der Lehrkraft unter der
+  // Notiz die Lösungen. Leer ist, was nichts zeichnet, nicht was keinen Text
+  // hat: eine Notiz nur aus `/ 1:` oder nur aus einem Bild fehlte sonst.
   let room-for-notes(height) = context {
-    let note = note-state.get()
-    if note != none and plain-text(note).trim() != "" {
-      text(size: 9pt, fill: luma(35%), [#note <ts-handout-note>])
-    } else { lines(height) }
+    let note = if mit-privatem and notizen { note-state.get() }
+    let note = if not leerer-titel(note) {
+      text(size: 9pt, fill: luma(35%), privat([#note <ts-handout-note>], "a speaker note"))
+    }
+    let dazu = if loesungen {
+      solution-state.get().map(l => text(size: 9pt, fill: luma(20%), loesung-papier(l)))
+    } else { () }
+    if note == none and dazu.len() == 0 { lines(height) } else { note + dazu.join() }
   }
 
   // Each slide with what the deck knows about it, so the count keeps running
   // across the page breaks. The counting itself happened once, in
   // `presentation`; here the entries are only paired up with their slides.
-  let numbered = all.enumerate().map(((i, s)) => (slide: s, fakten: facts.at(i)))
-
-  let sheets = ()
-  let batch = ()
-  for item in numbered {
-    batch.push(item)
-    if batch.len() == per-page { sheets.push(batch); batch = () }
-  }
-  if batch.len() > 0 { sheets.push(batch) }
+  let numbered = all.enumerate().map(((i, s)) => (slide: s, fakten: facts.at(i),
+                                                   darauf: darauf(i)))
 
   // One `layout` per sheet, not per row: asked again further down the page it
   // would report the *remaining* height, and every slide would come out a
   // different size.
-  sheets.map(sheet => layout(room => {
+  let boegen(items) = items.chunks(per-page).map(sheet => layout(room => {
     let share = (room.height - (per-page - 1) * gap) / per-page
     let note-column = calc.max(4.2cm, room.width * 0.26)
     let w = if beside {
@@ -1242,7 +1314,7 @@
     let framed(item) = context {
       let aussen = umgebungs-block()
       set block(radius: 2pt, stroke: 0.5pt + luma(72%))
-      [#block(width: w, height: h, clip: true, {
+      [#block(width: w, height: h, clip: true, breakable: false, {
         set block(fill: aussen.fill, stroke: aussen.stroke, radius: aussen.radius)
         // Anchored at the left by name. The slide keeps its full width under
         // the scaling and is wider than this frame, and a frame aligns what
@@ -1256,18 +1328,22 @@
         // auf der Folienseite. Ohne das stünde hier der Ausschnitt, und was
         // daneben liegt, hätte der Rahmen weggeschnitten.
         align(top + left, scale(w / geo.width * 100%, origin: top + left,
+              if "bild" in item { item.bild } else {
               mit-leinwand(item.slide, style, geo, thema(item.slide),
-                         fuer-papier: true,
+                         fuer-papier: true, darauf: item.darauf,
                          overflow: overflow, nr: item.fakten.nr,
                          buchtiefe: if item.slide.kind == "section" {
                            item.slide.at("depth", default: 1)
                          } else if item.slide.kind == "title" { 1 } else {
                            item.fakten.data.at("levels", default: ()).len() + 1
-                         })))
+                         }) }))
       }) <ts-handout-frame>]
     }
 
     let rows = sheet.map(item => {
+      // Eine Kachel mit Resten ist keine Folie: sie zählt nicht und trägt
+      // keine Notiz, auch nicht die der letzten Folie davor.
+      if "bild" in item { note-state.update(none); solution-state.update(()) } else {
       // Counted here too, not only in the other two branches: a companion
       // package resolves its targets per slide, and without this every applet
       // in the deck would look as if it stood on the same one.
@@ -1290,9 +1366,12 @@
       step-here.update(())
       sprite-number.update(none)
       counter(footnote).update(0)
+      flaechen-zuruecksetzen(item.fakten)
       // The slide's own `speaker-note` may overwrite this while it is laid
       // out, which is why the note is only read afterwards.
       note-state.update(item.slide.note)
+      solution-state.update(())
+      }
       if beside {
         grid(columns: (w, 1fr), column-gutter: column-gap, align: top,
              framed(item), room-for-notes(h))
@@ -1301,7 +1380,16 @@
         v(8pt, weak: true)
         // Fixed height, so every row is exactly its share of the page and the
         // rows below do not creep upwards when a note runs short.
-        block(width: w, height: share - h - 8pt, room-for-notes(share - h - 8pt))
+        //
+        // Reicht der Platz nicht, wächst die Zeile und das Blatt bricht um.
+        // Mit fester Höhe liefe eine Notiz mit Tabelle und Zeichnung in die
+        // nächste Folie hinein.
+        context {
+          let platz = share - h - 8pt
+          let inhalt = room-for-notes(platz)
+          let mass = measure(block(width: w, inhalt)).height
+          block(width: w, height: if mass <= platz { platz } else { auto }, inhalt)
+        }
       }
     })
     // Weak, here and above: a block in a flow carries the paragraph spacing
@@ -1313,4 +1401,20 @@
     // sum assumes: it replaces the paragraph spacing rather than adding to it.
     rows.join(v(gap, weak: true))
   })).join(pagebreak(weak: true))
+
+  // Hinter jeder Folie ihre Tafeln, als Kachel ohne Nummer und Notiz.
+  boegen(numbered.enumerate().map(((i, e)) => (e, ..tafeln(i).map(b => (bild: b)))).flatten())
+  dahinter
+  if rest != none {
+    context {
+      let (bilder, texte) = rest()
+      if bilder.len() > 0 {
+        pagebreak(weak: true)
+        boegen(bilder.map(b => (bild: b)))
+      }
+      // Text läuft über das Blatt und steht nicht in einer Kachel: auf ein
+      // Drittel verkleinert liest ihn niemand.
+      if texte != none { pagebreak(weak: true); texte }
+    }
+  }
 }

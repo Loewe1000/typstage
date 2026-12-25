@@ -26,6 +26,8 @@ struct HubInfo: Decodable, Sendable {
     let id: String
     let name: String
     let deck: String?
+    /// Der Port der Leitung; er wechselt, wenn der übliche am Mac belegt ist.
+    let ws: Int?
 }
 
 enum PairingError: LocalizedError {

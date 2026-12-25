@@ -11,7 +11,8 @@
 // so a foreign package goes the same road as the one next door. The same
 // mechanism carries anything else that lives in an iframe.
 
-#import "internal.typ": (bridge-jobs, im-dokument, name-of, selector,
+#import "internal.typ": (bridge-jobs, im-dokument, im-fit, name-of,
+                         privat-ab, privat-meldung, selector,
                          slide-counter, step-cursor)
 
 /// Send a job to a bridged element.
@@ -55,6 +56,8 @@
     + "target and the step; a payload carrying them would overwrite the job "
     + "itself. Rename them.")
   context {
+    // In einem `fit` erlaubt, in einer Notiz nicht: Dort hörte niemand zu.
+    assert(im-fit.get() < privat-ab, message: privat-meldung("bridge-job()"))
     // Der Zeiger wird *nicht* vorgerueckt, und das ist Absicht: die Tween
     // eines Applets und der Stichpunkt, der sie erklaert, gehoeren auf
     // denselben Schritt. `auto` heisst darum "der naechste freie", nicht "und

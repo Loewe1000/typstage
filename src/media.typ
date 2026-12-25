@@ -1,7 +1,7 @@
 // Video, embedded documents and Typst-drawn animation, plus what takes their
 // place on paper.
 
-#import "internal.typ": (track, fit-verbot, html-output, name-of, nackt,
+#import "internal.typ": (track, fit-verbot, ist-html, name-of, nackt,
                          slide-counter)
 #import "config.typ": doc-word
 
@@ -87,7 +87,9 @@
     message: "typstage: video(ends-at: …) is a time of day as \"HH:MM\" on a "
       + "24-hour clock, `auto` for the deck's room.bell, or none. Not "
       + repr(ends-at))
-  track(
+  assert(type(radius) == length, message:
+    "typstage: video(radius: …) is a length such as 6pt or 0.5em. Not " + repr(radius))
+  let setzen(rund) = track(
     "video",
     box(width: width, height: height, clip: true, radius: radius,
         if poster == none {
@@ -98,7 +100,7 @@
         }),
     at: at,
     extra: (src: src, autoplay: autoplay, loop: loop, start: start, end: end, muted: muted,
-            controls: controls, radius: radius.pt(), enter: enter,
+            controls: controls, radius: rund.pt(), enter: enter,
             // `auto` reist als das WORT "auto" und nicht als der Wert: der
             // Wert fiele in `sprite-markup` still aus `extra` heraus, das
             // Attribut erschiene nie, und das Video spielte von vorn, ohne
@@ -106,6 +108,11 @@
             // `room.bell`, denn hier ist die Präsentation nicht zu sehen.
             ends-at: if ends-at == auto { "auto" } else { ends-at }),
   )
+  // Ein `em` lässt sich erst im Kontext auflösen. Ohne `em` bleibt der Aufruf,
+  // was er war, ohne den Kontext darum.
+  if radius.em != 0 {
+    context setzen(radius.to-absolute())
+  } else { setzen(radius) }
 }
 
 /// HTML audio from a local file beside the HTML or a direct HTTP(S) media URL.
@@ -159,8 +166,10 @@
   )
   if zoom {
     let farbe = if type(text.fill) == color { text.fill.to-hex() } else { "inherit" }
-    // `text.font` is sometimes a string, sometimes a list: both occur.
-    let familien = if type(text.font) == str { (text.font,) } else { text.font }
+    // `text.font` is sometimes a string, sometimes a list, and an entry of the
+    // list sometimes a dictionary `(name: .., covers: ..)`: all three occur.
+    let familien = (if type(text.font) == array { text.font } else { (text.font,) })
+      .map(f => if type(f) == dictionary { f.name } else { f })
     let stapel = familien.map(f => "\"" + f + "\"") + ("system-ui", "sans-serif")
     regeln.push("body{font-family:" + stapel.join(",")
                 + ";font-size:" + str(calc.round(text.size.pt(), digits: 2)) + "px"
@@ -216,7 +225,7 @@
       slide: slide-counter.get().first(), name: bridge,
     ))<typstage-bridge-target>]
   }
-  context if not html-output.get() {
+  context if not ist-html() {
   // Auf Papier derselbe Trichter wie im Browser, nur mit dem Platzhalter als
   // Rumpf: `track` zählt die Schritte und entscheidet, ob der Platzhalter auf
   // der gesetzten Seite steht.
@@ -272,7 +281,7 @@
   // Wie in `embed`: die Prüfung stammt aus der Zeit, als dieser Zweig auf
   // Papier nicht bei `track` ankam.
   fit-verbot("flipbook")
-  context if not html-output.get() {
+  context if not ist-html() {
   // On paper a single frame has to do. `still` picks which one.
   // Und es geht durch `track`, wie in `embed` und aus demselben Grund: nur
   // dort zählt ein ausgeschriebenes `at` hinter Schritt eins mit, und nur dort

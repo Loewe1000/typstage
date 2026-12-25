@@ -39,8 +39,10 @@ struct ControlBar: View {
                         Trenner()
                         Werkzeug("timer", "Zeit") { zeitOffen = true }
                             .popover(isPresented: $zeitOffen) { ZeitPanel(web: web) }
-                        Werkzeug("play.rectangle", "Medien") { medienOffen = true }
-                            .popover(isPresented: $medienOffen) { MedienPanel(web: web) }
+                        if web.medien {
+                            Werkzeug("play.rectangle", "Medien") { medienOffen = true }
+                                .popover(isPresented: $medienOffen) { MedienPanel(web: web) }
+                        }
                         Werkzeug("rectangle.split.3x1", "Ansicht") { ansichtOffen = true }
                             .popover(isPresented: $ansichtOffen) { AnsichtPanel(web: web) }
                         Werkzeug(web.stiftModus == .auchFinger ? "hand.draw" : "applepencil.tip", "Stift") {
@@ -237,8 +239,7 @@ private struct AnsichtPanel: View {
             Zeile(symbol: "textformat.size.smaller", titel: "Notizen kleiner", taste: "−") { web.taste("-") }
             Zeile(symbol: "textformat.size.larger", titel: "Notizen größer", taste: "+") { web.taste("+") }
             Zeile(symbol: "circle.lefthalf.filled", titel: "Hell / Dunkel", taste: "⇧L") { web.taste("L", shift: true) }
-            Zeile(symbol: "slider.horizontal.3", titel: "Ansicht anpassen …", taste: ",") { web.taste(",") }
-            Zeile(symbol: "keyboard", titel: "Tastenleiste zeigen", taste: "h") { web.taste("h") }
+            Zeile(symbol: "slider.horizontal.3", titel: "Ansicht anpassen …", taste: ",") { web.ansichtAnpassen() }
             Zeile(symbol: "questionmark.circle", titel: "Alle Tasten", taste: "?") { web.taste("?") }
             Divider().padding(.vertical, 4)
             Zeile(symbol: "arrow.clockwise", titel: "Pult neu laden", taste: "") { web.neuLaden() }

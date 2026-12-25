@@ -9,6 +9,10 @@ import SwiftUI
 import WebKit
 import Observation
 
+/// Sagt dem Pult, dass sein Bildschirm gespiegelt wird; 0 = nein. Gilt vor dem Laden wie
+/// danach. Dieselbe Zeile steht in der Mac-App, pruefe.sh vergleicht sie.
+func spiegelRuf(_ nr: Int) -> String { "window.tsGespiegelt=\(nr);if(window.typstage&&typstage.pult&&typstage.pult.gespiegelt)typstage.pult.gespiegelt(\(nr));void 0" }
+
 enum StiftModus: String, CaseIterable, Identifiable {
     /// Sobald der Pencil einmal auf der Folie war, zeichnet nur noch er.
     case automatisch
@@ -39,6 +43,8 @@ final class WebController: NSObject {
     private(set) var istPult = false
     private(set) var schwarz = false
     private(set) var frost = false
+    /// Das Deck hat Video oder Ton.
+    private(set) var medien = false
     private(set) var geladeneURL: URL?
     /// Wann die Verbindung zuletzt stand (für den Wachhund).
     private(set) var zuletztVerbunden = Date.distantPast
@@ -50,23 +56,34 @@ final class WebController: NSObject {
         }
     }
 
+    /// Das iPad wird gespiegelt (AirPlay, Kabel), übertragen oder aufgezeichnet. Gemeldet
+    /// wird eine Nummer: Aufgedecktes gilt nur für diese eine Spiegelung.
+    var gespiegelt = false {
+        didSet {
+            guard gespiegelt != oldValue else { return }
+            spiegelung = gespiegelt ? Int(Date().timeIntervalSince1970 * 1000) : 0
+            setzeSkripte()
+            js(spiegelRuf(spiegelung))
+        }
+    }
+    @ObservationIgnored private var spiegelung = 0
+
     let webView: WKWebView
     private var poll: Timer?
 
     override init() {
         let c = WKWebViewConfiguration()
         c.allowsInlineMediaPlayback = true
+        // Fenster nur nach einem Tipp, nicht von selbst aus einer eingebetteten Seite.
+        c.preferences.javaScriptCanOpenWindowsAutomatically = false
         c.mediaTypesRequiringUserActionForPlayback = []
         c.applicationNameForUserAgent = "Mobile/15E148 TypstageRemote/1"
-        let ucc = WKUserContentController()
         let modus = StiftModus(rawValue: UserDefaults.standard.string(forKey: "stiftModus") ?? "") ?? .automatisch
-        ucc.addUserScript(WKUserScript(source: Self.helfer(modus: modus), injectionTime: .atDocumentStart,
-                                       forMainFrameOnly: true))
-        c.userContentController = ucc
         webView = WKWebView(frame: .zero, configuration: c)
         stiftModus = modus
         super.init()
-        ucc.add(WeakHandler(self), name: "app")
+        setzeSkripte()
+        webView.configuration.userContentController.add(WeakHandler(self), name: "app")
         webView.navigationDelegate = self
         webView.uiDelegate = self
         webView.isOpaque = false
@@ -84,11 +101,35 @@ final class WebController: NSObject {
         }
     }
 
+    private func setzeSkripte() {
+        let ucc = webView.configuration.userContentController
+        ucc.removeAllUserScripts()
+        for q in [Self.helfer(modus: stiftModus), spiegelRuf(spiegelung)] {
+            ucc.addUserScript(WKUserScript(source: q, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        }
+    }
+
     // MARK: Laden
 
     func laden(_ url: URL) {
         geladeneURL = url
-        webView.load(URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData))
+        // Was der Mac noch nicht hat, legt die Seite vorher beiseite.
+        webView.evaluateJavaScript("window.__tsHub&&__tsHub.sichere&&__tsHub.sichere();void 0") { [weak self] _, _ in
+            guard let self, self.geladeneURL == url else { return }
+            self.webView.load(URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData))
+        }
+    }
+
+    /// Der Mac antwortet wieder, vielleicht unter einer neuen Adresse: Die Seite, die
+    /// dasteht, soll sich selbst verbinden.
+    func wecke(_ url: URL, leitung: Int?) {
+        geladeneURL = url
+        js("window.__tsHub&&__tsHub.wecke&&__tsHub.wecke('\(url.absoluteString)', \(leitung ?? 0))")
+    }
+
+    /// Das Blatt „Ansicht anpassen“; ein älteres Deck hat dafür nur die Taste.
+    func ansichtAnpassen() {
+        js("window.typstage&&typstage.pult&&typstage.pult.blatt?typstage.pult.blatt(true):window.__tsTaste&&window.__tsTaste(',')")
     }
 
     func neuLaden() {
@@ -126,6 +167,7 @@ final class WebController: NSObject {
         JSON.stringify({p: !!(window.typstage && typstage.rolle === 'speaker'),
           s: !!(window.typstage && typstage.sprecher && typstage.sprecher.schwarz && typstage.sprecher.schwarz()),
           f: !!(window.typstage && typstage.sprecher && typstage.sprecher.frost && typstage.sprecher.frost()),
+          m: !!document.querySelector('.ts-slide video, .ts-slide audio'),
           v: !!window.__tsVerbunden})
         """
         webView.evaluateJavaScript(s) { [weak self] r, _ in
@@ -134,6 +176,7 @@ final class WebController: NSObject {
             self.istPult = o["p"] ?? false
             self.schwarz = o["s"] ?? false
             self.frost = o["f"] ?? false
+            self.medien = o["m"] ?? false
             self.setzeVerbunden(o["v"] ?? false)
         }
     }
@@ -220,20 +263,37 @@ extension WebController: WKNavigationDelegate, WKUIDelegate {
 
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
                  decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void) {
-        // Links aus Notizen nicht in der Fernbedienung öffnen, sondern in Safari.
+        // Links nicht in der Fernbedienung öffnen, sondern in Safari – auch auf Dateien
+        // neben dem Deck: sie stünden sonst anstelle des Pults da, ohne Weg zurück.
         if navigationAction.navigationType == .linkActivated, let u = navigationAction.request.url,
-           u.host != geladeneURL?.host {
-            UIApplication.shared.open(u)
+           navigationAction.targetFrame?.isMainFrame ?? true,
+           !(vomMac(u) && u.path == webView.url?.path) {
+            oeffneAussen(u)
+            decisionHandler(.cancel)
+            return
+        }
+        // Von selbst darf der Hauptrahmen nur beim Mac bleiben (dessen Adresse wechselt
+        // mit dem Deck); eine eingebettete Seite führt ihn nirgendwohin.
+        if navigationAction.targetFrame?.isMainFrame == true, let u = navigationAction.request.url, !vomMac(u) {
             decisionHandler(.cancel)
             return
         }
         decisionHandler(.allow)
     }
 
+    private func vomMac(_ u: URL) -> Bool {
+        u.host == geladeneURL?.host && u.port == geladeneURL?.port
+    }
+
+    private func oeffneAussen(_ u: URL) {
+        guard ["http", "https", "mailto"].contains(u.scheme?.lowercased() ?? "") else { return }
+        UIApplication.shared.open(u)
+    }
+
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
                  for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
         // `n` („Vortrag nach vorn“) öffnet im Browser ein Fenster; hier gibt es keins.
-        if let u = navigationAction.request.url, u.host != geladeneURL?.host { UIApplication.shared.open(u) }
+        if let u = navigationAction.request.url, !vomMac(u) { oeffneAussen(u) }
         return nil
     }
 
@@ -280,8 +340,13 @@ private final class WeakHandler: NSObject, WKScriptMessageHandler {
     weak var ziel: WebController?
     init(_ z: WebController) { ziel = z }
     func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) {
-        let body = m.body
-        MainActor.assumeIsolated { ziel?.nachricht(body) }
+        MainActor.assumeIsolated {
+            // Auch eine eingebettete fremde Seite erreicht den Handler; gehört wird nur das Pult.
+            let h = m.frameInfo.securityOrigin
+            guard m.frameInfo.isMainFrame, h.host == ziel?.geladeneURL?.host,
+                  h.port == ziel?.geladeneURL?.port ?? 0 else { return }
+            ziel?.nachricht(m.body)
+        }
     }
 }
 

@@ -86,6 +86,10 @@
 const { starte, schlaf } = require("./decklauf/cdp.js");
 const path = require("path");
 
+// Seit 0.6.0 ist der Stift ein Schalter: gewählt schreibt er, sonst zeigt man.
+const waehle = (n) => "(function (n) { var k = document.querySelector('.ts-sp-fk[data-k=stift]');"
+  + " if ((k.getAttribute('aria-pressed') === 'true') !== (n === 'stift')) k.click(); })('" + n + "')";
+
 const WURZEL = path.resolve(__dirname, "..", "..");
 const arg = (n, v) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : v; };
 const CHROME = arg("--browser",
@@ -172,9 +176,9 @@ process.exitCode = 3;
         if (typstage.steps[n].slide === ${f}) { typstage.goto(n, true); return n; }
       } return -1; })()`);
     const zeigerAn = () => pult.ev(
-      `document.querySelector('.ts-sp-wz[data-wz="zeiger"]').click()`);
+      waehle("zeiger"));
     const stiftAn = () => pult.ev(
-      `document.querySelector('.ts-sp-wz[data-wz="stift"]').click()`);
+      waehle("stift"));
 
     // Welche Folie trägt den Rahmen, welche nicht. Gesucht und nicht gezählt.
     const folien = JSON.parse(await pult.ev(`(function(){
@@ -714,7 +718,7 @@ process.exitCode = 3;
           if (typstage.steps[n].slide === ${folie}) { typstage.goto(n, true); return n; }
         } return -1; })()`);
       await schlaf(1200);
-      await pult.ev(`document.querySelector('.ts-sp-wz[data-wz="zeiger"]').click()`);
+      await pult.ev(waehle("zeiger"));
       await schlaf(300);
       const bp = JSON.parse(await pult.ev(
         `(function(){var b=document.getElementById('ts-stage').getBoundingClientRect();
@@ -796,7 +800,7 @@ process.exitCode = 3;
         if (typstage.steps[n].slide === 1) { typstage.goto(n, true); return n; }
       } return -1; })()`);
     await schlaf(700);
-    await pult.ev(`document.querySelector('.ts-sp-wz[data-wz="zeiger"]').click()`);
+    await pult.ev(waehle("zeiger"));
     await schlaf(250);
     await schweb(pult, bp[0] + bp[2] * 0.25, bp[1] + bp[3] * 0.75);
     await schlaf(600);
@@ -822,7 +826,7 @@ process.exitCode = 3;
                     + " -- er zeigte für eine Hand, die es nicht mehr gibt");
       }
       await schlaf(2500);
-      await pult.ev(`document.querySelector('.ts-sp-wz[data-wz="zeiger"]').click()`);
+      await pult.ev(waehle("zeiger"));
       await schlaf(250);
       const bq = JSON.parse(await pult.ev(BUEHNE));
       await schweb(pult, bq[0] + bq[2] * 0.3, bq[1] + bq[3] * 0.7);
@@ -885,7 +889,7 @@ process.exitCode = 3;
         if (typstage.steps[n].slide === 1) { typstage.goto(n, true); return n; }
       } return -1; })()`);
     await schlaf(700);
-    await pult.ev(`document.querySelector('.ts-sp-wz[data-wz="zeiger"]').click()`);
+    await pult.ev(waehle("zeiger"));
     await schlaf(250);
     await schweb(pult, bp[0] + bp[2] * 0.5, bp[1] + bp[3] * 0.5);
     await schlaf(700);
@@ -958,7 +962,7 @@ process.exitCode = 3;
       `(function(){var b=document.getElementById('ts-stage').getBoundingClientRect();
         return JSON.stringify([b.left,b.top,b.width,b.height]);})()`));
     await pult.ev(`typstage.goto(1, true)`); await schlaf(700);
-    await pult.ev(`document.querySelector('.ts-sp-wz[data-wz="zeiger"]').click()`);
+    await pult.ev(waehle("zeiger"));
     await schlaf(200);
     await schweb(pult, bp[0] + bp[2] * 0.5, bp[1] + bp[3] * 0.5);
     await schlaf(500);
@@ -999,10 +1003,10 @@ process.exitCode = 3;
 
     await aufFolie(folien.ohne); await schlaf(700);
     // Der Knopf.
-    await pult.ev(`document.querySelector('.ts-sp-wz[data-wz="stift"]').click()`);
+    await pult.ev(waehle("stift"));
     await schlaf(300);
     await pult.ev(`document.getElementById('ts-hint').textContent = ""`);
-    await pult.ev(`document.querySelector('.ts-sp-wz[data-wz="zeiger"]').click()`);
+    await pult.ev(waehle("zeiger"));
     await schlaf(400);
     const amKnopf = await hinweis();
     if (!amKnopf) {
@@ -1010,7 +1014,7 @@ process.exitCode = 3;
                   + " Textfolie -- die Meldung hängt wieder nur an der Taste");
     }
     // Und die Taste.
-    await pult.ev(`document.querySelector('.ts-sp-wz[data-wz="stift"]').click()`);
+    await pult.ev(waehle("stift"));
     await schlaf(300);
     await pult.ev(`document.getElementById('ts-hint').textContent = ""`);
     await pult.taste("m"); await schlaf(400);
@@ -1020,10 +1024,10 @@ process.exitCode = 3;
                   + " Textfolie");
     }
     // Auf einer Rahmenfolie gibt es etwas zu zeigen, also schweigt sie.
-    await pult.ev(`document.querySelector('.ts-sp-wz[data-wz="stift"]').click()`);
+    await pult.ev(waehle("stift"));
     await aufFolie(folien.mit); await schlaf(900);
     await pult.ev(`document.getElementById('ts-hint').textContent = ""`);
-    await pult.ev(`document.querySelector('.ts-sp-wz[data-wz="zeiger"]').click()`);
+    await pult.ev(waehle("zeiger"));
     await schlaf(400);
     const amRahmen = await hinweis();
     if (amRahmen) {

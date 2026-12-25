@@ -60,26 +60,43 @@ PAARE = [
     ("--sp-leise",       "--sp-grund",         4.5, "leiser Wert auf Grund"),
     ("--sp-marke",       "--sp-kachel",        4.5, "Marke auf Kachel"),
     ("--sp-marke",       "--sp-grund",         4.5, "Marke auf Grund, und der Fokusring"),
-    ("--sp-uhr",         "--sp-kachel",        4.5, "laufende Klassenuhr"),
-    ("--sp-vor",         "--sp-kachel",        4.5, "vor Plan"),
-    ("--sp-alarm",       "--sp-kachel",        4.5, "Warnfarbe auf Kachel"),
-    ("--sp-alarm",       "--sp-alarm-flaeche", 4.5, "Überzeit auf ihrer Fläche"),
-    ("--sp-pille-satz",  "--sp-pille",         4.5, "Satz auf der Signalpille"),
-    ("--sp-ruhig-satz",  "--sp-ruhig",         4.5, "Satz auf der ruhigen Pille"),
+    # Seit 0.6.0 gibt es nur noch eine Farbe mit Bedeutung: Ocker heisst "steht
+    # durch mich am Beamer" oder "der Beamer weicht ab". `--sp-uhr`, `--sp-alarm`
+    # und `--sp-pille` sind darin aufgegangen, `--sp-vor` ist fort (vor dem Plan
+    # zu liegen geht die Wand nichts an), `--sp-spur` und `--sp-alarm-flaeche`
+    # sind jetzt `--sp-ruhig`. Jedes Paar von damals steht hier mit seinem neuen
+    # Namen weiter.
+    ("--sp-ocker",       "--sp-kachel",        4.5, "laufende Klassenuhr, Warnung"),
+    ("--sp-ocker",       "--sp-grund",         4.5, "dasselbe in der Kopfzeile"),
+    ("--sp-ocker",       "--sp-ruhig",         4.5, "Überzeit auf ihrer Fläche"),
+    ("--sp-ocker-satz",  "--sp-ocker",         4.5, "Satz auf der Signalpille"),
+    # Die Notiz liest eine Lehrkraft im Stehen aus einem halben Meter: 7 statt
+    # 4,5, auch fuer das Vergangene.
+    ("--sp-satz",        "--sp-jetzt",         7.0, "Notiz zum Schritt auf ihrer Fläche"),
+    ("--sp-leise",       "--sp-kachel",        7.0, "Notiz, die noch kommt"),
+    ("--sp-marke",       "--sp-kachel",        7.0, "Notiz, die vorbei ist"),
+    ("--sp-leise",       "--sp-privat",        7.0, "Lösung"),
+    ("--sp-satz",        "--sp-ruhig",         7.0, "Lösung zum Schritt, dunkel"),
+    ("--sp-marke",       "--sp-privat",        4.5, "„nur hier sichtbar“"),
+    ("--sp-satz",        "--sp-tafel",         4.5, "Satz auf dem Blatt"),
+    ("--sp-leise",       "--sp-tafel",         4.5, "leiser Satz auf dem Blatt"),
+    ("--sp-satz",        "--sp-ruhig",         4.5, "Knopf auf dem Blatt"),
     ("--sp-grund",       "--sp-satz",          4.5, "die umgedrehte Pille: schwarz"),
     # Die Werkzeugleiste. Das gewaehlte Werkzeug ist eine ruhige Flaeche mit
     # Satzfarbe und einer staerkeren Kante unten -- kein weisser Klotz mehr.
     ("--sp-satz",        "--sp-ruhig",         4.5, "Satz auf dem gewählten Werkzeug"),
+    ("--sp-satz",        "--sp-weiter",        4.5, "der Pfeil auf Weiter"),
+    ("--sp-ocker",       "--sp-ruhig",         4.5, "Schwarz, solange es gilt"),
     ("--sp-marke",       "--sp-ruhig",         3.0, "Kante des gewählten Werkzeugs"),
-    ("--sp-uhr",         "--sp-spur",          3.0, "Uhrbalken in seiner Spur"),
-    ("--sp-leise",       "--sp-spur",          3.0, "Fortschrittsbalken in seiner Spur"),
-    ("--sp-pille",       "--sp-kachel",        3.0, "Signalpille auf Kachel"),
+    ("--sp-leise",       "--sp-ruhig",         3.0, "Fortschrittsbalken in seiner Spur"),
     ("--sp-folienrand",  "--sp-kachel",        3.0, "die Kante der Folie"),
-    ("--sp-kachel",      "--sp-grund",         1.2, "Kachel gegen Grund"),
+    # 1,1 statt 1,2: Die freigegebene Gestaltung misst 1,14. Kacheln trennt der
+    # Abstand; Folie und Vorschau liegen frei und tragen ihren eigenen Rand.
+    ("--sp-kachel",      "--sp-grund",         1.1, "Kachel gegen Grund"),
     ("--sp-rand",        "--sp-grund",         1.2, "Rand auf Grund"),
     ("--sp-rand",        "--sp-kachel",        1.2, "Rand eines Knopfes auf der Kachel"),
-    ("--sp-spur",        "--sp-kachel",        1.2, "Spur auf Kachel"),
-    ("--sp-alarm-flaeche", "--sp-kachel",      1.2, "Überzeitfläche auf Kachel"),
+    ("--sp-jetzt",       "--sp-kachel",        1.2, "die Fläche des Notizteils"),
+    ("--sp-privat",      "--sp-kachel",        1.1, "Lösungskarte gegen Notiz"),
     ("--sp-ruhig",       "--sp-kachel",        1.2, "ruhige Pille auf Kachel"),
 ]
 
@@ -96,7 +113,7 @@ def lies(pfad):
     return (aus, s), None
 
 def main():
-    css = arg("--css", os.path.join(WURZEL, "assets", "typstage-0.5.1.css"))
+    css = arg("--css", os.path.join(WURZEL, "assets", "typstage-0.6.0.css"))
     daten, fehler = lies(css)
     if fehler:
         print("FEHLER: " + fehler, file=sys.stderr)
@@ -123,11 +140,8 @@ def main():
     for bild in ("dunkel", "hell"):
         for name, wert in sorted(p[bild].items()):
             w = wert.strip()
-            # `--sp-kachel-null` *muss* durchsichtig sein: es ist der eine
-            # Halt eines Verlaufs, mit dem die uebervolle Notiz ausblendet,
-            # und ein Verlauf, der von der Kachelfarbe zur Kachelfarbe geht,
-            # blendet nichts aus. Es steht in keinem Paar.
-            if name in ("--sp-schatten", "--sp-kachel-null") or not w.startswith("#"):
+            # Zahlen (`--sp-dimm`, `--sp-tupf-kante`) sind keine Farben.
+            if not w.startswith("#"):
                 continue
             if not farbe.match(w):
                 sagt("%s trägt im %s Bild %s -- eine Farbe mit Alpha. "

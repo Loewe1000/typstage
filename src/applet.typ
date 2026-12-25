@@ -1,5 +1,6 @@
 // The applet document that goes into the frame.
 
+#import "config.typ": ohne-kommentare
 
 /// Colour as three 0…255 components, the way the GeoGebra API wants it.
 #let rgb255(c) = {
@@ -16,7 +17,7 @@
 /// als die beiden anderen -- die tragen sie, damit ein CDN mehrere Fassungen
 /// nebeneinander halten kann, und dieses Skript geht nie über ein CDN. Es
 /// steht wörtlich im `srcdoc` des Rahmens.
-#let boot = read("../assets/geogebra-boot.js")
+#let boot = ohne-kommentare(read("../assets/geogebra-boot.js"))
 
 /// Build the standalone document for one applet.
 ///
@@ -46,6 +47,22 @@
     ..if grid != auto { (showGrid: grid) },
     ..if axes != auto { (showAxes: axes) },
   )
+  // Nur hinten gekürzt: ein `/` vorn heißt "ab der Wurzel des Servers".
+  let quelle = codebase.trim("/", at: end)
+  // `deployggb.js` lädt GeoGebra selbst nach, und zwar von geogebra.org, wo
+  // immer es liegt. Eine eigene `codebase` muss ihm deshalb gesagt werden,
+  // sonst holte ein Deck, das ohne Netz laufen soll, alles bis auf dieses eine
+  // Skript weiter aus dem Netz. Die Ordner darunter sind die des
+  // Offline-Pakets von GeoGebra.
+  //
+  // Um den Konstruktor gelegt und nicht ins Bootskript geschrieben: es gilt nur
+  // für eine eigene Quelle, und mit der Vorgabe bleibt das Dokument, was es war.
+  let eigene = if quelle.match(regex("^(https?:)?//([a-z0-9-]+\\.)*geogebra\\.org(/|$)")) != none { "" } else {
+    ("<script>(function(){var A=window.GGBApplet;if(!A)return;"
+      + "window.GGBApplet=function(){var g=Reflect.construct(A,arguments);"
+      + "g.setHTML5Codebase(" + json.encode(quelle + "/HTML5/5.0/web3d/").replace("</", "<\\/")
+      + ");return g;};})();</script>")
+  }
   let boot-js = boot
     .replace("__PARAMS__", json.encode(params))
     .replace("__ID__", json.encode(name))
@@ -65,7 +82,8 @@
          } else { "" })
       + "</style>"
       + "<div id=\"ts-ggb\" class=\"ts-fit\"></div>"
-      + "<script src=\"" + codebase.trim("/") + "/deployggb.js\"></script>"
+      + "<script src=\"" + quelle + "/deployggb.js\"></script>"
+      + eigene
       + "<script>" + boot-js + "</script>"
   )
 }

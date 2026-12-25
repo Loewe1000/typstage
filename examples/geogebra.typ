@@ -9,7 +9,7 @@
 //
 // Not shipped with the package (see `exclude` in typst.toml).
 
-#import "@preview/typstage:0.5.1": *
+#import "@preview/typstage:0.6.0": *
 #import "@preview/cetz:0.5.2"
 
 #let live = "https://www.geogebra.org/calculator"
@@ -88,15 +88,17 @@
       ],
     )
 
-    ggb-run(at: "1-",
+    // Step 1 is the empty applet; the bullets come on steps 2, 3 and 4, and
+    // each stage carries the number of the bullet that names it.
+    ggb-run(at: "2-",
             "k: x^2+y^2=4", "t=Slider(0,6.283,0.01)",
             "P=(2cos(t),2sin(t))", "s=Segment((0,0),P)")
-    ggb-hide("P", "s", "t", at: "1-")
-    ggb-view(at: 2, x: (-3, 3), y: (-3, 3), grid: false)
-    ggb-show("P", "s", at: 2)
-    ggb-style("P", at: 2, color: accent, point-size: 6)
-    ggb-style("s", at: 2, color: dark, thickness: 3)
-    ggb-animate("t", at: 3, speed: 1.2, trace: ("P",))
+    ggb-hide("P", "s", "t", at: "2-")
+    ggb-view(at: 3, x: (-3, 3), y: (-3, 3), grid: false)
+    ggb-show("P", "s", at: 3)
+    ggb-style("P", at: 3, color: accent, point-size: 6)
+    ggb-style("s", at: 3, color: dark, thickness: 3)
+    ggb-animate("t", at: 4, speed: 1.2, trace: ("P",))
   }),
 
   slide([Drawing instead of jumping], {
@@ -144,9 +146,11 @@
     ggb-style("b", at: "1-", color: luma(55%), thickness: 3, line-style: 2)
     ggb-style("d", at: "1-", color: accent, filling: 0.18, thickness: 4)
 
-    ggb-tween("t_1", at: 1, to: 1, duration: 700)
-    ggb-tween("t_2", at: 2, to: 1, duration: 800)
-    ggb-show("b", at: 2)
-    ggb-show("d", "C", at: 3)
+    // The first stroke waits for step 2, and not only because its bullet does:
+    // on step 1 a tween is never seen, entering the slide puts it at its end.
+    ggb-tween("t_1", at: 2, to: 1, duration: 700)
+    ggb-tween("t_2", at: 3, to: 1, duration: 800)
+    ggb-show("b", at: 3)
+    ggb-show("d", "C", at: 4)
   }),
 )

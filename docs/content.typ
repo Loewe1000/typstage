@@ -1,5 +1,15 @@
 #import "@schule/schuldocs:0.2.0": show-example, show-module, show-code, tip, info, warning
 
+// Ein Verweis auf eine Überschrift dieses Handbuchs. Gesucht ab hier: Im
+// Bündel steht jedes Kapitel mehrmals, in der eigenen Seite, in `alles.html` und
+// im PDF, und die nächste ist jeweils die richtige.
+#let klar(c) = if c.has("text") { c.text } else if c.has("children") { c.children.map(klar).join() } else if c == [ ] { " " } else { "" }
+#let zu(titel) = context {
+  let ziele = query(selector(heading).after(here())).filter(h => klar(h.body) == titel)
+  assert(ziele.len() > 0, message: "kein Abschnitt „" + titel + "“ hinter diesem Verweis")
+  emph(link(ziele.first().location(), titel))
+}
+
 = Über dieses Paket
 
 Das `typstage`-Paket erzeugt aus einer einzigen Typst-Datei eine animierte
@@ -23,7 +33,8 @@ Vortrag.
 / Morph: Dasselbe benannte Element zweimal -- auf zwei Folien oder auf zwei
   Schritten einer Folie. Dazwischen fliegt es, Zeichen für Zeichen.
 / Sprecheransicht: Dieselbe Datei ein zweites Mal geöffnet, mit `#speaker` in
-  der Adresse. Sie trägt Notiz, Uhr und den nächsten Schritt.
+  der Adresse. Sie trägt Notiz, Lösung, Uhr und den nächsten Schritt, und nur
+  du siehst sie.
 
 == Wo es zwischen den anderen steht
 
@@ -35,9 +46,10 @@ Typsts.
 Am nächsten kommen die Typst-Pakete, die selbst HTML schreiben.
 `touying-exporter` setzt je Folie ein SVG und packt die Folge mit `impress.js`
 in eine Datei. `slipst` folgt slipshow und gibt die feste Folie ganz auf: dort
-scrollen "slips" von oben nach unten. Auf der PDF-Seite lohnen daneben `mosaic`,
+scrollen "slips" von oben nach unten. `animo` behält die feste Folie und bewegt und
+verwandelt markierte Stücke darauf, Buchstabe für Buchstabe. Auf der PDF-Seite lohnen daneben `mosaic`,
 das die Folien aus denselben Überschriften schneidet wie dieses Paket (`=` für
-den Abschnitt, `==` für die Folie), und `slydekit`. Drei der siebzehn
+den Abschnitt, `==` für die Folie), und `slydekit`. Drei der
 Beispieldecks sind Adaptionen von mosaic-Decks, damit dieser Vergleich auf dem
 Bildschirm steht und nicht in der Prosa.
 
@@ -60,18 +72,29 @@ Dieses Handbuch ist nach Vorhaben geordnet, nicht nach Funktionen:
 + *Ein Deck von Anfang bis Ende* -- ein Vortrag, zu Ende gebaut
 + *Eine Folie Schritt für Schritt aufdecken* -- `pause`, `stagger`, `anim` und
   der Schrittzeiger
-+ *Etwas vorführen statt behaupten* -- Applet, Video, Daumenkino
++ *Etwas vorführen statt behaupten* -- Applet, Video, Daumenkino, Modell
 + *GeoGebra* -- Konstruktionen, die den Schritten der Folie folgen
 + *Desmos* -- derselbe Weg, ein anderer Rechner
 + *Eine Rechnung entwickeln* -- Magic Move über mehrere Folien
-+ *Den Vortrag halten* -- Tasten, Sprecheransicht, Zeichnen, die zwei Uhren
-+ *Aus einer Quelle drei Ausgaben* -- Präsentation, Foliensatz, Handout
++ *Den Vortrag halten* -- Tasten, Sprecheransicht, Zeichnen, die Klassenuhr
++ *Mit der Klasse arbeiten* -- Klasse wählen, schreiben, Tafel, Lücken, Werte, die
+  Stunde als PDF
++ *Aus einer Quelle drei Ausgaben* -- Foliensatz, Handout, Notizen und
+  Musterlösungen
 + *Das eigene Aussehen* -- Themes, Farben, Leinwand, Bausteine
-+ *Weitergeben* -- wo die Datei liegt und wie groß sie wird
++ *Weitergeben* -- was die Datei verrät und wo sie liegen kann
 + *Was es nicht kann* -- Barrierefreiheit, Reichweite, die harten Grenzen
 + *Wenn nichts passiert* -- die Stolpersteine, in der Reihenfolge, in der man
   über sie fällt
 + *API-Referenz* -- vollständige Funktionsdokumentation
+
+Unterrichtest du, steht das meiste in einem Kapitel:
+#zu("Mit der Klasse arbeiten"). Eine Tabelle an seinem Anfang führt von dem, was du
+vorhast, zum Abschnitt dazu. Was dafür am Pult zu tun ist, zeigt
+#zu("Die Sprecheransicht"), eigene Farben für den Stift #zu("Stiftfarben").
+
+Welcher Baustein einen Namen braucht und was davon im PDF steht, sagt
+#zu("Die Bausteine im Überblick").
 
 #info[
   Die gesetzten Beispiele dieses Handbuchs sind Papier und zeigen deshalb den
@@ -250,8 +273,9 @@ Auch eine Überschrift als Funktionsaufruf zählt nach ihrer Ebene,
 Zwischenüberschrift, die im Rumpf bleibt und keine Folie beginnt, steht in
 einem Block: `#block(heading(level: 3)[…])`.
 
-Die fünf mitgelieferten Themes zeichnen eine tiefere Ebene ruhiger: der Titel
-wird kleiner, und darüber steht, worunter der Abschnitt hängt. Ein eigenes
+Die mitgelieferten Themes zeichnen eine tiefere Ebene ruhiger: der Titel wird
+kleiner, und bei den fünf allgemeinen steht darüber, worunter der Abschnitt
+hängt. Ein eigenes
 Theme liest dafür `s.depth` und `s.parents` und darf beide übergehen.
 
 Was das Deck über seine Gliederung weiß, steht in `info()`: `section` ist die
@@ -337,7 +361,7 @@ dieses Dokument eine Präsentation ist.
 
 // check: dokument
 #show-code[```typ
-#import "@preview/typstage:0.5.1": *
+#import "@preview/typstage:0.6.0": *
 #show: presentation.with(title: [Wie hoch ist der Turm?])
 ```]
 
@@ -447,7 +471,10 @@ Rechnung.
 ]
 ```]
 
-Zu sehen ist sie in der Sprecheransicht und im Handout neben ihrer Folie.
+Zu sehen ist sie in der Sprecheransicht und im Handout neben ihrer Folie. Sie
+kann auch einem Schritt folgen, eine Tabelle oder eine Zeichnung tragen, und
+daneben gibt es Musterlösungen, die nur du siehst; siehe „Notizen“ und
+„Musterlösungen“.
 
 == Eine Anmerkung, die der Saal liest
 
@@ -519,7 +546,7 @@ blättert um wie der Vortrag.
 
 // check: dokument
 #show-code[```typ
-#import "@preview/typstage:0.5.1": *
+#import "@preview/typstage:0.6.0": *
 #show: presentation.with(
   title: [Wie hoch ist der Turm?],
   pages: "step",
@@ -571,7 +598,7 @@ je Seite, die Notiz daneben, und wo keine steht, Linien.
 
 // check: dokument
 #show-code[```typ
-#import "@preview/typstage:0.5.1": *
+#import "@preview/typstage:0.6.0": *
 #show: presentation.with(
   title: [Wie hoch ist der Turm?],
   handout: 3,
@@ -587,7 +614,7 @@ Fünfundvierzig Zeilen, und nichts darin, das nicht oben erklärt wurde.
 
 // check: dokument
 #show-code[```typ
-#import "@preview/typstage:0.5.1": *
+#import "@preview/typstage:0.6.0": *
 
 #show: presentation.with(
   title: [Wie hoch ist der Turm?],
@@ -874,7 +901,7 @@ sie dann kurz nacheinander -- eine Welle statt einer Folge.
 
 #show-code[```typ
 #stagger(stride: 0, stagger: 60)[
-  - alle drei auf Schritt eins
+  - alle drei auf Schritt zwei
   - der zweite 60 ms später
   - der dritte 120 ms später
 ]
@@ -1766,7 +1793,7 @@ Der Ausschnitt ist eine Funktion des Schritts und nichts sonst:
 
 - *Zurückblättern* fährt den Weg rückwärts und landet sauber wieder auf der
   ganzen Folie.
-- *Ein Sprung* -- über die Übersicht, über `#3` in der Adresse, über einen
+- *Ein Sprung* -- über die Übersicht, über `#slide-3` in der Adresse, über einen
   Klick in der Sprecheransicht -- stellt den Ausschnitt, statt ihn zu fahren.
 - *Die Sprecheransicht* zeigt die laufende Folie samt Fahrt, und die Vorschau
   daneben trägt den Ausschnitt mit.
@@ -1807,15 +1834,17 @@ Browser.
 
 *Nur Einblendungen zählen.* Der Zeiger zählt `anim`, `stagger`, `alternatives`
 und `#pause`. Ein Applet, ein Video oder ein `morph` verbraucht *keinen*
-Schritt; solche Elemente sind von Anfang an da. In einer zweispaltigen Folie
-beginnen die Stichpunkte neben einem Applet deshalb bei eins:
+Schritt; solche Elemente sind von Anfang an da, auf Schritt 1. In einer
+zweispaltigen Folie kommt der erste Stichpunkt neben einem Applet deshalb auf
+Schritt 2, wie auf jeder anderen Folie auch -- und der Auftrag, der zu ihm
+gehört, trägt dieselbe Zahl:
 
 #show-code[```typ
 #side-by-side(
   embed(url: "…", width: 100%, height: 220pt),   // kein Schritt
   stagger[
-    - erster Stichpunkt                          // Schritt 1
-    - zweiter Stichpunkt                         // Schritt 2
+    - erster Stichpunkt                          // Schritt 2
+    - zweiter Stichpunkt                         // Schritt 3
   ],
 )
 ```]
@@ -1831,23 +1860,23 @@ kommt danach.
 #anim[Was wir sehen]           // Schritt 3
 ```]
 
-*Ein Schritt vererbt sich nicht nach innen.* Jedes verfolgte Element trägt
-seinen eigenen Schritt. Steckt eines im anderen, gilt für das innere trotzdem
-dessen eigene Angabe:
+*Das innere wartet auf das äußere.* Jedes verfolgte Element trägt seinen
+eigenen Schritt. Steckt eines im anderen, müssen beide dran sein: Zu sehen ist
+das innere erst, wenn auch das äußere dasteht.
 
 #show-code(```typ
-#anim(at: 3)[Ab Schritt drei -- #morph(<m>, $x^2$) aber ab Schritt eins.]
+#anim(at: 3)[Ab Schritt drei -- und #anim(at: 1)[das hier ebenso.]]
 ```)
 
-Bei `morph` ist das richtig so: Das *Ziel* eines Fluges muss beim Betreten der
-Folie schon stehen. Bei einem `anim` in einem `anim` ist es dagegen meist ein
-Versehen -- und es fällt erst beim Blättern auf.
+Ein früherer Schritt im Inneren bleibt also ohne Wirkung; ein späterer gilt.
 
-*Ein Morph steht ab dem ersten Schritt.* Weil beim Zurückblättern die Rollen
-tauschen, gilt das für beide Enden einer Kette. Daraus folgt: *Ein Morph gehört
-nicht in etwas hinein, das erst später erscheint.* Steht er in einer Kachel,
-die im zweiten Schritt kommt, schwebt er schon im ersten Schritt allein an
-dieser Stelle:
+*Ein Morph steht ab dem ersten Schritt.* Dort landet der Flug von der
+Vorfolie, und weil beim Zurückblättern die Rollen tauschen, gilt das für beide
+Enden einer Kette. Daraus folgt: *Das Ziel eines Fluges gehört nicht in etwas
+hinein, das erst später erscheint.* Steht es in einer Kachel, die im dritten
+Schritt kommt, wartet es mit ihr, und beim Folienwechsel gibt es nichts, wohin
+der Flug könnte: Die Formel erscheint dann einfach mit der Kachel. Also steht
+sie frei:
 
 #show-code(```typ
 == In drei Schritten
@@ -1855,22 +1884,22 @@ dieser Stelle:
 #tiles(card[…], card[…], card[…])               // erscheinen nacheinander
 ```)
 
-Für das *erste* Glied einer Kette gibt es eine Ausnahme: Dort kommt kein Flug
-an, die Vorfolie trägt ja keinen Morph dieses Namens. Es nimmt deshalb ein
-`at:` und darf mit seiner Kachel erscheinen:
+Für das *erste* Glied einer Kette gilt das nicht: Dort kommt kein Flug an, die
+Vorfolie trägt ja keinen Morph dieses Namens. Es darf mit seiner Kachel
+erscheinen. Ein `at:` mit dem Schritt der Kachel sagt das ausdrücklich:
 
 #show-code(```typ
 == In drei Schritten
 #tiles(
-  card[Benennen …],
-  card[#morph(<satz>, $a^2 + b^2 = c^2$, at: 2)],   // mit der zweiten Kachel
-  card[Wurzel ziehen …],
+  card[Benennen …],                                 // Schritt 2
+  card[#morph(<satz>, $a^2 + b^2 = c^2$, at: 3)],   // Schritt 3
+  card[Wurzel ziehen …],                            // Schritt 4
 )
 ```)
 
 Trägt die Vorfolie doch einen gleichnamigen Morph, ginge der Flug verloren --
-die Formel erschiene einfach, statt zu fliegen. Das Paket prüft das beim
-Übersetzen.
+die Formel erschiene einfach, statt zu fliegen. Steht das `at:` da, prüft das
+Paket das beim Übersetzen; ohne es bleibt die Übersetzung stumm.
 
 *Ein verschachteltes Element erbt sein Einblenden.* Erscheinen ein äußeres und
 ein inneres verfolgtes Element im selben Schritt, übernimmt das innere `enter`,
@@ -1904,7 +1933,7 @@ nicht bewegen kann -- eine Konstruktion, ein Video, eine gezeichnete Bewegung.
 die Konstruktion, rechts die Stichpunkte, darunter die Befehle.
 
 #show-code[```typ
-#import "@preview/typstage:0.5.1": *
+#import "@preview/typstage:0.6.0": *
 
 #show: presentation.with(theme: themes.lesson)
 
@@ -1923,15 +1952,16 @@ die Konstruktion, rechts die Stichpunkte, darunter die Befehle.
 #ggb-view(x: (-3.6, 4.6), y: (-3.4, 4.6), grid: false)
 #ggb-run("a=1", "f(x)=a*x^2")
 #ggb-style("f", color: accent, thickness: 6)
-#ggb-tween("a", at: 2, to: 2.5, duration: 950)
-#ggb-tween("a", at: 3, to: 0.35, duration: 950)
-#ggb-tween("a", at: 4, to: -1.5, duration: 1300)
+#ggb-tween("a", at: 3, to: 2.5, duration: 950)
+#ggb-tween("a", at: 4, to: 0.35, duration: 950)
+#ggb-tween("a", at: 5, to: -1.5, duration: 1300)
 ```]
 
 `ggb-run` baut die Konstruktion auf, `ggb-style` gibt ihr die Farben der Folie,
 und jedes `ggb-tween` lässt einen Wert auf seinem Schritt an den neuen Wert
 *laufen* statt zu springen -- auf denselben Schritten wie die Stichpunkte
-daneben. Kein Befehl nennt dabei das Applet: steht nur eines auf der Folie,
+daneben: Der erste kommt auf Schritt 2 und nennt die Parabel, die schon
+dasteht, der zweite bringt auf Schritt 3 den ersten Tween mit. Kein Befehl nennt dabei das Applet: steht nur eines auf der Folie,
 finden die Befehle es von selbst. Erst zwei brauchen Namen und ein `target:`.
 
 #tip[
@@ -2055,8 +2085,18 @@ auf, und jedes Begleitpaket kann es genauso tun.
   alles ohne `typstage: 1` wird verworfen, bevor `ready` angesehen wird.
 
   #show-code(```js
-  parent.postMessage({ typstage: 1, ready: 1 }, "*");
+  let n = 0, ruf = setInterval(() => {
+    if (n++ > 100 || frameElement?.dataset.live === "1") clearInterval(ruf);
+    else parent.postMessage({ typstage: 1, ready: 1 }, "*");
+  }, 100);
   ```)
+
+  Wiederholt, weil ein kleines Dokument oft fertig ist, bevor ein großes Deck
+  zuhört; eine einzelne Meldung ginge dann verloren. Sobald sie angekommen ist,
+  setzt die Laufzeit `data-live` am Rahmen. Ein Dokument von einer fremden
+  Adresse sieht den Rahmen nicht, und in Chrome auch eines nicht, das als Datei
+  neben dem Deck liegt. Dafür steht das Fragezeichen: Es meldet sich dann nach
+  dem Laden zehn Sekunden lang.
 ]
 
 #warning[
@@ -2088,7 +2128,8 @@ nur diesen Ausschnitt.
        start: 30, end: 75, loop: true)
 ```]
 
-Die Sprecheransicht hat Wiedergabetasten und eine ziehbare Zeitleiste. `k`
+In der Sprecheransicht stehen die Knöpfe dafür unter der Folie, die ziehbare
+Zeitleiste im Blatt „Medien“ („…“). `k`
 startet oder pausiert, `j` und `l` springen zehn Sekunden innerhalb des Ausschnitts.
 `Shift+L` wechselt Hell/Dunkel. YouTube braucht HTTP(S) und Internetzugang.
 Seine Bedienleiste ist standardmäßig verborgen; `?controls=1` in der URL zeigt
@@ -2103,9 +2144,8 @@ Die Klassenuhr kann bei null einen optionalen Signalton auf der Bühne spielen:
 ```]
 
 `sound` nimmt eine Datei oder direkte URL; `none` lässt die Uhr stumm.
-Die Audiofreigabe des Browsers gilt weiterhin. `speaker-view: (shortcuts: false)`
-verbirgt die Tastaturhilfe beim Start. `h` oder `?` schaltet sie um;
-verborgen nimmt sie keinen Platz ein.
+Die Audiofreigabe des Browsers gilt weiterhin. Alle Tasten zeigt `?` am
+Pult; `speaker-view: (shortcuts: true)` lässt sie als Leiste am unteren Rand stehen.
 
 == Video
 
@@ -2164,112 +2204,6 @@ Ein `video(ends-at: auto)` nimmt die Zeit dann von dort.
   auch das nächste.
 ]
 
-== Mitschreiben: das Textfeld
-
-`textbox` ist ein Kasten auf der Folie, in den während des Vortrags
-geschrieben wird: für das Brainstorming, die offene Frage am Ende, die
-Ergebnisse einer Gruppenarbeit. Typst setzt den Kasten, Maß, Grund und Rand
-kommen wie bei jedem Inhalt aus dem Quelltext; geschrieben wird im Browser.
-
-// check: folie
-#show-code[```typ
-#textbox("ideen", height: 1fr, size: 22pt, alt-font: "Courier New")
-#v(14pt) // Platz für die Foliennummer
-```]
-
-Das erste Argument ist der *Name* des Textes. Unter ihm wird er gespeichert,
-und zwei Felder gleichen Namens zeigen denselben Text: wer am Ende noch einmal
-auf die Sammlung vom Anfang schauen will, setzt das Feld ein zweites Mal.
-
-=== Schreiben und verlassen
-
-Ein Klick in das Feld öffnet es. Wer ohne Maus arbeitet, holt es mit der
-Tabulatortaste heran und drückt die Eingabetaste. Solange es offen ist, geht
-keine Taste an die Präsentation: `o`, `f`, `n`, die Leertaste und die Pfeile
-sind Buchstaben und Schreibmarke. Verlassen wird es auf jedem dieser Wege:
-
-#table(
-  columns: (auto, 1fr),
-  [`Esc`], [Im Vollbild verlässt der Browser mit derselben Taste auch das
-    Vollbild. Wer das nicht will, nimmt einen der anderen Wege.],
-  [`Cmd+Enter` oder `Strg+Enter`], [Verlässt nur das Feld.],
-  [Klick daneben], [Schließt das Feld und blättert nicht. Erst der nächste
-    Klick blättert.],
-  [Knopf „Fertig“], [In der Leiste über dem Feld.],
-)
-
-Ein Presenter, der Bild auf und Bild ab sendet, blättert erst wieder, wenn das
-Feld verlassen ist.
-
-=== Was an Markdown gilt
-
-Offen steht der Text, wie er getippt ist; beim Verlassen steht er gesetzt da.
-
-#table(
-  columns: (auto, 1fr),
-  [`# `, `## `, `### `], [Drei Stufen von Überschriften.],
-  [`**fett**`, `*kursiv*`], [Auch `__fett__` und `_kursiv_`; Unterstriche
-    mitten im Wort bleiben stehen.],
-  [`- ` oder `1. `], [Listen. Zwei Leerzeichen davor rücken eine Ebene ein.
-    Die Eingabetaste führt die Liste weiter, auf einem leeren Punkt beendet
-    sie sie; Tab und Umschalt+Tab rücken ein und aus.],
-  [`\*`], [Der Stern selbst.],
-)
-
-Jede Zeile bleibt eine Zeile. Alles andere ist Text, auch HTML: nichts
-Getipptes wird als Markup oder Skript gelesen.
-
-=== Größe, Schrift, Vorgabetext
-
-`size` ist die Schriftgröße (Vorgabe: die der Folie), `font` die Schrift
-(Vorgabe: die der Folie), `alt-font` eine zweite. Über dem offenen Feld steht
-eine Leiste: kleiner, größer, bei zwei Schriften „Aa“ zum Wechseln, „Leeren“
-(fragt einmal nach und stellt den Vorgabetext wieder her) und „Fertig“.
-`default` ist der Text, mit dem das Feld beginnt:
-
-// check: folie
-#show-code[````typ
-#textbox("plan", height: 200pt, default: ```md
-## Bis Freitag
-- Plakat
-- Vortrag
-```)
-````]
-
-Der Browser setzt mit den Schriften, die auf dem Rechner *installiert* sind,
-der den Vortrag zeigt. Eine Schrift, die nur Typst kennt, etwa aus
-`--font-path`, ersetzt er.
-
-`at` und `enter` wirken wie bei jedem Element. `fill`, `stroke`, `radius`,
-`inset` und `color` gestalten den Kasten, `show <ts-textbox>: set block(..)`
-erreicht seine Fläche. Läuft der Text über das Feld hinaus, rollt er.
-
-=== Wo der Text bleibt
-
-Er übersteht Folienwechsel und Neuladen: gespeichert wird er im Browser
-(`localStorage`) unter dem Pfad der HTML-Datei und dem Namen des Feldes. Die
-Datei selbst ändert sich nicht. Daraus folgt:
-
-- Auf einem anderen Rechner, in einem anderen Browser oder nach dem
-  Umbenennen oder Verschieben der Datei ist das Feld leer.
-- Der Text bleibt auch für die nächste Klasse stehen, die dieselbe Datei
-  sieht. „Leeren“ setzt ihn zurück.
-- Ein privates Fenster oder gesperrter Speicher behält ihn nur, bis das
-  Fenster schließt.
-
-In der Sprecheransicht lässt sich genauso schreiben, und der Saal zeigt den
-Text dabei schon gesetzt. Beide Fenster gleichen sich ab; ist der Saal
-eingefroren, erscheint das Geschriebene beim Auftauen. Ein Druck auf ein Feld
-schreibt dort in jeder Werkzeugstellung, gezeichnet wird daneben.
-
-=== Auf Papier
-
-PDF und Handout zeigen den Kasten mit dem Vorgabetext, nach denselben Regeln
-gesetzt; ohne `default` bleibt er leer, zum Beschreiben mit dem Stift. Was im
-Browser getippt wurde, kennt das PDF nicht. Ausfüllbare PDF-Formularfelder
-kann Typst noch nicht erzeugen; Name, Vorgabe und Maß, die ein solches Feld
-braucht, stehen schon im Aufruf.
-
 == Daumenkino
 
 Bei `flipbook` zeichnet Typst jedes Einzelbild: `render` bekommt `t` von 0.0 bis
@@ -2304,7 +2238,7 @@ ein `flipbook(at: "3-", loop: false)` liegt auf den ersten beiden Schritten stil
 und fängt beim Aufdecken bei null an.
 
 Auf Papier steht ein einziges Bild: `render(0.0)`, oder was `still` an seine
-Stelle setzt. Steht das System des Zuschauers auf "Bewegung reduzieren", läuft
+Stelle setzt; der Druck aus dem Browser kennt `still` nicht und nimmt das erste. Steht das System des Zuschauers auf "Bewegung reduzieren", läuft
 das Daumenkino gar nicht erst los.
 
 #warning[
@@ -2465,7 +2399,7 @@ Farben ändern, den Ausschnitt verschieben, eine Bewegung anstoßen.
 Folienrumpf und geben selbst nichts aus.
 
 #show-code[```typ
-#import "@preview/typstage:0.5.1": *
+#import "@preview/typstage:0.6.0": *
 
 #presentation(
   slide([Ferngesteuert], {
@@ -2783,7 +2717,10 @@ was darin läuft, holt der Browser von `codebase`, ab Werk
 `https://www.geogebra.org/apps/`. Daraus folgen drei Dinge:
 
 + *Ohne Netz bleibt der Rahmen leer.* Wer offline vorführt, legt GeoGebras
-  Dateien daneben und zeigt mit `codebase` darauf.
+  Dateien daneben und zeigt mit `codebase` darauf. In dem Ordner liegen
+  `deployggb.js` und das Modul unter `HTML5/5.0/web3d/`, beides aus GeoGebras
+  Paket zum Selbsthosten. `deployggb.js` allein genügt nicht: Das Modul kommt
+  aus demselben Ordner und nicht aus dem Netz.
 + *Das Applet steht unter GeoGebras Bedingungen*, nicht unter der MIT-Lizenz
   dieses Pakets. Für eine kommerzielle Verwendung sind sie zu lesen.
 + *Der Browser des Zuschauers spricht mit `geogebra.org`.* Wo das nicht
@@ -2826,7 +2763,7 @@ not for commercial use.
 
 // check: dokument
 #show-code[```typ
-#import "@preview/typstage:0.5.1": *
+#import "@preview/typstage:0.6.0": *
 
 #presentation(
   slide([Eine Parabel], {
@@ -3193,9 +3130,10 @@ Vorgabe für alle, eine einzelne Folie darf davon abweichen:
 == Diese eine anders
 #transition("cover", from: "bottom")
 
-// oder, in der Argumentform:
-#slide([Diese eine anders], transition: (kind: "cover", from: "bottom"))[…]
 ```]
+
+In einem Deck aus `slide()` steht dasselbe als Angabe daran:
+`transition: (kind: "cover", from: "bottom")`.
 
 #table(
   columns: (auto, auto, 1fr),
@@ -3346,15 +3284,18 @@ derselben oder auf der nächsten Folie liegt.
   [`←`, `Bild auf`], [einen Schritt zurück],
   [`Pos 1`], [zum ersten Schritt, ohne Bewegung],
   [`Ende`], [zum letzten Schritt, ohne Bewegung],
-  [`o`, `Esc`], [Übersicht aller Folien ein- und ausschalten],
+  [`o`], [Übersicht aller Folien ein- und ausschalten; `Esc` schließt sie],
   [`f`], [Vollbild],
+  [`b`, `.`], [das Bild schwarz schalten und wieder zeigen],
   [`n`], [die Sprecheransicht in einem zweiten Fenster öffnen],
+  [`⇧B`], [eine leere Tafel über die Folie legen, siehe „Die Tafel“],
+  [`⇧K`], [die Klasse wählen, solange keine Sprecheransicht offen ist],
   [`1` bis `9`, `0`], [die Klassenuhr für so viele Minuten, `0` beendet sie;
     auf einer Folie mit `cue`-Gruppe rufen die Ziffern deren Punkte],
   [die Klangtasten des Decks], [spielen ihren Klang im Saal, siehe „Ein Klang
-    auf einer Taste"],
+    auf einer Taste“],
   [`?`], [eine Zeile mit den wichtigsten Tasten einblenden; die Klangtasten
-    des Decks stehen in der Tastenleiste der Sprecheransicht],
+    des Decks nennt `?` in der Sprecheransicht],
 )
 
 Ein Klick in das linke Viertel des Fensters blättert zurück, jeder andere
@@ -3368,9 +3309,10 @@ Klicken springt genau dorthin. Die Marken stehen dort immer, nicht erst beim
 zielen darf. Eine Folie ohne Aufdecken hat nichts zu wählen und bekommt
 deshalb keine Felder.
 
-Die Adresszeile trägt den laufenden Schritt mit, `#12` etwa den zwölften. Ein
-neu geladenes Fenster steht damit wieder an derselben Stelle, und eine von Hand
-geänderte Nummer springt dorthin.
+Die Adresszeile trägt den laufenden Schritt mit, `#slide-3-2` etwa den zweiten
+der dritten Folie. Ein neu geladenes Fenster steht damit wieder an derselben
+Stelle, und eine von Hand geänderte Nummer springt dorthin; mehr dazu unter
+„Die Adresse eines Schritts“.
 
 === Ein Rahmen, der den Fokus hat
 
@@ -3382,100 +3324,279 @@ Alles andere, `Entf` etwa, bleibt beim Rahmen.
 
 == Auf Telefon und Tablet
 
-Ein Tippen blättert, in denselben zwei Hälften wie ein Klick. Ein Wisch
-blättert in der natürlichen Richtung: Der Finger schiebt die Folie nach links
+Ein Tippen blättert wie ein Klick: im linken Viertel zurück, sonst vorwärts.
+Ein Wisch blättert in der natürlichen Richtung: Der Finger schiebt die Folie nach links
 hinaus, also kommt die nächste. Senkrechtes Wischen und zwei Finger bleiben
 beim Browser -- das eine ist Rollen, das andere Zoomen.
 
 == Die Sprecheransicht
 
-`n` öffnet dieselbe Datei ein zweites Mal in einem zweiten Fenster, mit
-`#speaker` an der Adresse: eines für den Beamer, eines für den Vortragenden.
-Beide reden miteinander, auch als lokale Dateien ohne Server.
+`n` öffnet dieselbe Datei ein zweites Mal, mit `#speaker` an der Adresse: ein
+Fenster für den Beamer, eines für dich. Beide reden miteinander, auch als
+lokale Dateien ohne Server. Die Klasse sieht davon nur, was zur Folie gehört:
+Striche, Zeigerpunkt, geschriebenen Text und die Klassenuhr.
 
-Oben steht die laufende Folie über die ganze Breite, darunter die Notiz und
-neben ihr der nächste Schritt, darunter eine Zeile aus vier kleinen Kacheln:
+#show-example(rendered: image("bilder/pult-de.png", width: 100%, alt: "Die Sprecheransicht am iPad quer: links die Folie, darunter Folie 1/6, der nächste Schritt und eine Tabelle, rechts die Notiz mit hervorgehobener Zeile 2, unten die Leiste."), width: 15.2cm)
+
+- *Oben*: die Klasse, was der Beamer zeigt, die Uhrzeit.
+- *Links*: die laufende Folie, auf der du auch schreibst. Darunter „Folie 1/6 ·
+  Schritt 2/3“; ein Tipp darauf zeigt alle Folien. Dann, was als Nächstes kommt,
+  wie lange die Stunde schon läuft und was die Notiz an Tabellen und Abbildungen
+  hat.
+- *Rechts*: die Notiz.
+- *Unten*: die Leiste.
+
+In der *Leiste* hat jeder Knopf seinen festen Platz. Was auf dieser Folie nicht
+geht, ist blass:
 
 #table(
   columns: (auto, 1fr),
   stroke: 0.5pt + luma(180),
-  table.header([*Kachel*], [*was darin steht*]),
-  [verstrichen], [die Zeit seit dem ersten Tastendruck, darunter klein die
-    Uhrzeit an der Wand],
-  [Folie], [Folie #sym.slash Folien, darunter Schritt #sym.slash Schritte, am
-    Fuß der Fortschrittsbalken],
-  [Ziel (min)], [die geplante Dauer -- `d` geht hinein --, darunter Rest und
-    Plan, sobald eine gesetzt ist],
-  [Klassenuhr], [die Uhr, die im Saal an der Wand steht; `t` startet sie],
-  [nächster Schritt], [die Vorschau: was der nächste Tastendruck tut],
+  table.header([*Teil der Leiste*], [*Knöpfe*]),
+  [links], [Zurück, Stift, Tafel, Schwarz, Mehr],
+  [Mitte], [vier Farben, Textmarker, Radierer, Rückgängig, Zeichnen einstellen],
+  [rechts], [Lücke, Werte, Ergebnis, Uhr, Weiter],
 )
 
-Die Naht zwischen Folie und Notiz ist ein Griff: nach unten gezogen gibt er
-der Folie mehr Platz, nach oben der Notiz. Die Tabulatortaste erreicht ihn;
-dann schieben ihn die Pfeiltasten um 16 Pixel, mit Umschalt um 64, `Pos1` und
-`Ende` stellen ihn an die Anschläge, und ein Doppelklick oder `Eingabe` stellt
-ihn zurück. Der Browser merkt sich die Teilung, siehe „Was sich der Browser
-merkt". Ein weiterer Griff zwischen Notiz und
-Vorschau regelt deren Breitenverhältnis; es bleibt beim Ändern der Folienhöhe
-und beim Vergrößern des Fensters erhalten. `h` oder der `?`-Knopf blendet die
-Tastenleiste aus und ein; `speaker-view: (shortcuts: false)` blendet sie beim
-Start aus, solange der Browser sich nicht selbst eine Wahl gemerkt hat. Video und Audio haben im Presenter Wiedergabeknöpfe und Zeitregler. Ein Deck ohne Notizen hat nichts
-zu teilen und bekommt keinen Griff.
+Was mehr Platz braucht, öffnet sich als *Blatt* an der Stelle der Notiz, zum
+Beispiel „Uhr“, „Werte“ oder „Mehr“. Die Folie bleibt dabei frei. Es ist immer nur ein
+Blatt offen. Das Kreuz, `Esc` oder derselbe Knopf schließt es.
 
-Unter den Kacheln die Werkzeugzeile -- Stift, Zeiger und Radierer, die vier
-Farben, Zurücknehmen und Löschen, auf einer Folie mit Video oder Audio dazu die
-Wiedergabe --, darunter die Tastenleiste mit allen Tasten der Ansicht, am Ende
-die Klangtasten des Decks. Der Zustand des Saals -- `schwarz`, `eingefroren`,
-`kein Vortragsfenster` -- steht oben rechts in der Folienkachel, und daneben
-drei kleine Knöpfe, die nur die Ansicht betreffen: hell oder dunkel, `?` für
-die Tastenleiste und das Zahnrad, das die Ansicht anpasst.
+Im hochkanten Fenster steht die Folie oben, darunter links die Notiz und rechts der
+nächste Schritt; die Leiste hat dann zwei Reihen. In einem kleinen Fenster und auf dem
+Handy fehlt die Vorschau, und eine Tabelle steht bei der Notiz.
 
-Die Tasten der Ansicht, die `?` dort auch selbst zeigt:
+#block(breakable: false)[#warning[
+  *Den Bildschirm erweitern, nicht spiegeln.* Im Browser merkt typstage nicht, ob
+  dein Bildschirm gespiegelt wird; dann liest die Klasse Notiz und Lösung mit,
+  solange du sie nicht mit dem Augen-Knopf über der Notiz zudeckst. Die Apps für Mac
+  und iPad (#zu("Die Mac-App")) erkennen eine Spiegelung und decken beides von selbst zu; „Trotzdem
+  zeigen“ gilt nur für diese eine. Eine Bildschirmfreigabe, etwa in einer
+  Videokonferenz, erkennt die Mac-App nicht.
+]]
+
+=== Die Notiz lesen
+
+Trägt die Notiz Schrittangaben (siehe „Notizen“), steht der Teil zum laufenden
+Schritt groß und hinterlegt da, der Rest kleiner. Solange alles passt, steht
+alles ungekürzt da. Reicht der Platz nicht, schrumpfen die übrigen Teile auf
+zwei Zeilen oder eine; erst wenn auch das nicht genügt, rollt die Notiz. Ein Tipp auf eine
+Zeile vergrößert sie, `↑` und `↓` gehen Zeile für Zeile, und der nächste
+Schritt holt den aktuellen Teil zurück.
+
+#table(
+  columns: (auto, 1fr),
+  stroke: 0.5pt + luma(180),
+  table.header([*Knopf über der Notiz*], [*Wirkung*]),
+  [Lösung], [öffnet die Musterlösung; blass, wenn die Folie keine hat],
+  [A− und A+], [die Schrift kleiner und größer, wie `-` und `+`],
+  [durchgestrichenes Auge], [deckt Notiz, Tabelle, Abbildung und Lösung mit
+    einem Griff zu, etwa wenn jemand ans Pult kommt],
+  [zwei Pfeile], [die Notiz groß, die Folie klein: für die Vorbereitung],
+)
+
+Eine Tabelle oder Abbildung aus der Notiz steht in einem eigenen Feld unter der
+Folie. Ein Tipp darauf zeigt sie groß über der Notiz, noch einer legt sie
+zurück. Ein Pfeil am Rand von Notiz, Lösung oder Tabelle heißt: Dort geht es
+weiter, wenn du schiebst.
+
+Verweise in Notiz und Lösung stehen am Pult als Text da und lassen sich nicht
+antippen. Ein Fehlgriff führte sonst mitten in der Stunde aus dem Vortrag.
+
+Im Querformat ist die Naht zwischen Folie und Notiz ein Griff: nach links
+gezogen gibt er der Notiz mehr Platz, nach rechts der Folie. Hochkant ziehst du
+am Wort „Notiz“ nach oben. Ein Doppelklick stellt den Griff zurück. Mit der
+Tastatur erreicht ihn Tab; dann schieben ihn die Pfeiltasten, mit Umschalt in
+größeren Stufen, und `Eingabe` stellt ihn zurück.
+
+=== Die Musterlösung
+
+Hat die Folie eine Lösung (siehe „Musterlösungen“), öffnet sie der Knopf „Lösung“
+über der Notiz. Er leuchtet, solange sie offen ist, und noch ein Tipp deckt sie zu;
+`⇧S` tut dasselbe. Beim Blättern auf derselben Folie bleibt sie offen und hebt
+die Zeile zum Schritt hervor. Von selbst zu geht sie, sobald du die Folie, das
+Fenster oder die App wechselst.
+
+Tippst du zuerst in ein Textfeld, das eine eigene Lösung hat, steht diese
+obenan. Auf dem Tablet bleiben Folie und Lösung über der Bildschirmtastatur
+stehen, sodass sich vergleichen lässt, was die Klasse sagt.
+
+Auf den Beamer kommt sie nie. Es gibt keinen Knopf dafür, und das
+Vortragsfenster wirft Notizen und Lösungen weg, bevor es das erste Bild zeigt.
+
+=== Was der Beamer zeigt
+
+Oben in der Mitte steht, was die Klasse gerade sieht: „Beamer: diese Folie“, „Beamer:
+Tafel 1“, „Beamer: QR-Code“ oder „Beamer: Ergebnis“. Stimmt etwas nicht, wird daraus
+ein Knopf, und ein Tipp darauf bringt es in Ordnung:
+
+- *schwarz*, nach „Schwarz“, `b` oder `.`: Der Beamer ist dunkel, auch die
+  Folie im Pult wird es. Viele Klicker haben eine Taste dafür.
+- *eingefroren*, nach „Mehr → Einfrieren“ oder `e`: Der Beamer behält sein
+  Bild, während du bei dir weiterblätterst.
+- *nicht verbunden*: Das Vortragsfenster ist zu oder antwortet nicht. Ein Tipp
+  öffnet es.
+
+In der iPad-App steht bei abgerissener Leitung ebenfalls „nicht verbunden“. Das ist
+dort ein Hinweis und kein Knopf, denn die App verbindet sich von selbst. Schreib ruhig
+weiter: Das Fehlende reicht sie nach. Beende die App nur nicht, bis die Verbindung
+wieder da ist.
+
+`b` und `.` wirken auch im Vortragsfenster selbst, ohne Sprecheransicht.
+
+#info[
+  Schwarz und Einfrieren aus der Sprecheransicht enden von selbst, sobald ihr
+  Fenster geschlossen wird. Bleibt es offen und trägt nur kein Deck mehr, dauert
+  das bis zu einer Minute.
+]
+
+=== Zeichnen, zeigen, schreiben
+
+Auf der laufenden Folie lässt sich zeichnen; die Striche erscheinen auf dem
+Beamer und bleiben an ihrer Folie. Der Stift ist beim Öffnen gewählt.
+
+#table(
+  columns: (auto, 1fr),
+  stroke: 0.5pt + luma(180),
+  table.header([*Knopf*], [*Wirkung*]),
+  [Stift], [schreibt. Ein zweiter Druck legt ihn weg, dann zeigt die Hand (siehe
+    „Der Zeiger“)],
+  [Textmarker], [malt breit und durchscheinend hinter der Schrift, in Gelb, Grün,
+    Rosa oder Blau. Lücken lässt er in Ruhe],
+  [Radierer], [nimmt den ganzen Strich weg, den er berührt, oder nur die Stelle],
+  [Rückgängig], [nimmt den letzten Strich zurück, holt auch Radiertes wieder und
+    die ganze Zeichnung nach „Zeichnung leeren“],
+)
+
+Vom Textmarker und vom Radierer führt ein zweiter Druck zurück zum Stift.
+
+- *Mit einem Eingabestift* auf dem Tablet schreibt der Stift immer, auch wenn
+  „Stift“ nicht gewählt ist. Sobald er einmal aufgesetzt hat, malt der Finger
+  nicht mehr, sondern zeigt und bedient. Wählst du mit dem Finger ein Werkzeug oder eine
+  Farbe, malt er damit, bis der Stift wieder aufsetzt. „Finger malt“ stellt es fest ein.
+- *Auf einem Textfeld oder einer Lücke* bedient ein Tipp, ein Strich schreibt.
+  Die Einzelheiten stehen unter „Stift, Finger, Maus“.
+
+Der Knopf mit den Reglern neben „Rückgängig“ öffnet das Blatt *„Zeichnen“*:
+
+#show-example(rendered: image("bilder/farben-de.png", width: 100%, alt: "Das Pult mit dem Blatt Zeichnen: je drei Stärken für Stift und Textmarker, Radierer Ganzer Strich oder Nur die Stelle, sechs weitere Farben, Eigene Farbe, Finger malt und Zeichnung leeren. Auf der Folie liegt ein gelber Strich hinter der x-Achse."), width: 15.2cm)
+
+- Stift und Textmarker gibt es fein, mittel und breit.
+- Der Radierer nimmt „Ganzer Strich“ oder „Nur die Stelle“.
+- „Zeichnung leeren“ oder `x` räumt die Folie ab, bei offener Tafel die Tafel.
+
+Der Druck aus dem Browser nimmt die Striche mit, jede Folie in ihrem letzten
+Zustand. Das PDF aus Typst bleibt der saubere Foliensatz, solange es keine
+`annotations` bekommt.
+
+=== Stiftfarben
+
+Vier Farben stehen in der Leiste und passen sich der Folie an: auf hellem Grund
+Schwarz, Rot, Blau und Grün, auf dunklem Weiß und drei helle Töne. Fertige Striche
+behalten ihre Farbe. `c` geht reihum. Ist der Textmarker gewählt, stehen dort seine
+vier Farben.
+
+*Während der Stunde* holst du eine andere im Blatt „Zeichnen“:
+
+- Sechs weitere Farben, die auf der Folie gut zu lesen sind. Sie passen sich hellem
+  und dunklem Grund an wie die festen vier.
+- *„Eigene Farbe …“* öffnet den Farbwähler des Geräts. Diese Farbe bleibt genau
+  so. Ist sie auf der Folie kaum zu sehen, sagt das Pult es.
+
+Die gewählte Farbe steht dann auf dem vierten Platz der Leiste, gilt sofort und bleibt
+in diesem Deck, auch am nächsten Tag. Es gibt immer nur eine; die nächste ersetzt
+sie, und „Eigene Farbe entfernen“ stellt die alte vierte wieder her.
+
+*Im Deck* bestimmt `pen`, welche Farben in der Leiste stehen:
+
+// check: dokument
+#show-code[```typ
+#show: presentation.with(speaker-view: (
+  pen: (colors: (black, red, rgb("#0b6bcb"), rgb("#b5179e"))),
+))
+```]
+
+Es sind Typst-Farben, keine Zeichenketten, und höchstens vier; was darüber hinausgeht,
+bleibt weg. Sie gelten auf jeder Folie und passen sich *nicht* an: Schwarz ist auf
+einer dunklen Folie nicht zu sehen, Weiß nicht auf einer hellen.
+
+=== Mehr
+
+„Mehr“ oder `,` öffnet das Seltene:
+
+#table(
+  columns: (auto, 1fr),
+  stroke: 0.5pt + luma(180),
+  table.header([*Zeile*], [*Wirkung*]),
+  [Einfrieren], [der Beamer behält sein Bild],
+  [iPads sammeln …], [öffnet das Werteblatt; steht nur in Decks mit einer Sammlung],
+  [Lücken einzeln …], [jede Lücke der Folie für sich, dazu „Alle zeigen“ und „Alle
+    zudecken“],
+  [Klasse …], [die Klasse wählen oder anlegen],
+  [Alle Folien], [die Übersicht],
+  [Stunde als PDF …], [siehe „Die Stunde als PDF“],
+  [Hell / dunkel], [nur für diese Ansicht],
+  [Ansicht …], [was die Ansicht zeigt, siehe „Was davon zu sehen ist“],
+  [Alle Tasten …], [die Tasten, nach Gruppen],
+)
+
+Hat die Folie Video oder Audio, stehen unter ihr die Knöpfe zum Abspielen und für
+zehn Sekunden vor und zurück. „…“ daneben öffnet das Blatt „Medien“ mit dem
+Zeitregler.
+
+=== Die Tasten der Sprecheransicht
+
+`?` zeigt sie alle, nach Gruppen; das Blatt bleibt beim Blättern stehen, bis
+`?`, `Esc` oder das Kreuz es wegnimmt.
 
 #table(
   columns: (auto, 1fr),
   stroke: 0.5pt + luma(180),
   table.header([*Taste*], [*Wirkung*]),
-  [`←` `→`], [ein Schritt; `Pos1` `Ende` zum ersten oder letzten],
-  [`↑` `↓`], [die Notiz rollen],
-  [`o`], [die Übersicht],
-  [`b`], [den Saal schwarz schalten],
-  [`e`], [das Bild im Saal auf diesem Schritt einfrieren],
+  [`←` `→`], [ein Schritt; steht ein QR-Code zum Sammeln da, nimmt der erste Druck nur
+    ihn weg; `Pos1` `Ende` zum ersten oder letzten],
+  [`↑` `↓`], [die vorige oder nächste Zeile der Notiz vergrößern],
+  [`+` `-`], [die Größe der Notiz],
+  [`⇧S`], [die Musterlösung öffnen oder zudecken],
+  [`o`], [alle Folien],
+  [`b` `.`], [den Beamer schwarz schalten und wieder zeigen],
+  [`⇧B`], [die Tafel öffnen oder schließen],
+  [`⇧K`], [die Klasse wählen],
+  [`e`], [das Bild auf dem Beamer einfrieren],
   [`n`], [das Vortragsfenster nach vorn holen],
-  [`1`…`9`], [so viele Minuten als Uhr auf der Folie; `0` beendet sie],
-  [`t`], [die Klassenuhr, im Saal als Vollbild],
-  [`⇧t`], [dieselbe Uhr, aber auf der Folie statt über ihr],
+  [`1`…`9`], [so viele Minuten als Uhr auf der Folie; `0` beendet sie. Auf einer
+    Folie mit Lücken deckt die Ziffer die Lücke dieser Nummer auf oder zu],
+  [`t`], [das Blatt „Uhr“, Vollbild gewählt; läuft eine Uhr, beendet `t` sie],
+  [`⇧T`], [dasselbe, „Auf der Folie“ gewählt],
   [`⇧←` `⇧→`], [eine Minute weniger oder mehr, während eine Uhr läuft],
-  [`d`], [die Zieldauer in Minuten],
-  [`r`], [den Stundenzähler auf null zurücksetzen],
+  [`d`], [das Blatt „Uhr“, gleich im Feld für die Zieldauer],
+  [`r`], [den Stundenzähler auf null; ein zweites `r` holt ihn zurück],
   [`m`], [zwischen Stift und Zeiger umschalten],
-  [`c`], [die nächste Zeichenfarbe],
-  [`z`], [den letzten Strich zurücknehmen],
-  [`x`], [die Striche dieser Folie löschen],
-  [`,`], [die Ansicht anpassen: welche Kacheln zu sehen sind],
-  [`⇧L`], [hell oder dunkel, nur für die Ansicht],
-  [`h`], [die Tastenleiste ein- oder ausblenden],
+  [`⇧M`], [zwischen Textmarker und Stift umschalten],
+  [`c`], [die nächste Farbe],
+  [`z`], [Rückgängig, auch `Cmd+Z` und `Strg+Z`],
+  [`x`], [die Striche dieser Folie löschen, bei offener Tafel die der Tafel; `z` holt
+    sie zurück],
   [`k`], [Video und Audio pausieren oder fortsetzen],
   [`j` `l`], [zehn Sekunden zurück oder vor],
-  [`+` `-`], [die Größe der Notiz],
+  [`,`], [„Mehr“ öffnen oder schließen],
+  [`⇧L`], [hell oder dunkel, nur für diese Ansicht],
   [`f`], [Vollbild],
-  [`?`], [diese Tabelle, in der Ansicht],
+  [`?`], [alle Tasten, auch die Klangtasten des Decks],
+  [`Esc`], [schließt, was offen ist, eines nach dem anderen: das Blatt, die große
+    Abbildung, den QR-Code, die Lösung, die Tafel, die Übersicht. Beim Werteblatt geht
+    erst der QR-Code weg. Schwarz und Einfrieren bleiben; die nimmt nur die eigene Taste
+    oder ein Tipp oben im Kopf weg],
 )
 
-Auf der laufenden Folie lässt sich zeichnen und zeigen; die Striche erscheinen
-auf der Leinwand und bleiben an ihrer Folie kleben. `x` löscht sie, `z` nimmt
-den letzten Strich zurück, `c` wechselt die Farbe. `b` schaltet den Saal
-schwarz, `e` friert das Bild auf der Leinwand ein, während man bei sich
-weiterblättert. `m` schaltet zwischen Stift und Zeiger um.
+Die Foliennummer im Pult zählt jede Folie mit, auch Titel und Kapitelanfänge. Die
+gedruckte Nummer auf der Folie zählt sie nicht und kann darum kleiner sein.
 
-#warning[
-  Die Striche werden *nicht* mitgedruckt: die Druckansicht ist der saubere
-  Foliensatz, nicht das Tafelbild.
+Im offenen Werteblatt gehören Ziffern, Komma, `-`, Eingabe, `↑` und `↓` dem Blatt,
+siehe „Werte der Klasse sammeln“.
 
-  Schwarz und Einfrieren enden von selbst, sobald das Sprecherfenster
-  geschlossen wird. Bleibt es offen und trägt nur kein Deck mehr, dauert das bis
-  zu einer Minute.
-]
+Mit `speaker-view: (shortcuts: true)` stehen alle Tasten die ganze Zeit in einer
+Leiste am unteren Rand.
 
 === Der Zeiger
 
@@ -3513,69 +3634,68 @@ Bühne sieht die Bewegung dann gar nicht.
 
 === Was die Ansicht zeigen soll
 
-Eine Kachel, mit der niemand arbeitet, nimmt Platz, der der Notiz fehlt.
-`speaker-view` bestellt ab, was nicht gebraucht wird; was dort nicht steht,
-bleibt an:
+`speaker-view` bestellt ab, was in diesem Deck nicht gebraucht wird; was dort
+nicht steht, bleibt an:
 
 // check: dokument
 #show-code[```typ
 #show: presentation.with(speaker-view: (
   clock: false,                             // keine Klassenuhr
   target: false,                            // keine geplante Dauer
-  pen: (colors: (red, green, rgb("#FF99DD"))),   // eigene Stiftfarben
+  pen: (colors: (red, green, rgb("#FF99DD"))),   // siehe „Stiftfarben“
 ))
 ```]
 
-`tools: false` nimmt Stift, Zeiger, Radierer und Farben weg; die Wiedergabe von
-Video und Audio, `?` und hell/dunkel bleiben. Eine abbestellte Kachel nimmt ihre
-Tasten mit: mit `clock: false` tun `t` und `⇧t` nichts mehr, mit `tools: false`
-weder `m`, `c` und `z` noch `x`. Die Stiftfarben sind Typst-Farben, keine
-Zeichenketten, und es dürfen mehr oder weniger als vier sein.
+`tools: false` nimmt Stift, Textmarker, Tafel, Zeiger, Radierer und Farben weg; die Wiedergabe von
+Video und Audio, „Schwarz“ und „Mehr“ bleiben. Was abbestellt ist, nimmt seine
+Tasten mit: mit `clock: false` tun `t` und `⇧T` nichts mehr, mit `tools: false`
+weder `m`, `⇧M`, `c`, `z` und `x` noch `⇧B`.
 
 === Was davon zu sehen ist
 
 Was `speaker-view` abbestellt, gibt es in diesem Deck nicht. Was davon zu
-sehen ist, entscheidet der Vortragende selbst, am Pult: `,` oder das Zahnrad
-oben in der Folienkachel öffnet ein kleines Blatt oben rechts, das die Folie
-möglichst wenig verdeckt. Darin stehen drei Voreinstellungen und ein Häkchen je
-Teil der Ansicht, je *Modul*:
+sehen ist, entscheidest du selbst, am Pult: „Mehr → Ansicht …“ öffnet ein
+Blatt. Darin stehen drei Voreinstellungen, ein Häkchen je Teil der Ansicht, je
+*Modul*, und die Wahl „Notiz rechts“ oder „Notiz unten“:
 
 #table(
   columns: (auto, auto, 1fr),
   stroke: 0.5pt + luma(180),
   table.header([*Modul*], [*Kennung*], [*was dazugehört*]),
   [nächster Schritt], [`next`], [die Vorschau],
-  [Notiz], [`notes`], [die Notiz des Schritts],
-  [verstrichen], [`elapsed`], [der Stundenzähler und die Uhrzeit],
-  [Fortschritt], [`progress`], [Folie, Schritt und der Balken],
-  [Ziel], [`target`], [Zieldauer, Rest und Plan],
-  [Klassenuhr], [`clock`], [die Uhr für den Saal],
-  [Zeichnen], [`tools`], [Stift, Zeiger, Radierer, Farben, Zurück und Löschen],
-  [Medien], [`media`], [die Wiedergabe; erscheint ohnehin nur auf Folien mit
-    Video oder Audio],
+  [Notiz], [`notes`], [die Notiz mit Tabelle und Abbildung],
+  [Lösungsknopf], [`solution`], [der Knopf „Lösung“; steht nur in Decks, die
+    eine haben],
+  [verstrichene Zeit], [`elapsed`], [„seit 12 min“ unter der Folie],
+  [Folie und Schritt], [`progress`], [der Knopf „Folie 1/6 · Schritt 2/3“],
+  [Zieldauer], [`target`], [„noch 33 min“ unter der Folie, wenn ein Ziel gesetzt ist],
+  [Klassenuhr], [`clock`], [der Knopf „Uhr“],
+  [Zeichenwerkzeuge], [`tools`], [Stift, Tafel, Textmarker, Radierer, Farben und
+    Rückgängig],
+  [Mediensteuerung], [`media`], [die Wiedergabe; erscheint ohnehin nur auf
+    Folien mit Video oder Audio],
+  [Werte der Klasse], [`values`], [„Werte“ und „Ergebnis“; geht nur in Decks, die
+    eine Sammlung haben],
 )
+
+„Notiz unten“ legt die Notiz in voller Breite unter die Folie, die Vorschau daneben.
+Das geht nur quer und in einem Fenster, das hoch genug ist; sonst ist der Knopf blass.
 
 Die laufende Folie (`slide`) ist immer da. Die drei Voreinstellungen:
 
-- *Voll* (`full`): alles, die Vorgabe -- das Pult, wie es immer war.
-- *Unterricht* (`lesson`): nächster Schritt, Notiz, Klassenuhr, Zeichnen und
-  Medien. Die Uhren des Vortrags bleiben weg; die Klassenuhr füllt dann die
-  Kachelzeile allein.
-- *Schlank* (`minimal`): nächster Schritt und Notiz.
+- *Voll* (`full`): alles, die Vorgabe.
+- *Unterricht* (`lesson`): nächster Schritt, Notiz, Lösung, Klassenuhr, Zeichnen,
+  Medien und Werte.
+- *Schlank* (`minimal`): nächster Schritt, Notiz, Lösung und Werte.
 
-Wer davon abweicht, hat eine *angepasste* Ansicht. Jede Änderung wirkt sofort,
-und die Folie nimmt den frei gewordenen Platz: ohne Notiz und Vorschau steht
-sie über die ganze Höhe, ohne Kacheln verschwindet die Kachelzeile samt ihrem
-Abstand. `Esc` oder noch einmal `,` schließt das Blatt. Es ist nicht modal:
-solange der Fokus darin liegt, blättern Leertaste und Pfeile nicht; wer auf die
-Folie klickt oder mit Tab hinausgeht, blättert wie gewohnt. „Alles zurücksetzen“ darin vergisst, was
+Wer davon abweicht, hat eine eigene Ansicht. Jede Änderung wirkt sofort. Was
+ausgeblendet ist, lässt seinen Platz leer, die übrigen Knöpfe rücken nicht nach.
+Zurück, Schwarz, Mehr und Weiter bleiben immer. „Alles zurücksetzen“ vergisst, was
 sich der Browser für das Pult gemerkt hat.
 
 Ausblenden ist nicht Abbestellen: die Tasten bleiben. `r`, `d`, die Ziffern,
-`m`, `c`, `z` und `x` wirken auch, wenn ihre Kachel nicht zu sehen ist. Die
-Klassenuhr zeigt sich dabei von selbst: `t`, `⇧t` oder eine Ziffer blenden ihre
-Kachel ein, solange das Minutenfeld offen ist oder die Uhr im Saal läuft, und
-danach wieder aus. Ebenso `d` die Zieldauer, solange ihr Feld offen ist.
+`m`, `c`, `z`, `x` und `⇧S` wirken auch, wenn ihr Teil nicht zu sehen ist. Der
+Knopf „Uhr“ zeigt sich von selbst, solange eine Klassenuhr läuft.
 
 Das Deck kann den Startwert geben -- für Browser, die sich noch nichts gemerkt
 haben, etwa am Rechner im Klassenzimmer:
@@ -3595,12 +3715,15 @@ Komma der Typst-Liste: `("notes",)`.
 
 === Was sich der Browser merkt
 
-Die Wahl der Module, die Teilung zwischen Folie, Notiz und Vorschau, die mit
-`+` und `-` verstellte Notizgröße, hell oder dunkel und die Tastenleiste merkt
-sich der Browser im `localStorage` -- nicht je Deck, sondern für alle: wer sein
-Pult einmal eingerichtet hat, findet es im nächsten Deck wieder. Gelesen wird
+Die Wahl der Module, Notiz rechts oder unten, die Teilung zwischen Folie und
+Notiz, die Größe der Notiz, „Finger malt“, die Stärken, die Art des Radierers und
+hell oder dunkel merkt sich der Browser im `localStorage` -- nicht je Deck,
+sondern für alle: wer sein Pult einmal eingerichtet hat, findet es im nächsten
+Deck wieder. Gelesen wird
 nur beim Öffnen der Ansicht; eine Änderung in einem anderen Deck baut eine
-offene Ansicht nicht mitten im Vortrag um.
+offene Ansicht nicht mitten im Vortrag um. Ob eine Lösung offen war, merkt er
+sich nicht: Nach einem Neuladen ist sie zu.
+
 
 Wie weit „alle“ reicht, entscheidet der Browser:
 
@@ -3618,7 +3741,8 @@ Browser -- und zwar Feld für Feld. Wer nur die Teilung gezogen hat, bekommt die
 Module weiter aus dem Deck. Was das Deck abbestellt, bleibt abbestellt, ganz
 gleich, was gespeichert ist.
 
-Je Deck merkt sich der Browser nur die Zieldauer (`d`); sie bleibt, auch wenn
+Je Deck merkt sich der Browser nur die Zieldauer (`d`) und die eigene
+Stiftfarbe; beide bleiben, auch wenn
 das Deck neu übersetzt wird und eine Folie dazubekommt. Der Stundenzähler gilt
 für den Tab: er übersteht ein Neuladen, und er übersteht auch, dass die
 Sprecheransicht geschlossen und mit `n` neu geöffnet wird -- das
@@ -3632,32 +3756,47 @@ Neuladen nicht noch einmal zurücksetzt.
 === Hell oder dunkel
 
 Die Ansicht folgt der Systemeinstellung des Rechners, an dem sie steht
-(`prefers-color-scheme`); `⇧L` oder der Knopf mit der Sonne widerspricht ihr,
+(`prefers-color-scheme`); `⇧L` oder „Mehr → Hell / dunkel“ widerspricht ihr,
 und der Browser merkt sich die Wahl für alle Decks. An der Palette des Decks hängt sie *nicht*: die sagt, wie die Wand
 aussieht, nicht das Pult vor dem Vortragenden.
 
 === Eine Uhr, die die Klasse sieht
 
-`t` fragt nach einer Zahl in Minuten, und danach steht auf der Leinwand nichts
-als eine Uhr: weiße `mm:ss`-Ziffern auf Schwarz, aus der letzten Reihe zu lesen.
-Sie ersetzt die Folie und ist für die Minuten gedacht, in denen die Klasse etwas
-tut und nicht zuhört.
+„Uhr“ in der Leiste öffnet das Blatt dazu:
+
++ Mit „−“ und „+“ die Minuten wählen, oder in die Zahl tippen.
++ „Vollbild“ oder „Auf der Folie“ wählen. Das geht auch noch, während sie läuft.
++ „Starten“.
+
+Läuft die Uhr, steht der Rest in der Leiste über dem Wort „Uhr“, und im Blatt gehen „+1
+min“ und „Beenden“. Hat die Folie eine Zeit eingeplant (`class-clock`, siehe „Zwei
+Uhren für die Klasse“), sind die Minuten schon eingestellt und „Auf der Folie“ ist
+gewählt.
+
+Im *Vollbild* steht auf der Leinwand nichts als die Uhr: weiße `mm:ss`-Ziffern auf
+Schwarz, aus der letzten Reihe zu lesen. Das ist für die Minuten gedacht, in denen die
+Klasse etwas tut und nicht zuhört. Mit der Tastatur:
 
 #table(
   columns: (auto, 1fr),
   stroke: 0.5pt + luma(180),
   table.header([*Taste*], [*Wirkung*]),
-  [`t`], [nach Minuten fragen; `Eingabe` startet, `Esc` lässt es],
+  [`t`], [das Blatt „Uhr“ öffnen; Minuten tippen, `Eingabe` startet],
   [`t` (während sie läuft)], [Uhr beenden, Folie wieder da],
   [`⇧→`, `⇧←`], [eine Minute mehr oder weniger, auch während sie läuft],
   [`→` (oder jede andere Blättertaste)], [beendet sie und deckt die Folie auf],
 )
 
+Im selben Blatt steht „Stunde läuft seit“, und unter „Ziel“ trägst du ein, wie lange
+sie dauern soll. Unter der Folie steht dann, wie viele Minuten noch bleiben;
+„Vortragszeiten anzeigen“ blendet das aus und wieder ein. Der Pfeil setzt den
+Stundenzähler auf null, ein zweiter Druck holt ihn zurück.
+
 Bei null hört sie nicht auf, sondern geht auf `+00:01` weiter; die Ziffern
-nehmen die Signalfarbe an, und über ihnen erscheint das Wort „Überzeit".
+nehmen die Signalfarbe an, und über ihnen erscheint das Wort „Überzeit“.
 
 #warning[
-  `t`, wenn sonst nichts an der Wand steht. Keine Uhr, solange Sie reden -- eine
+  `t`, wenn sonst nichts an der Wand steht. Keine Uhr, solange du redest -- eine
   Uhr neben einem Satz zieht den Blick den ganzen Vortrag lang.
 ]
 
@@ -3719,6 +3858,990 @@ animiert, schreibt seine eigene `@media`-Regel.
 ]
 
 
+= Mit der Klasse arbeiten
+
+Was in der Stunde dazukommt: Handschrift, Antworten, Ergebnisse. Du bedienst alles am
+Pult, also in der Sprecheransicht im Browser oder, mit der App (#zu("Die Mac-App")),
+auch auf dem iPad. Was entsteht, gehört der
+Klasse, die du zu Beginn wählst, ist nächste Stunde wieder da und kommt in das PDF der
+Stunde.
+
+#table(
+  columns: (1.5fr, 1.1fr, 1.5fr),
+  stroke: 0.5pt + luma(180),
+  table.header([*Das willst du*], [*Im Deck steht*], [*Mehr dazu*]),
+  [jeder Klasse ihre eigenen Aufzeichnungen], [nichts], [#zu("Eine Klasse wählen")],
+  [auf die Folie schreiben], [nichts], [#zu("Auf die Folie schreiben")],
+  [auf Karo oder in Achsen zeichnen], [`ink-area`], [#zu("Die Schreibfläche")],
+  [Text mitschreiben], [`textbox`], [#zu("Mitschreiben: das Textfeld")],
+  [eine leere Fläche zwischendurch], [nichts], [#zu("Die Tafel")],
+  [etwas aufdecken, das die Klasse zuerst selbst sagt], [`gap`], [#zu("Die Lücke")],
+  [Ergebnisse der Gruppen als Tabelle und Diagramm], [`collection`], [#zu("Werte der Klasse sammeln")],
+  [dasselbe, von den Schul-iPads abgegeben (Mac-App)], [ebenso],
+    [#zu("Werte von Schülergeräten")],
+  [der Klasse mitgeben, was an der Wand stand], [nichts],
+    [#zu("Die Stunde als PDF")],
+)
+
+== Eine Klasse wählen
+
+Hältst du dieselbe Präsentation in mehreren Klassen, bekommt jede ihren eigenen
+Stand: Striche, Texte, Lücken, Tafeln und gesammelte Werte der 7a sieht die 7b nie.
+Auf dem Beamer erscheint kein Klassenname.
+
+Ganz links oben am Pult steht „Klasse“. Ein Tipp darauf, `⇧K` oder „Mehr →
+Klasse …“ öffnet das Blatt:
+
+#show-example(rendered: image("bilder/klasse-de.png", width: 100%, alt: "Das Blatt Klasse rechts neben der Folie: 7a ist gewählt und gesichert, daneben 7b, 9c und Ohne Klasse, darunter Neue Klasse mit Anlegen, Datei im Finder zeigen, Datei laden und 7a leeren."), width: 15.2cm)
+
+Trage beim ersten Mal unter „Neue Klasse“ einen Namen ein und tippe auf
+„Anlegen“. Ab dann steht der Name oben links, und gesichert wird von selbst.
+Steht schon etwas auf den Folien, fragt das Blatt, ob es zur neuen Klasse gehört
+(„Mit dem, was dasteht“) oder ob du leer beginnst.
+
+Sobald es eine Klasse gibt, fragt jede Präsentation zu Beginn einmal „Welche
+Klasse?“. Die Karte dazu steht neben der Folie, die letzte Klasse trägt das Wort
+„zuletzt“. Du musst nicht sofort antworten: Blättern und Schreiben gehen weiter,
+und was du bis dahin schreibst, kommt mit in die Klasse, die du dann wählst. Nach
+dem Blättern steht oben nur noch „Klasse?“.
+
+Gefragt wird auch am nächsten Tag und wenn der Mac dazwischen länger geschlafen
+hat, denn dann sitzt vielleicht jemand anderes davor. Nach einer halben Stunde
+ohne Blättern steht oben „noch 7a?“. Ein Tipp öffnet das Blatt: 7a bestätigen
+oder die Klasse wechseln.
+
+Wer keine Klasse anlegt, wird nie gefragt.
+
+=== Falsche Klasse gewählt
+
+Tippe einfach auf die richtige. Hast du seit der Wahl schon etwas geschrieben,
+fragt das Pult in der ersten halben Stunde nach:
+
+- *„Neues nach 7b mitnehmen“* verschiebt, was seit der Wahl dazukam. In der 7a
+  steht danach wieder ihr alter Stand.
+- *„Nur wechseln“* lässt es in der 7a.
+
+=== Wenn oben etwas anderes steht
+
+#table(
+  columns: (auto, 1fr),
+  stroke: 0.5pt + luma(180),
+  table.header([*oben beim Klassennamen*], [*was zu tun ist*]),
+  [nicht gesichert], [Der Speicher ist voll oder gesperrt. Alles ist noch zu
+    sehen. Das Blatt nennt den Grund und bietet im Browser „Datei sichern“ an.],
+  [zwei Stände], [Die Klasse wurde auch auf einem anderen Gerät geändert, und
+    beides ließ sich nicht zusammenführen. Beide Stände sind gesichert;
+    „Verstanden“ nimmt den Hinweis weg.],
+  [PDF fehlt], [Das PDF ist nicht entstanden. Warum, steht im Blatt.],
+)
+
+=== Weiter unten im Blatt
+
+- *Zwei Antworten auf eine Lücke*: Hast du ohne Klasse etwas in eine Lücke
+  getippt, in der die Klasse schon etwas stehen hat, gilt das der Klasse. Deines
+  steht hier.
+- *Nicht zugeordnet*: Striche oder Texte, deren Folie oder Feld es nach einer
+  Änderung am Deck nicht mehr gibt. „Zur aktuellen Folie“ holt sie dorthin, wo
+  du gerade stehst. Lässt du sie liegen, stehen sie im PDF am Ende.
+- *„7a leeren“* räumt diese Präsentation für diese Klasse ab, nach der
+  Rückfrage „7a wirklich leeren?“. „Zurückholen“ geht bis zum nächsten Leeren oder Klassenwechsel.
+
+Schreibst du ohne Klasse, steht das am nächsten Tag nicht mehr auf der Folie.
+Verloren ist es nicht: Das Blatt bietet es als „Zuletzt ohne Klasse“ an, mit
+„Zu 7a“ und „Verwerfen“. Getippter Text in Textfeldern bleibt ohne Klasse
+stehen.
+
+#info[
+  *Ohne Sprecheransicht* fragt das Vortragsfenster mit einem kurzen Hinweis, und
+  `⇧K` öffnet dort allein die Wahl der Klasse.
+]
+
+== Auf die Folie schreiben
+
+Mit dem Stift am Pult schreibst du überall auf die Folie, dafür muss im Deck nichts
+stehen. Wie du ihn wählst und zurücknimmst, steht unter „Zeichnen, zeigen, schreiben“,
+eigene Farben unter „Stiftfarben“. Brauchst du Karo oder Achsen, setzt du eine
+Schreibfläche in das Deck.
+
+=== Stift, Finger, Maus
+
+#table(
+  columns: (1fr, 1fr, 1fr),
+  stroke: 0.5pt + luma(180),
+  table.header([*Am Pult*], [*Eingabestift*], [*Finger oder Maus*]),
+  [ziehen], [schreibt], [schreibt mit gewähltem „Stift“; nach dem ersten
+    Strich eines Eingabestifts zeigt der Finger],
+  [Tipp auf eine leere Lücke], [deckt auf oder zu], [deckt auf oder zu],
+  [Tipp auf eine Lücke, in der schon etwas steht], [setzt einen Punkt, die
+    Lösung bleibt verdeckt], [deckt auf oder zu],
+  [Tipp auf ein Textfeld], [öffnet es, wenn es leer ist, sonst ein Punkt],
+    [öffnet es],
+  [Tipp daneben], [setzt einen Punkt], [nichts],
+)
+
+Der Unterschied in der dritten Zeile hat einen Grund: Wer „0,5“ in die Lücke
+schreibt, soll mit dem Komma nicht die Lösung aufdecken. Merke dir einfach: *Der
+Stift schreibt, der Finger deckt auf.* An einer Tafel mit Touch lassen sich
+Lücken auch direkt antippen; geschrieben wird immer am Pult.
+
+`z` und „Rückgängig“ nehmen den letzten Strich zurück, gleich ob er auf der
+Folie, einer Fläche oder in einer Lücke liegt. `x` leert sie alle.
+Aufgedecktes und Getipptes bleibt dabei stehen. Ist die Tafel offen, gilt beides
+nur für sie.
+
+=== Die Schreibfläche
+
+// check: folie
+#show-code[```typ
+#side-by-side(
+  ink-area("graph", grid: (x: (-5, 5), y: (-3, 3)), height: 200pt),
+  ink-area("rechnung", grid: "squares", height: 200pt),
+)
+```]
+
+Was auf der Fläche steht, gehört zu ihr und nicht zur Folie: Es fährt mit der
+Kamera mit und erscheint mit der Fläche. Setzt du dieselbe Fläche mit demselben
+Namen auf eine zweite Folie, steht dort dieselbe Zeichnung und wächst weiter.
+Beide sollten gleich groß sein, denn die Zeichnung wird nicht umgerechnet.
+
+#table(
+  columns: (auto, 1fr),
+  stroke: 0.5pt + luma(180),
+  table.header([*`grid`*], [*was darauf steht*]),
+  [`none`], [nichts, die Vorgabe],
+  [`"squares"`], [Karo; `cell: 22pt` ist die Breite eines Kästchens],
+  [`"lines"`], [Linien, anderthalb `cell` auseinander],
+  [`"dots"`], [Punkte],
+  [`(x: (-5, 5), y: (-3, 3))`], [ein Koordinatensystem],
+)
+
+Zum Koordinatensystem gehören noch `step` (Abstand der Zahlen, auch je Achse:
+`step: (1, 10)`), `labels: ($t$, $s$)` oder `none` und `equal`. Mit
+`equal: true`, der Vorgabe, sind beide Einheiten gleich lang; dafür zeigt das
+Bild notfalls etwas mehr als verlangt. Für ein Zeit-Weg-Diagramm ist `false`
+meist richtig:
+
+// check: folie
+#show-code[```typ
+#ink-area(grid: (x: (0, 12), y: (0, 60), step: (1, 10), equal: false,
+                 labels: ($t$, $s$)), height: 1fr)
+```]
+
+`height: 1fr` nimmt den Rest der Folie, auch nach einem `#pause` und in `anim`.
+Mehrere Bausteine mit `1fr` teilen ihn sich.
+
+== Mitschreiben: das Textfeld
+
+`textbox` ist ein Kasten auf der Folie, in den während des Vortrags
+geschrieben wird: für das Brainstorming, die offene Frage am Ende, die
+Ergebnisse einer Gruppenarbeit. Typst setzt den Kasten, Maß, Grund und Rand
+kommen wie bei jedem Inhalt aus dem Quelltext; geschrieben wird im Browser.
+
+// check: folie
+#show-code[```typ
+#textbox("ideen", height: 1fr, size: 22pt, alt-font: "Courier New")
+#v(14pt) // Platz für die Foliennummer
+```]
+
+Das erste Argument ist der *Name* des Textes. Unter ihm wird er gespeichert,
+und zwei Felder gleichen Namens zeigen denselben Text: wer am Ende noch einmal
+auf die Sammlung vom Anfang schauen will, setzt das Feld ein zweites Mal.
+
+=== Schreiben und verlassen
+
+Ein Klick in das Feld öffnet es. Wer ohne Maus arbeitet, holt es mit der
+Tabulatortaste heran und drückt die Eingabetaste. Solange es offen ist, geht
+keine Taste an die Präsentation: `o`, `f`, `n`, die Leertaste und die Pfeile
+sind Buchstaben und Schreibmarke. Verlassen wird es auf jedem dieser Wege:
+
+#table(
+  columns: (auto, 1fr),
+  [`Esc`], [Im Vollbild verlässt der Browser mit derselben Taste auch das
+    Vollbild. Wer das nicht will, nimmt einen der anderen Wege.],
+  [`Cmd+Enter` oder `Strg+Enter`], [Verlässt nur das Feld.],
+  [Klick daneben], [Schließt das Feld und blättert nicht. Erst der nächste
+    Klick blättert.],
+  [Knopf „Fertig“], [In der Leiste über dem Feld, in der Sprecheransicht unter der
+    Folie.],
+)
+
+Ein Presenter, der Bild auf und Bild ab sendet, blättert erst wieder, wenn das
+Feld verlassen ist.
+
+=== Was an Markdown gilt
+
+Offen steht der Text, wie er getippt ist; beim Verlassen steht er gesetzt da.
+
+#table(
+  columns: (auto, 1fr),
+  [`# `, `## `, `### `], [Drei Stufen von Überschriften.],
+  [`**fett**`, `*kursiv*`], [Auch `__fett__` und `_kursiv_`; Unterstriche
+    mitten im Wort bleiben stehen.],
+  [`- ` oder `1. `], [Listen. Zwei Leerzeichen davor rücken eine Ebene ein.
+    Die Eingabetaste führt die Liste weiter, auf einem leeren Punkt beendet
+    sie sie; Tab und Umschalt+Tab rücken ein und aus.],
+  [`\*`], [Der Stern selbst.],
+)
+
+Jede Zeile bleibt eine Zeile. Alles andere ist Text, auch HTML: nichts
+Getipptes wird als Markup oder Skript gelesen.
+
+=== Größe, Schrift, Vorgabetext
+
+`size` ist die Schriftgröße (Vorgabe: die der Folie), `font` die Schrift
+(Vorgabe: die der Folie), `alt-font` eine zweite. Über dem offenen Feld steht
+eine Leiste: kleiner, größer, bei zwei Schriften „Aa“ zum Wechseln, „Leeren“
+(fragt einmal nach und stellt den Vorgabetext wieder her) und „Fertig“. In der
+Sprecheransicht stehen diese Knöpfe unter der Folie, damit sie sie nicht verdecken.
+`default` ist der Text, mit dem das Feld beginnt:
+
+// check: folie
+#show-code[````typ
+#textbox("plan", height: 200pt, default: ```md
+## Bis Freitag
+- Plakat
+- Vortrag
+```)
+````]
+
+Der Browser setzt mit den Schriften, die auf dem Rechner *installiert* sind,
+der den Vortrag zeigt. Eine Schrift, die nur Typst kennt, etwa aus
+`--font-path`, ersetzt er.
+
+`at` und `enter` wirken wie bei jedem Element. `fill`, `stroke`, `radius`,
+`inset` und `color` gestalten den Kasten, `show <ts-textbox>: set block(..)`
+erreicht seine Fläche. Läuft der Text über das Feld hinaus, rollt er.
+
+=== Wo der Text bleibt
+
+Er übersteht Folienwechsel und Neuladen: gespeichert wird er im Browser
+(`localStorage`) unter dem Pfad der HTML-Datei und dem Namen des Feldes. Die
+Datei selbst ändert sich nicht. Daraus folgt:
+
+- Auf einem anderen Rechner, in einem anderen Browser oder nach dem
+  Umbenennen oder Verschieben der Datei ist das Feld leer.
+- Ohne gewählte Klasse bleibt der Text für alle stehen, die dieselbe Datei
+  sehen. „Leeren“ setzt ihn zurück.
+- Ein privates Fenster oder gesperrter Speicher behält ihn nur, bis das
+  Fenster schließt.
+
+Ist am Pult eine Klasse gewählt, gehört der Text ihr und liegt bei ihren
+Strichen, siehe „Eine Klasse wählen“.
+
+In der Sprecheransicht lässt sich genauso schreiben, und der Saal zeigt den
+Text dabei schon gesetzt. Beide Fenster gleichen sich ab; ist der Saal
+eingefroren, erscheint das Geschriebene beim Auftauen. Ein Tipp auf ein Feld
+öffnet es, ein Strich schreibt darüber. Steht schon etwas darin, setzt ein
+Tipp mit dem Eingabestift nur einen Punkt; der Finger öffnet es immer.
+
+== Die Tafel
+
+„Tafel“ in der Leiste oder `⇧B` legt eine leere Tafel über die Folie. Im Deck
+steht dafür nichts, sie ist immer da.
+
+#show-example(rendered: image("bilder/tafel-de.png", width: 100%, alt: "Das Pult mit offener Tafel auf Karo. Unter der Tafel stehen Tafel 1 von 1, zu Folie 1, Papier und Neu. Rechts ist das Blatt Tafeln offen: Karo, Linien, Punkte, Achsen, Leer, ein kleines Bild der Tafel und Tafel löschen."), width: 15.2cm)
+
+- *„Papier“* unter der Tafel öffnet das Blatt „Tafeln“. Dort wählst du *Karo, Linien,
+  Punkte, Achsen* oder *Leer*, auch wenn schon etwas darauf steht. Ein Tipp auf ein
+  Bild holt diese Tafel, „Tafel löschen“ fragt vorher nach.
+- *„Weiter“ und „Zurück“ schließen nur die Tafel.* Du stehst danach auf
+  derselben Folie und demselben Schritt wie vorher.
+- *„Neu“* legt eine weitere an. Mit `‹` und `›` gehst du durch alle Tafeln der
+  Klasse. „zu Folie 4“ sagt, bei welcher Folie sie entstanden ist.
+- Beim ersten Öffnen nach der Klassenwahl ist die Tafel immer leer. Die von
+  letzter Stunde holst du mit `‹`.
+- In der Übersicht steht an der Folie „+ 1 Tafel“. Am Pult öffnet ein Tipp
+  darauf die Tafel.
+
+Eine Tafel, auf der nichts steht, verschwindet beim Schließen von selbst.
+
+== Die Lücke
+
+`gap` lässt im Text, in einer Formel, einer Liste oder einer Tabelle etwas frei.
+In den eckigen Klammern steht die Lösung:
+
+// check: folie
+#show-code[```typ
+Die Steigung ist #gap[2].
+
+$x^2 + 6x + #gap[$9$] = (x + #gap[$3$])^2$
+
+Eigenes Beispiel: #gap("beispiel", width: 12em)
+```]
+
+Ein Tipp deckt die Lösung auf, noch einer verdeckt sie wieder; geblättert wird
+dabei nicht. Mit dem Stift schreibst du hinein, was die Klasse sagt. Deckst du
+danach auf, steht die Lösung da und das Geschriebene ist nur verdeckt, nicht
+weg.
+
+#show-example(rendered: image("bilder/luecken-de.png", width: 100%, alt: "Das Pult mit Lücken: Die erste ist aufgedeckt, 2 und 3 tragen ihre Nummer, in die vierte ist mit dem Stift geschrieben. In der Leiste steht 1/3 über dem Wort Lücke."), width: 15.2cm)
+
+Am Pult trägt jede leere Lücke eine kleine Nummer, auf dem Beamer nicht. Ist sie
+offen oder beschrieben, verschwindet die Nummer. „Lücke“ in der Leiste deckt die nächste
+verdeckte auf; „1/3“ darüber sagt, wie viele schon offen sind. Eine bestimmte, die zu
+klein zum Treffen ist, oder alle auf einmal gibt es unter „Mehr → Lücken einzeln …“.
+Mit der Tastatur schaltet auf so einer Folie die Ziffer ihre Lücke auf und zu.
+
+- *Ohne Lösung* braucht die Lücke einen Namen und eine Breite. Ein Tipp öffnet
+  dann eine Zeile zum Tippen, höchstens 200 Zeichen. `tap: "type"` macht das
+  auch bei einer Lücke mit Lösung; aufgedeckt wird sie über ihre Nummer.
+- *`reveal: auto`* gibt der Lösung einen eigenen Schritt, dann deckt „Weiter“
+  sie auf. Eine Zahl nennt den Schritt. Antippen geht trotzdem.
+- *Die Breite* richtet sich nach der Lösung und lässt Platz für Handschrift.
+  `width` und `height` legen sie fest, `color` ist die Farbe der Lösung. Was
+  breiter ist als die Spalte, die Tabellenzelle oder `width`, bricht um.
+- *In einer Tabelle* steht der Text neben einer Lücke meist oben und die Lücke
+  höher als er. `table(align: horizon, …)` bringt beide auf eine Höhe.
+- *In einer Hochzahl oder einem Zähler* sähe die Linie wie ein Bruchstrich aus.
+  `frame: "box"` setzt einen kleinen Kasten: `$x^#gap(frame: "box")[2]$`.
+- *In einer `scene`* geht weder eine Lücke noch eine Schreibfläche, weil sie dort
+  in jedem Zwischenbild noch einmal stünde. Setze sie daneben; der Bau sagt es.
+  In einer Fußnote, einer Notiz und einer Musterlösung geht beides auch nicht.
+- Soll eine Zeile einer Liste samt Lücke erst später kommen, wird die ganze
+  Zeile animiert, nicht nur die Lücke.
+
+`gap("9")` in runden Klammern ist ein Name und keine Lösung; der Bau bricht dann
+ab und sagt, wie es heißen muss.
+
+== Werte der Klasse sammeln
+
+Sieben Gruppen würfeln, jede ruft ihre Ergebnisse herein, und auf der Folie
+entsteht daraus das Diagramm. Du tippst die Zahlen am Pult ein, oder die Gruppen
+geben sie selbst ab, siehe #zu("Werte von Schülergeräten"). Auch eine CSV-Datei
+kann sie liefern, siehe „Aus einer CSV-Datei“. *Die Klasse sieht
+sie erst, wenn du „Ergebnis“ drückst*, vorher nur, wer schon fertig ist.
+So bleibt Zeit für eine Vermutung.
+
+Im Deck stehen dafür zwei Dinge: eine *Sammlung*, die sagt, was gezählt oder
+gemessen wird, und darunter so viele Tabellen und Diagramme dazu, wie du willst,
+auch auf mehreren Folien.
+
+#table(
+  columns: (auto, 1fr),
+  stroke: 0.5pt + luma(180),
+  table.header([*Baustein*], [*wofür*]),
+  [`collection`], [die Sammlung; sie zeigt selbst nichts und steht deshalb immer in einem
+    `#let`],
+  [`number-field`], [eine gemessene Größe darin, mit Einheit und Grenzen],
+  [`data-table`], [die Tabelle],
+  [`bar-chart`], [Balken, einer je Feld, über alle Gruppen zusammengezählt; nur
+    für Anzahlen, nicht für Messwerte],
+  [`scatter-chart`], [eine Punktwolke aus zwei Feldern, auf Wunsch mit
+    Ausgleichsgerade],
+)
+
+=== Beispiel 1: Ist der Würfel fair?
+
+Jede Gruppe wirft 80-mal und zählt, wie oft welche Zahl kommt.
+
+// check: folgen
+#show-code[```typ
+#let wurf = collection("Würfe", fields: range(1, 7), groups: 7, total: 80)
+
+== Ist der Würfel fair?
+80 Würfe je Gruppe. Wie oft fällt welche Zahl?
+#side-by-side(
+  data-table(wurf),
+  bar-chart(wurf, percent: true, reference: 1/6, height: 250pt),
+)
+```]
+
+#show-example(rendered: image("bilder/werte-wuerfel-de.png", width: 100%, alt: "Die Folie im Klassenraum: links die Tabelle mit sechs Gruppen und der Summe, rechts sechs Balken in Prozent mit gestrichelter Linie bei einem Sechstel."), width: 11cm)
+
+- `fields` nennt, was gezählt wird, hier die Zahlen 1 bis 6. Bloße Zahlen und
+  Wörter sind Zählfelder und nehmen ganze Zahlen ab 0.
+- `groups: 7` ist die *höchste* Gruppennummer. Sind heute nur sechs Gruppen da,
+  stellst du das am Pult ein. Eine Liste wie `("rot", "blau")` gibt den Gruppen
+  Namen.
+- `total: 80` ist die Summe, die herauskommen soll. Am Pult steht dann
+  „38 von 80, es fehlen 42“. Das ist ein Hinweis, gesperrt wird nichts.
+- `reference: 1/6` zeichnet die gestrichelte Linie, `percent: true` beginnt mit
+  Prozent. Umschalten geht am Pult.
+
+=== Beispiel 2: Eine Messreihe
+
+Strom und Spannung an einem Widerstand, so viele Messungen, wie die Zeit
+hergibt:
+
+// check: folgen
+#show-code[```typ
+#let ohm = collection("Kennlinie", multiple: true, fields: (
+  number-field("I", label: [$I$], unit: [A], min: 0, axis: (0, 0.6)),
+  number-field("U", label: [$U$], unit: [V], min: 0, axis: (0, 12)),
+))
+
+== Kennlinie eines Widerstands
+#side-by-side(
+  data-table(ohm, rows: 8, height: 280pt),
+  scatter-chart(ohm, fit: "proportional", height: 280pt),
+)
+```]
+
+#show-example(rendered: image("bilder/werte-kennlinie-de.png", width: 100%, alt: "Die Folie im Klassenraum: links sechs Messungen, die vierte ausgeblendet, rechts fünf Punkte auf einer Geraden durch den Ursprung mit der Gleichung U = 22,2 · I."), width: 11cm)
+
+- `multiple: true` nimmt beliebig viele Einträge statt einen je Gruppe. Mit
+  `groups` dazu lässt sich angeben, von welcher Gruppe eine Messung stammt.
+- `number-field` ist eine Messgröße. `min` und `max` weist das Pult zurück,
+  `integer: true` lässt nur ganze Zahlen zu.
+- `axis: (0, 12)` hält die Achse fest. Das lohnt sich, wenn die Klasse vorher
+  eine Vermutung in das leere Diagramm zeichnet: Sie passt dann noch, wenn die
+  Punkte kommen. Ein Wert außerhalb wird zu einem Pfeil am Rand.
+- Der Name in Anführungszeichen, hier `"U"`, steht in der Gleichung, wenn `label`
+  länger als drei Zeichen ist. Nimm dafür das Formelzeichen.
+- `fit: "proportional"` legt die Gerade durch den Ursprung, `"linear"` lässt den
+  Achsenabschnitt frei. Zu sehen ist sie erst, wenn du am Pult „Details → Gerade“
+  drückst.
+
+=== Beispiel 3: Abstimmen mit Handzeichen
+
+Ohne `groups` und `multiple` gibt es genau eine Zeile, zum Hochzählen:
+
+// check: folgen
+#show-code[```typ
+#let stimmen = collection("Abstimmung", fields: ("steigt", "bleibt gleich", "fällt"))
+
+== Was passiert mit der Stromstärke?
+Der Draht wird doppelt so lang, die Spannung bleibt.
+#bar-chart(stimmen, height: 1fr)
+#v(14pt) // Platz für die Foliennummer
+```]
+
+#show-example(rendered: image("bilder/werte-abstimmung-de.png", width: 100%, alt: "Die Folie im Klassenraum: drei Balken, steigt 3, bleibt gleich 8, fällt 16."), width: 11cm)
+
+Im Werteblatt stehen dafür *+1* und *−1*. Der Balken wächst auf dem Beamer mit, sobald
+das Ergebnis gezeigt ist; für eine ehrliche Abstimmung zählst du verdeckt und
+zeigst am Ende.
+
+=== Eingeben
+
+Auf einer Folie mit Tabelle oder Diagramm gehen in der Leiste „Werte“ und „Ergebnis“.
+„5/7“ über „Werte“ heißt: Fünf von sieben Gruppen sind eingetragen. „Werte“ öffnet das
+Blatt dazu an der Stelle der Notiz. Dort steht je Gruppe eine Zeile:
+
+#show-example(rendered: image("bilder/werte-eingabe-de.png", width: 100%, alt: "Das Pult mit geöffnetem Werteblatt: oben der Satz Es fehlen die Gruppen 6, 7, darunter eine Tabelle mit einer Zeile je Gruppe, bei Gruppe 4 steht 83 mit Ausrufezeichen, unten das Zahlenfeld. Auf der Folie stehen nur Haken."), width: 15.2cm)
+
++ Ein Feld antippen oder *„Eintippen“* drücken; das wählt die erste fehlende Gruppe.
++ Zahl tippen, *OK*, nächste Zahl. Nach dem letzten Feld geht es von selbst zur
+  nächsten Gruppe, die noch fehlt.
++ Verbessern: das Feld antippen und die neue Zahl tippen. Es geht auch, wenn du *mit
+  dem Finger auf die Zelle der Tabelle auf der Folie* tippst. Der Stift schreibt dort
+  weiter auf die Folie.
++ Bei einer Messreihe legt *„+ Neu“* eine weitere Zeile an.
+
+#table(
+  columns: (auto, 1fr),
+  stroke: 0.5pt + luma(180),
+  table.header([*rechts in der Zeile*], [*was es heißt*]),
+  [Haken], [vollständig],
+  [83 !], [die Summe ist 83 und stimmt nicht; ein „!“ steht auch bei anderem, das du
+    prüfen solltest],
+  [kleines iPad], [ein iPad ist da und hat noch nichts abgegeben],
+  [Strich, Zahlen durchgestrichen], [zählt nicht mit],
+)
+
+Nimmt das Blatt eine Zahl nicht an, bleibt es beim ersten Tipp auf das Kreuz
+oben offen und sagt, warum. Der zweite schließt es ohne die Zahl.
+
+Auf dem iPad klappt keine Tastatur auf. Am Mac gehen auch die Tasten:
+
+#table(
+  columns: (auto, 1fr),
+  stroke: 0.5pt + luma(180),
+  table.header([*Taste bei offenem Blatt*], [*Wirkung*]),
+  [`0` bis `9`, `,`, `-`, Rücktaste], [tippen; die Ziffern stellen dann keine
+    Uhr],
+  [`Eingabe`, `⇧Eingabe`], [OK, oder ein Feld zurück],
+  [`↑` `↓`], [die vorige oder nächste Gruppe],
+  [`←` `→`], [blättern wie immer],
+  [`Esc`], [das Blatt schließen],
+)
+
+=== Aus einer CSV-Datei
+
+*„Werte“ → „Details“ → „CSV-Datei lesen …“*, Datei wählen, fertig. Das Pult liest sie
+sofort und sieht dann alle 5 Sekunden nach, ob neue Werte darin stehen. Das passt, wenn
+ein Messprogramm laufend in eine Datei schreibt. Nötig ist die *Typstage-App auf dem Mac*,
+siehe #zu("Die Mac-App")\; nur im Browser ist der Knopf blass.
+
+Oben in der Datei stehen die Überschriften, darunter die Zahlen, zum Beispiel in
+`messung.csv`:
+
+#show-code[```
+I in A;U in V
+0,1;2,2
+0,2;4,5
+0,3;6,6
+```]
+
+Die Felder der Sammlung heißen wie die Überschriften:
+
+#show-code[```typ
+#let ohm = collection("Kennlinie", multiple: true, fields: (
+  number-field("I", unit: [A]),
+  number-field("U", unit: [V]),
+))
+#side-by-side(data-table(ohm), scatter-chart(ohm))
+```]
+
+Im Werteblatt steht dann „messung.csv: 3 Zeilen, zuletzt 14:03:20“. Die Klasse sieht
+die Werte wie sonst erst nach *„Ergebnis“*. Gelesen wird danach weiter: Tabelle und
+Diagramm wachsen vor der Klasse mit.
+
+- *„alle 5 s“* und *„alle 10 s“* stellen ein, wie oft das Pult nachsieht.
+- *„Beenden“* hört auf zu lesen, die Werte bleiben. Auch ein Klassenwechsel, „Alle Werte
+  leeren …“ und das Schließen oder Neuladen des Vortrags beenden das Lesen.
+- Der Knopf *„Werte“* zeigt auch bei geschlossenem Blatt, dass gelesen wird, und
+  trägt ein Warndreieck, wenn die Datei fehlt oder nicht passt.
+- „zuletzt“ nennt die Zeit, zu der die Datei geschrieben wurde. War das nicht heute,
+  steht dort das Datum.
+- *„Weiter lesen: messung.csv“* nimmt dieselbe Datei wieder auf, auch in der nächsten
+  Stunde. Von selbst beginnt nichts.
+- Am iPad und am Handy geht alles außer der Auswahl einer neuen Datei.
+
+*So muss die Datei aussehen:*
+
+- *Überschriften:* der Name oder das `label` des Feldes, auch mit Einheit, etwa „U“,
+  „U (V)“, „U [V]“, „U/V“ oder „U in V“. Die Reihenfolge ist egal, fremde Spalten stören
+  nicht. Gibt es „t“ und „T“, hält das Pult sie auseinander. Titelzeilen davor und eine
+  Zeile mit Einheiten darunter überliest es.
+- *Passt keine Überschrift*, aber die Zahl der Spalten, ordnet das Pult nach der Einheit,
+  sonst der Reihe nach, und sagt es. Heißen die Felder selbst „1“, „2“, „3“, schreibe immer
+  eine Überschrift: Sonst kann es die erste Datenzeile dafür halten.
+- *Zahlen:* mit Komma oder Punkt, auch „1.2E-3“. Tausenderpunkte wie in „1.234,5“ und
+  Einheiten hinter der Zahl gehen nicht. Stelle sie im Programm ab: Steht in der Datei nur
+  „1.234“, liest das Pult 1,234.
+- *Trennzeichen:* Semikolon, Tab oder Komma. *Trennt das Komma die Spalten, schreibe die
+  Zahlen mit Punkt* (`0.1,2.2`) oder in Anführungszeichen (`"0,1","2,2"`). Einfacher ist
+  das Semikolon.
+- *Gruppen:* Bei einer Sammlung mit `groups` sagt eine Spalte „Gruppe“, zu wem die Zeile
+  gehört, ersatzweise eine Spalte „Nr“. Stehen in einer anderen lauter Gruppen, nimmt das
+  Pult diese und sagt es. Fehlt das alles und hat jede Gruppe nur eine Zeile, gilt die erste Zeile für
+  die erste Gruppe und so weiter. Für eine Gruppe ohne Messung lässt du die Zeile leer.
+- *Handzeichen:* Es gilt die letzte vollständige Zeile.
+- *Größe:* höchstens 2 MB. Eine Messreihe behält höchstens die letzten 500 Zeilen. Bei
+  einem Wert je Sekunde fehlt also nach gut acht Minuten der Anfang der Kurve; miss dann
+  seltener.
+
+Ändert sich eine Zeile in der Datei, ändert sich der Wert; verschwindet sie, geht er mit.
+*Was du von Hand eintippst oder änderst und was von iPads kam, bleibt immer stehen.*
+Beginnt das Messprogramm dieselbe Datei neu, ersetzt die neue Messung die alte.
+Wählst du eine andere Datei, während noch Werte aus der vorigen dastehen, fragt das Pult:
+*„Behalten“* lässt sie neben den neuen stehen, *„Ersetzen“* nimmt sie heraus.
+
+iPads und eine Datei füllen dieselbe Sammlung nicht zugleich: Das Pult fragt, bevor es
+wechselt. Gelesen wird immer nur eine Datei je Vortrag.
+
+*Stimmt etwas nicht,* steht es im Satz oben im Blatt. Die Werte, die schon da sind,
+bleiben, und das Pult sieht weiter nach:
+
+#table(
+  columns: (2fr, 3fr),
+  stroke: 0.5pt + luma(180),
+  table.header([*Das Blatt sagt*], [*was zu tun ist*]),
+  [Die Datei ist gerade nicht da.], [Sie ist verschoben, umbenannt oder das Laufwerk
+    ist weg. Liegt sie wieder dort, geht es von selbst weiter.],
+  [Zu viele Spalten. Bei Dezimalkomma mit Semikolon trennen.], [Das Komma trennt hier
+    Spalten und steht zugleich in den Zahlen.],
+  [Keine Spalte passt. Gesucht: I (A), U (V).], [Die Überschriften müssen über den Zahlen
+    stehen und zu den Feldern passen.],
+  [Nicht lesbar: 1, zuerst in Zeile 7.], [Dort steht keine Zahl, oder ein Tausenderzeichen.
+    Das Feld bleibt leer.],
+  [Passt nicht: 1, zuerst in Zeile 7: I höchstens 1.], [Die Zahl liegt außerhalb von `min`
+    und `max`, oder es sind nur ganze Zahlen erlaubt. Das Feld bleibt leer.],
+  [Achtung: „I in mA“, nicht in A.], [Die Zahlen sind übernommen, *aber nicht
+    umgerechnet*. Ändere die Einheit im Deck oder die Zahlen in der Datei.],
+  [„t“ gilt als „T“.], [Groß und klein stimmen nicht. Prüfe, ob es die richtige Spalte ist.],
+  [Von Hand, bleibt: 1.], [Ein Wert aus der Datei gilt nicht, weil dort schon deiner oder
+    der von einem iPad steht.],
+)
+
+=== Zeigen und besprechen
+
+*„Ergebnis“* in der Leiste deckt Tabelle und Diagramme dieser Sammlung auf und
+leuchtet, solange die Klasse sie sieht. Noch ein Druck verdeckt sie wieder. Fehlt beim
+Sammeln mit iPads noch eine Gruppe, fragt das Pult vorher.
+
+#show-example(rendered: image("bilder/werte-uebersicht-de.png", width: 100%, alt: "Das Pult mit einer Messreihe: Auf der Folie Tabelle und Punktwolke mit Gerade, im Werteblatt sechs Messungen. Messung 4 ist durchgestrichen und zählt nicht mit."), width: 15.2cm)
+
+*Ein Ausreißer:* Tippe die Zeile an, dann „zählt mit“. Der Wert fällt aus Diagramm,
+Summe und Gerade heraus, bleibt aber gespeichert; noch ein Tipp holt ihn zurück. Unter
+dem Diagramm steht „n = 5“, bei Punktwolken oben rechts „1 ausgeblendet“.
+
+Alles Weitere steht im Blatt unter *„Details“*. Dort siehst du auch das Diagramm schon
+vorher, nur bei dir:
+
+- *„Prozent“* oder *„Anzahl“* bei Balken, *„Gerade“* bei einer Punktwolke.
+- *„Zeige bis Gruppe 3“*: Mit − und + wächst die Stichprobe vor der Klasse, erst
+  80 Würfe, dann 240, dann alle.
+- *„Gruppen heute“*: Stelle hier 6 ein, wenn die siebte fehlt. Gilt für diese
+  Klasse.
+- *„Alle Werte leeren …“* fragt nach. „Zurückholen“ geht danach, bis du die Klasse
+  wechselst oder das Vortragsfenster neu lädst.
+
+=== Was verdeckt bleibt
+
+Solange das Ergebnis nicht gezeigt ist, stehen auf dem Beamer nur Haken, einer je
+ausgefüllter Zelle, und „5 von 7“. Ein Diagramm mit einer einzigen Zeile sagt
+„eingetragen“. Die Zahlen sind im Vortragsfenster auch nicht versteckt vorhanden. Bei „Zeige
+bis Gruppe 3“ gilt dasselbe für die übrigen Gruppen.
+
+Die Werte gehören zur gewählten Klasse wie Striche und Texte: 7b fängt leer an, und
+nächste Stunde ist alles wieder da.
+Solange „Welche Klasse?“ offen ist, wartet das Blatt auf die Antwort, damit keine
+Zahl in der falschen Klasse landet. Eintippen lässt sich nur am Pult, nicht im
+Vortragsfenster.
+
+=== Größe und Aussehen
+
+#table(
+  columns: (auto, 1fr),
+  stroke: 0.5pt + luma(180),
+  table.header([*Angabe*], [*Wirkung*]),
+  [`height`], [Höhe, auch `1fr` für den Rest der Folie. In
+    `side-by-side(equal: true)` braucht es eine feste Höhe],
+  [`size`, `width`], [Schriftgröße (Vorgabe: 0,8 der Folie) und Breite],
+  [`fill`], [Farbe der Balken und Punkte],
+  [`rows`], [Zeilen einer Messreihe, Vorgabe 8. Kommen mehr dazu, werden sie
+    kleiner. Auch viele Spalten verkleinern die Zahlen: Mehr als acht brauchen die
+    ganze Breite der Folie],
+  [`sum`], [`false` nimmt die Summenzeile weg, die bei Zählfeldern von selbst
+    kommt],
+  [`x`, `y`], [welche Felder eine Punktwolke zeigt, Vorgabe die ersten zwei],
+  [`at`, `enter`], [wann und wie es erscheint, wie bei jedem Element],
+)
+
+Der Name in Anführungszeichen steht oben im Blatt, und unter ihm liegen die Werte.
+Ändere ihn nicht zwischen zwei Stunden. Heißt ein Feld später anders, bleibt der
+alte Wert erhalten und steht im Werteblatt und in der CSV. Zwei verschiedene Sammlungen dürfen nicht
+gleich heißen; schreibe sie einmal mit `#let` und benutze den Namen überall.
+
+Lange Balkennamen brechen auf zwei Zeilen um. Tabellen und Diagramme gehen nicht
+in eine `scene`. Setze sie daneben.
+
+=== Auf Papier und als CSV
+
+Vor der Stunde ist das PDF ein Arbeitsblatt: eine leere Tabelle und leere Achsen
+zum Selberzeichnen. Das PDF der Stunde zeigt genau das, was die Klasse gesehen
+hat. *Was du nie gezeigt hast, bleibt auch im PDF leer.* Willst du die Werte darin
+haben, drücke vorher „Ergebnis“.
+
+Für Excel, Numbers oder GeoGebra steht am Mac unter „Details“ der Knopf „Als CSV
+sichern“. Die Typstage-App legt die Datei neben die Präsentation, etwa „7a – Würfe
+– 2026-12-23.csv“, der Browser in „Downloads“. Sie enthält alle Einträge, auch
+verdeckte und solche, die nicht mitzählen, mit einer Spalte „Status“. Auf dem iPad
+geht das nicht. „CSV-Datei lesen …“ nimmt diese Datei auch wieder an.
+
+== Werte von Schülergeräten
+
+*Werte → iPads sammeln.* Der QR-Code steht vorn, die Klasse scannt und tippt.
+
+#show-example(rendered: image("bilder/ipads-karte-de.png", width: 100%, alt: "Der Beamer im Klassenraum: ein großer QR-Code, daneben die Frage der Folie, Scannen und Zahlen eintragen, die Adresse für den Browser, der Code K7M 4QX und 0 von 7 Gruppen da."), width: 11cm)
+
+Im Browser des Schul-iPads öffnet sich eine Seite mit Zahlenfeld, und die Werte stehen
+in derselben Sammlung wie die, die du eintippst. Eine App oder ein Konto brauchen
+die Schülerinnen und Schüler nicht, und am Deck änderst du nichts. Nötig sind die
+*Typstage-App auf dem Mac* (siehe #zu("Die Mac-App")\; nur im Browser ist der Knopf blass) und ein WLAN, in dem die
+iPads den Mac erreichen.
+
+#block(breakable: false)[#warning[
+  *In einem Schul-WLAN ist dieser Weg noch nicht erprobt*, mit echten
+  Schul-iPads auch nicht. Geprüft ist er bisher nur an einem einzelnen Rechner.
+  Probiere ihn vor der ersten Stunde aus, siehe #zu("Vorher ausprobieren"). Von Hand
+  eintippen kannst du jederzeit, auch während gesammelt wird.
+]]
+
+=== So läuft es
+
++ „Werte“, dann *„iPads sammeln“*. Fehlt heute eine Gruppe, stelle vorher unter
+  „Details“ „Gruppen heute“ ein.
++ Jede Gruppe scannt mit der Kamera, tippt auf ihre Nummer, trägt die Zahlen ein und
+  drückt *„Abgeben“*. *„Angekommen“* heißt: Der Wert steht bei dir.
++ *„Weiter“* nimmt nur den QR-Code weg, gesammelt wird weiter. „QR-Code“ im Blatt holt
+  ihn zurück und nimmt ihn auch wieder weg.
++ Das Blatt sagt, wer fehlt: „5 iPads da. Es fehlen die Gruppen 2, 6, 7.“ Wer kein iPad
+  hat, ruft die Zahlen herein, und du tippst sie ein. Solange gesammelt wird, trägt der
+  Knopf „Werte“ ein kleines iPad.
++ *„Ergebnis“* deckt auf und beendet zugleich das Sammeln. Danach ändert kein
+  iPad mehr etwas an dem, was die Klasse sieht.
+
+#show-example(rendered: image("bilder/ipads-seite-de.png", width: 100%, alt: "Die Seite auf dem Schul-iPad: oben Angekommen, Gruppe 3, darunter sechs ausgefüllte Felder und der Knopf Änderung abgeben, rechts das Zahlenfeld."), width: 11cm)
+
+#show-example(rendered: image("bilder/ipads-pult-de.png", width: 100%, alt: "Das Pult während des Sammelns: im Werteblatt oben der Code K7M 4QX, 5 iPads da, es fehlen die Gruppen 2, 6, 7, darunter die Gruppen mit ihren Zahlen, die nur du siehst. Auf der Folie stehen nur Haken."), width: 15.2cm)
+
+- *Nachzügler:* Noch ein Druck auf „iPads sammeln“ verdeckt das Ergebnis wieder und
+  zeigt einen neuen QR-Code; angenommen werden nur Gruppen, die noch keinen Wert haben.
+  Sind alle da, fragt das Pult, ob es alles leeren und neu sammeln soll.
+- *Weniger iPads als Gruppen:* Nach dem Abgeben steht auf dem iPad „iPad
+  weitergeben: andere Gruppe“. Das geht für zwei Gruppen je iPad, für mehr mit
+  „Details → Mehr als zwei Gruppen je iPad“.
+- *Eine Messreihe* (`multiple: true`) nimmt von jedem iPad mehrere Werte,
+  „Nächster Wert“ steht darunter.
+- *Aufhören, ohne zu zeigen:* „iPads sammeln“ noch einmal drücken, dann „Beenden“.
+- *Es endet* auch mit einem Klassenwechsel, dem Schließen des Vortrags und spätestens
+  nach zwei Stunden. Es sammelt immer nur ein Vortrag: Beginnt ein zweiter offener
+  damit, endet es beim ersten.
+
+Das geht bei jeder Sammlung mit `groups` oder `multiple: true` und
+höchstens 12 Feldern; mehr als 30 Gruppen gehen nicht. Handzeichen zählst du
+weiter selbst.
+
+=== Wessen Wert gilt
+
+Deine Eingabe geht immer vor.
+
+- *Was eine Gruppe abgibt*, kann sie verbessern, bis du das Ergebnis zeigst.
+- *Was du einträgst oder änderst*, überschreibt kein iPad. Dort steht dann „Die Lehrkraft
+  hat euren Wert übernommen“.
+- *Gibt die Gruppe danach etwas anderes ab*, trägt ihre Zeile ein „!“. Tippe auf
+  das Zeichen, dann liest du „iPad meldet“ und die Zahlen. „Übernehmen“ trägt sie ein,
+  „Abbrechen“ lässt deine stehen.
+- *Zählt ein Wert nicht mit* und die Gruppe verbessert ihn, zählt auch der neue nicht. Die
+  Zeile trägt dann ein „!“. Trägst du selbst neue Zahlen ein, zählt sie wieder.
+- *„iPad freigeben“* macht die Nummer frei, etwa nach einem Vertippen oder bei leerem
+  Akku: Zeile antippen, dann der Knopf über dem Zahlenfeld. Der Wert bleibt, und das
+  bisherige iPad bekommt diese Nummer nicht wieder.
+
+=== Vorher ausprobieren
+
+Ob es bei euch geht, entscheidet das WLAN. Du brauchst dafür fünf Minuten, den Raum,
+den Mac und ein *Schul-iPad mit Schülerprofil*; dein eigenes darf oft mehr.
+
++ Den Mac ins Schul-WLAN bringen und ein Deck mit einer Sammlung in der Typstage-App
+  öffnen. Lege dafür eine Klasse „Test“ an, dann bleibt bei der 7a nichts davon.
++ „Werte“, dann „iPads sammeln“ tippen. Fragt macOS, ob Typstage eingehende Verbindungen annehmen
+  darf, erlaube es.
++ Den Code mit der Kamera des Schul-iPads scannen und den Link öffnen.
++ Eine Gruppe wählen, Zahlen eintragen, „Abgeben“.
+
+Steht dort „Angekommen“, geht es mit diesem iPad. Scanne den Code danach möglichst mit
+so vielen iPads zugleich, wie du in der Stunde brauchst. Sonst:
+
+#table(
+  columns: (1fr, 1.7fr),
+  stroke: 0.5pt + luma(180),
+  table.header([*auf dem Schul-iPad*], [*was es heißt*]),
+  [Die Seite lädt und lädt], [Das WLAN trennt die Geräte voneinander, oder die
+    Firewall des Macs lässt sie nicht herein. Die Firewall prüfst du unter
+    _Systemeinstellungen → Netzwerk → Firewall → Optionen_: Für Typstage müssen
+    eingehende Verbindungen erlaubt sein. Am WLAN ändert nur etwas, wer es betreut.],
+  [Eine Warnseite], [Das Schülerprofil oder ein Filter sperrt die Adresse. Freigeben
+    muss sie, wer die iPads verwaltet; der Mac benutzt Port 8139, notfalls einen bis
+    8149.],
+  [Die Kamera öffnet keinen Link], [Die Adresse vom Beamer in Safari eintippen, danach
+    den Code.],
+)
+
+Geht es nicht, sammelst du auf Zuruf. Das ist kein Umweg: dieselbe Folie, dasselbe
+Blatt, dasselbe Ergebnis. Was du herausfindest, gilt für dieses WLAN; in einem anderen Gebäude
+probierst du es noch einmal. Hängt viel an einer Stunde, scanne kurz vorher mit einem
+iPad.
+
+=== Wenn es in der Stunde hakt
+
+#table(
+  columns: (1fr, 1.7fr),
+  stroke: 0.5pt + luma(180),
+  table.header([*was du siehst*], [*was hilft*]),
+  [„Noch kein iPad da. Werte auf Zuruf eintippen?“], [So steht es nach einer Minute ohne
+    iPad. Lädt die Seite nirgends, lass dir die Zahlen zurufen. Geht unter „Details“ der
+    Knopf „Andere Adresse“, hat der Mac zwei Netze; ein Versuch damit lohnt sich.],
+  [„Kein Netz. Werte von Hand eintippen.“], [Der Mac hat gerade keine Verbindung, auf der er
+    die iPads erreicht. Eintippen geht weiter.],
+  [„Die Adresse ist neu. QR-Code noch einmal zeigen.“], [„QR-Code“ drücken, und alle
+    scannen neu. Noch nicht abgegebene Zahlen stehen auf der alten Seite zum
+    Abtippen.],
+  [Eine Gruppe liest „ist schon vergeben“], [Jemand hat die falsche Nummer genommen und
+    schon abgegeben: die Zeile dieser Gruppe antippen, „iPad freigeben“, dann neu wählen.],
+  [Jemand gibt Unsinn ab], [Die Zeile antippen, dann „zählt mit“ ausschalten. Hört es nicht
+    auf: „Details → Neuer Code …“. Die Werte bleiben, alle scannen neu.],
+  [Jemand besetzt mit einem Gerät alle Nummern], [Verhindern lässt sich das nicht, denn die
+    Seite fragt nach keinem Namen. „Neuer Code …“ gibt alle Nummern wieder frei; hört es
+    nicht auf, beende das Sammeln und lass dir die Zahlen zurufen.],
+  [Auf dem iPad „Keine Verbindung – eure Werte sind gemerkt“], [Nichts. Das iPad sendet
+    von selbst, sobald es wieder Netz hat.],
+  [Auf dem iPad „Bitte noch einmal abgeben“], [Du hast diesen Wert geleert. Die Gruppe
+    drückt noch einmal auf „Abgeben“.],
+)
+
+Lädst du den Vortrag neu oder stürzt die App ab, geht das Sammeln mit demselben Code
+weiter, sobald Deck und Klasse wieder offen sind. Was beim Absturz noch nicht gesichert
+war, senden die iPads von selbst noch einmal, solange die Seite dort offen ist. Nur der
+QR-Code bleibt weg, bis du „QR-Code“ drückst.
+
+=== Welche Daten dabei entstehen
+
+- *Auf dem iPad* stehen der Titel der Folie, die Namen und Grenzen der Felder, die
+  erwartete Summe und die Nummern oder Namen der Gruppen. Notizen, Lösungen, der Name
+  der Klasse und die Werte anderer Gruppen kommen dort nicht an.
+- *Niemand gibt einen Namen ein*, und Text nimmt die Seite nicht an, nur Zahlen. Sie
+  setzt keine Cookies und ruft keine fremde Adresse auf.
+- *Die Werte liegen auf dem Mac* in der Datei der Klasse, mit CSV und PDF auch dort,
+  bis du sie löschst. Liegt der Ordner in einer Cloud, dann auch dort.
+- *Jedes iPad bekommt für die Dauer des Sammelns eine zufällige Kennung.* Am Ende
+  wird sie auf dem Mac gelöscht und mit den Zahlen auch auf jedem iPad, auf dem die Seite
+  dann noch offen ist. Ist sie dort schon zu, bleiben beide in Safari liegen, bis dieses
+  iPad wieder einen Code mit derselben Adresse scannt oder jemand die Websitedaten
+  löscht. Die Adresse des Macs kann in der nächsten Stunde eine andere sein.
+- *Das ist pseudonym, nicht anonym.* Wer weiß, wer in Gruppe 3 saß, weiß auch, von wem
+  ihre Werte sind.
+- *Die Übertragung ist nicht verschlüsselt.* Sammle so nur Mess- und Zählwerte, keine
+  Körpermaße, Noten oder Meinungen.
+- *Wer im WLAN ist und den Code kennt, kann Zahlen abgeben*, mehr nicht: Folien,
+  Notizen und das Pult erreicht er darüber nicht.
+
+Sprich vor dem ersten Einsatz mit der oder dem Datenschutzbeauftragten deiner Schule.
+Ob und wofür du es einsetzen darfst, kann dieses Handbuch nicht sagen.
+
+== Die Stunde als PDF
+
+„Mehr → Stunde als PDF …“ öffnet das Blatt dazu. Das PDF enthält die Folien, die die
+Klasse gesehen hat, mit allem, was dazukam. Oben wählst du, wie weit es reicht: „Alle
+Folien“ oder „Bis Folie 12“, die Folie, auf der du gerade stehst. Gehst du danach
+zurück, kommt „Nur bis hier (8)“ dazu. Musterlösungen und Notizen stehen nie darin.
+
+*In der Typstage-App* (siehe #zu("Die Mac-App")) genügt dann „PDF erstellen“, auch vom iPad aus. Das PDF liegt
+danach auf dem Mac neben der Präsentation und heißt etwa „7a – Steigung –
+2026-12-22.pdf“. Am Mac stehen dort dann „Im Finder zeigen“ und „Teilen …“.
+Findet die App Typst oder die `.typ`-Datei nicht, macht sie das PDF aus dem Bild
+des Browsers und sagt es dazu.
+
+*Im Browser* gibt es zwei Wege:
+
+- *„Drucken / als PDF sichern“* öffnet den Druckdialog. Dort als Ziel „Als PDF
+  sichern“ wählen.
+- *„Datei sichern und Befehl kopieren“* legt den Stand der Klasse in „Downloads“
+  und den passenden Befehl in die Zwischenablage. Im Terminal eingefügt, setzt
+  Typst daraus das PDF. Die Datei heißt nach Deck, Klasse, Tag und Uhrzeit, jedes
+  Sichern gibt also eine neue. Das geht unter macOS und Linux, wenn der Browser wirklich
+  in „Downloads“ sichert.
+
+Ist noch keine Klasse gewählt, fragt der Knopf zuerst, für welche.
+
+=== Wo es liegt, und was ohne App anders ist
+
+#table(
+  columns: (auto, 1fr, 1fr),
+  stroke: 0.5pt + luma(180),
+  table.header([], [*Typstage-App*], [*nur Browser*]),
+  [Ort], [ein Ordner neben der Präsentation, je Klasse eine Datei:
+    `vortrag.klassen/7a.json`], [im Speicher dieses Browsers auf diesem Rechner],
+  [Umziehen], [den Ordner mitnehmen; er heißt wie die HTML-Datei], [„Datei
+    sichern“, auf dem anderen Rechner „Datei laden“],
+  [Umbenennen der HTML], [den Ordner genauso umbenennen], [vorher sichern,
+    danach laden],
+  [Dauerhaft], [ja], [nur mit „Datei sichern“: Browserdaten löschen löscht auch
+    die Klassen],
+  [Stunde als PDF], [„PDF erstellen“], [drucken oder ein Befehl im Terminal],
+  [nach „7a leeren“], [liegt der alte Stand auch im Papierkorb], [hilft nur
+    „Zurückholen“],
+)
+
+Darf die App neben die Präsentation nicht schreiben, nimmt sie einen eigenen
+Ordner und nennt ihn im Blatt. „Datei sichern“ und „Datei laden“ stehen im Blatt
+„Klasse“, aber nur am Mac, nicht am iPad.
+
+== Die Mac-App
+
+Weder das Paket noch ein Deck braucht sie. Die App öffnet dieselbe HTML-Datei, zeigt das
+Pult auf dem Mac und den Vortrag auf dem zweiten Bildschirm und kann dazu, was ein Browser
+nicht kann:
+
+- #emph[Werte von Schülergeräten] und #emph[Aus einer CSV-Datei], wie oben beschrieben.
+- Die Stunde als PDF mit einem Druck, und je Klasse eine Datei neben der Präsentation.
+- Das Pult auf dem iPad: Der iPad-Knopf im Fenster des Pults zeigt einen QR-Code, ein iPad
+  im selben Netz scannt ihn und öffnet das Pult in Safari.
+- Notiz und Lösung sind zugedeckt, solange der Bildschirm gespiegelt wird.
+
+*Woher du sie bekommst.* Zum Herunterladen gibt es sie noch nicht. Sie läuft ab macOS 14,
+und du baust sie selbst aus dem Ordner `app` im
+#link("https://github.com/Loewe1000/typstage")[Repository]\; wie, steht dort in der
+`README.md`. Die erste fertige Fassung wird unter
+#link("https://github.com/Loewe1000/typstage/releases")[Releases] stehen. Die Menüs der App
+sind deutsch, das Pult folgt der Sprache des Decks.
+
+Eine App für das iPad gibt es auch, bisher aber nur für eingeladene Tester. Safari auf dem
+iPad kommt ohne sie aus, oder du spielst sie mit Xcode selbst auf.
+
+== Was für alle Bausteine gilt
+
+=== Die Bausteine im Überblick
+
+#table(
+  columns: (1.2fr, 1.2fr, 1fr, 1.6fr, 1.6fr),
+  stroke: 0.5pt + luma(180),
+  table.header([*Baustein*], [*Name*], [*Höhe*], [*im PDF vor der Stunde*],
+    [*in der HTML für die Klasse*]),
+  [`textbox`], [nötig], [160 pt], [der Kasten mit dem Vorgabetext],
+    [ein Feld zum Schreiben],
+  [`gap`], [nur ohne Lösung], [nach der Lösung], [eine leere Linie],
+    [die Lücke; die Lösung ist im Quelltext lesbar],
+  [`ink-area`], [nicht nötig], [160 pt], [die leere Fläche mit Raster],
+    [dasselbe],
+  [`data-table`], [über die Sammlung], [nach den Zeilen], [die leere Tabelle],
+    [dasselbe, ohne Zahlen],
+  [`bar-chart`, `scatter-chart`], [über die Sammlung], [240 pt], [die leeren
+    Achsen], [dasselbe, ohne Zahlen],
+)
+
+Allen gemeinsam ist: `at` nennt den Schritt, auf dem sie erscheinen, `height` nimmt
+auch `1fr`, und `solution` ist die Lösung nur für dich am Pult. Mit
+`typstage-audience=students` fehlt `solution` in der Datei; die Antwort in den
+eckigen Klammern einer Lücke bleibt darin.
+
+=== Namen
+
+Flächen und Lücken brauchen keinen Namen. Ohne ihn heißen sie nach ihrer Folie
+und ihrer Reihenfolge. Änderst du die Folie zwischen zwei Stunden und schiebst
+eine Lücke davor, rückt das Geschriebene deshalb in die falsche. *Gib einen
+Namen, wenn du an der Folie noch arbeiten willst:*
+
+// check: folie
+#show-code[```typ
+#gap("mitte", [Doppelte]) #ink-area("skizze", height: 120pt)
+```]
+
+Zwei Lücken mit demselben Namen zeigen dasselbe. Verschiedene Bausteine dürfen
+nicht gleich heißen, also etwa keine Lücke wie ein Textfeld oder eine Sammlung.
+
+=== Eine Lösung nur für dich
+
+Textfeld, Schreibfläche, Lücke, Tabelle und Diagramm nehmen `solution`: was darin
+stehen könnte, oder welchen Wert du erwartest. Zu sehen ist es allein am Pult, hinter
+dem Knopf „Lösung“:
+
+// check: folie
+#show-code[```typ
+#textbox("ideen", height: 160pt, solution: [
+  - Scheitelpunkt $S(-3|-4)$
+  - Nullstellen $x_1 = -1$ und $x_2 = -5$
+])
+```]
+
+Bei einer Lücke ist das ohne Angabe ihre eigene Lösung: Du siehst sie, bevor du sie der
+Klasse zeigst. Hat das Deck keine Notizen, steht „Lösung“ über der Vorschau. Wie sie
+bedient wird und was die HTML-Datei davon verrät, steht unter #zu("Musterlösungen").
+
+#warning[
+  Die Lösungen der Lücken stehen lesbar in der HTML-Datei, auch in der Fassung
+  mit `typstage-audience=students`. Sonst könnte ein Tipp sie nicht aufdecken.
+  Wer sie der Klasse nicht mitgeben will, gibt das PDF weiter.
+]
+
+=== Auf Papier
+
+Vor der Stunde ist das PDF ein Arbeitsblatt: Flächen, Lücken, Tabellen und Achsen sind
+leer, ein Textfeld zeigt seinen Vorgabetext. Nur mit `pages: "step"` steht die Lösung
+einer Lücke mit `reveal` ab ihrem Schritt da, wie im Vortrag; mit
+`typstage-audience=students` bleibt auch sie weg. Im Handout für dich
+(`typstage-audience=teacher`) stehen die Lösungen in den Lücken.
+
+Das PDF einer Stunde zeigt, was die Klasse daraus gemacht hat. In einer aufgedeckten
+Lücke steht die Lösung, sonst das Geschriebene. Jede Tafel bekommt eine eigene Seite
+hinter ihrer Folie, unten steht „4 + Tafel 1“; die Zählung der Folien ändert sie nicht.
+Wie du es ohne App im Terminal baust, steht unter
+#zu("Was eine Klasse geschrieben hat, auf Papier"). Ausfüllbare PDF-Formularfelder kann
+Typst noch nicht erzeugen.
+
 = Aus einer Quelle drei Ausgaben
 
 Aus derselben Datei entstehen die Präsentation für die Leinwand, der
@@ -3778,13 +4901,9 @@ weiter, weil es keinen Wert gibt, auf den er zurückfallen könnte; eine laufend
 Nummer gehört deshalb in einen `counter`. Und eine Marke steht in jeder Ausgabe
 einmal: Ein Verweis wie `@abb` bricht das Bündel mit "label occurs multiple
 times in the document" ab, auch wenn das Deck allein übersetzt, und ein eigenes
-`outline(target: figure)` führt die Abbildungen aller Ausgaben auf.
-
-Mit `pages: "step"` gibt es eine Grenze mehr. Steht dann ein Aufdecken in einer
-Fassung von `alternatives` oder einer Stufe von `build` und folgt noch eine
-Folie -- `#alternatives([A], [#anim[x]])` --, meldet das Bündel, dass es nicht
-konvergiert, und in `talk.html` erscheint das `x` nie. Ein solches Deck baut
-seine HTML für sich, mit `html: none` im Bündel.
+`outline(target: figure)` führt die Abbildungen aller Ausgaben auf. Setze in einem
+Bündel außerdem kein `#set repeat(gap: ..)`: Daran erkennt das Paket, ob es gerade
+Vortrag oder Papier setzt.
 
 #warning[
   Das Bündel ist bei Typst ausdrücklich experimentell und ohne die Schalter
@@ -3832,29 +4951,121 @@ schmaler.
 
 == Notizen
 
-`speaker-note` legt eine Notiz zur Folie ab. Sie steht im Folienrumpf oder als
-Angabe `note` an `slide`:
+`speaker-note` legt eine Notiz zur Folie ab, im Folienrumpf oder als Angabe
+`note` an `slide`. Sie erscheint in der Sprecheransicht und im Handout bei ihrer
+Folie, sonst nirgends. In den Foliensatz kommt sie nicht.
 
+=== Zeilen, die dem Schritt folgen
+
+Acht Stichpunkte auf einmal sind im Stehen schwer zu erfassen. Deshalb lässt
+sich sagen, was wann dran ist: `/ 3:` am Zeilenanfang gehört zu Schritt 3 der Folie.
+Die Sprecheransicht stellt den Teil zum laufenden Schritt groß heraus.
+
+// check: folgen
 #show-code[```typ
-== Der Satz des Pythagoras
+== Quadratische Ergänzung
+
+#stagger[
+  - $x^2 + 6x + 5$
+  - $= x^2 + 6x + 9 - 9 + 5$
+  - $= (x + 3)^2 - 4$
+]
+
 #speaker-note[
-  Erst die Zerlegung zeigen, dann die Formel -- nicht umgekehrt.
+  / 1: Buch S. 42 aufschlagen lassen.
+  / 2: Frage: „Welche Zahl fehlt zum Binom?“
+  / 3:
+    - Zeigen: $+9$ und $-9$ in derselben Farbe einkreisen.
+    - Fehler: $6$ wird quadriert statt $3$.
+  / Schnelle: Aufgabe 4 b und c.
+  #table(columns: 6,
+    [$x$], [$-5$], [$-4$], [$-3$], [$-2$], [$-1$],
+    [$y$], [$0$], [$-3$], [$-4$], [$-3$], [$0$])
 ]
 ```]
 
-Die Notiz erscheint in der Sprecheransicht -- dort geht nur der reine Text ein,
-Auszeichnungen fallen weg -- und im Handout bei ihrer Folie.
+- *Gezählt wird wie mit der Pfeiltaste.* Schritt 1 ist die Folie, wie sie
+  erscheint, das erste Aufdecken ist Schritt 2. Welcher gerade läuft, steht in der
+  Sprecheransicht unter der Folie. Unter einer Nummer kann eine ganze Liste stehen.
+- *Eine Nummer, die es nicht gibt*, bricht den Bau der HTML mit einer Meldung
+  ab. Schiebst du später ein `#pause` davor, zählst du neu: Dass eine Zeile nun
+  einen Schritt zu früh kommt, merkt das Paket nicht.
+- *Ein Wort statt der Zahl* (`/ Schnelle:`) steht fett voran, ebenso ein
+  Anfangswort mit Doppelpunkt wie „Frage:“ oder „Fehler:“. So findet das Auge
+  die Zeile. Das Wichtige gehört an ihren Anfang, denn gekürzt wird hinten.
+- *Ohne Schrittangaben* stehen alle Zeilen gleich groß da. Eine Notiz aus
+  Fließtext wird an den Satzenden in Zeilen geteilt; alte Decks brauchen keine
+  Änderung.
+- *Die zweite Notiz* einer Folie ersetzt die erste.
 
-Eine Notiz muss Text tragen. Eine, die nur aus Layout besteht (ein `fit`, ein
-blankes `rect`, ein Bild), wird mit einer Meldung abgewiesen. Was *gesehen*
-werden soll, gehört auf die Folie.
+=== Tabelle, Formel, Zeichnung
+
+Formeln, Listen, Fettes und Tabellen bleiben Text und wachsen mit `A+` mit. Ein
+Bild, eine CeTZ-Zeichnung, ein `grid` oder ein gefüllter `block` kommt als
+Abbildung auf weißem Grund an. Tabelle und Abbildung stehen nicht im Text,
+sondern in einem eigenen Feld daneben; nur was in einer `box` steckt, bleibt in
+seiner Zeile.
+
+Mit einer Meldung abgelehnt wird, was einen Platz auf der Folie braucht:
+Fußnoten, `bleed`, `fit`, `textbox` und alles, was auf einem Schritt erscheint
+(`#pause`, `anim`, `cue`, `scene` und die übrigen).
+
+Eine Notiz verrät sich auch auf Umwegen nicht: Eine Quelle, die nur in ihr steht,
+kommt nicht ins Literaturverzeichnis und erscheint am Pult als `[schlüssel]`, und
+wer in ihr einen Zähler weiterstellt, ändert keine Nummer auf den Folien. Dasselbe
+gilt für Musterlösungen. Nur ein eigener `state`, den eine Notiz ändert, bleibt
+geändert; das kann das Paket nicht zurückdrehen.
+
+== Musterlösungen
+
+Was du zu einer Aufgabe vor dir haben willst, aber die Klasse nicht, gehört
+nicht in die Notiz, sondern in `solution`. Dort liegt es zugedeckt, bis du es
+öffnest.
+
+#warning[
+  *Die HTML-Datei enthält Notizen und Lösungen lesbar im Quelltext.* Auf dem
+  Beamer sieht sie niemand, aber wer die Datei bekommt, kann sie dort lesen.
+  Gib deshalb nie die Datei weiter, mit der du vorträgst, sondern eine Fassung
+  mit `--input typstage-audience=students`, siehe „Eine Fassung für die
+  Klasse“. Dasselbe gilt für eine Webseite, auf die du das Deck legst.
+]
+
+// check: folgen
+#show-code[```typ
+== Scheitelpunkt
+
+Bestimmt den Scheitelpunkt von $f(x) = x^2 + 6x + 5$.
+
+#textbox("weg", height: 120pt, solution: [
+  - quadratisch ergänzen
+  - oder: Mitte zwischen den Nullstellen
+])
+
+#solution[
+  $f(x) = (x + 3)^2 - 4$, also $S(-3|-4)$
+]
+```]
+
+`#solution[…]` gehört zur ganzen Folie, `solution:` an `textbox`, `ink-area`,
+`gap`, `data-table`, `bar-chart` und `scatter-chart` zu diesem Stück.
+Beide nehmen, was eine Notiz nimmt, auch `/ 3:` für die Zeile zu Schritt 3.
+Mehrere auf einer Folie stehen untereinander, das zuletzt angetippte Feld
+zuerst.
+
+Eine Lösung erscheint weder im Vortragsfenster noch in der Übersicht, der
+Vorschau, dem Foliensatz oder dem gewöhnlichen Handout. Auch das PDF einer
+Stunde mit `annotations` trägt sie nicht, und das Handout dazu nimmt auch die
+Notizen heraus, weil es an die Klasse geht. Mit `typstage-audience=teacher`
+bleiben die Notizen stehen.
 
 == Zwei Uhren für die Klasse
 
-`t` startet die *Vollbilduhr*. Sie deckt die Folie zu, von Rand zu Rand, mit
+Gestellt werden beide im Blatt „Uhr“, siehe „Eine Uhr, die die Klasse sieht“.
+
+`t` ist die *Vollbilduhr*. Sie deckt die Folie zu, von Rand zu Rand, mit
 Ziffern für die letzte Reihe: Der Saal macht Pause. Blättern beendet sie.
 
-`⇧T` startet die *angeheftete Uhr*. Sie steht #emph[auf] der Folie und lässt
+`⇧T` ist die *angeheftete Uhr*, im Blatt „Auf der Folie“. Sie steht #emph[auf] der Folie und lässt
 die Aufgabe darunter stehen; Blättern beendet sie nicht. In der
 Sprecheransicht lässt sie sich mit der Maus anfassen: ein Zug in der Mitte
 verschiebt sie, ein Zug am Rand zieht sie größer oder kleiner. Der Zeiger sagt
@@ -3871,17 +5082,16 @@ einmal beendet die Uhr.
 #show-example(
   rendered: [],
   source: ```typ
-  #slide[
-    = Gruppenarbeit
-    #class-clock(12)
-    Sammelt zu zweit drei Beispiele.
-  ]
+  == Gruppenarbeit
+  #class-clock(12)
+  Sammelt zu zweit drei Beispiele.
   ```,
   width: 12cm,
 )
 
-Gestartet wird dadurch nichts: `⇧T` bietet die zwölf Minuten an, die Lehrkraft
-bestätigt oder ändert sie, und erst dann läuft die Uhr.
+Gestartet wird dadurch nichts. Öffnest du auf dieser Folie „Uhr“, stehen dort schon
+zwölf Minuten und „Auf der Folie“; ein Druck auf „Starten“ genügt. Ändern lässt sich
+beides vorher.
 
 === Die Ziffern stellen die Uhr
 
@@ -3962,15 +5172,15 @@ es baut. Gehört wird der Klang im Saal und nur dort: am Pult
 sitzt die Lehrkraft vor dem Gerät, im Raum steht die Anlage, und zweimal ist
 der Ton nie zu hören. Gedrückt werden darf die Taste in beiden Fenstern.
 
-Frei sind die Buchstaben #raw("a g h i j k p q s u v w y") -- die übrigen
-gehören der Laufzeit, und ein belegter wird schon beim Übersetzen abgelehnt,
+Frei sind die Buchstaben #raw("a g i p q s u v w y") -- die übrigen
+gehören der Laufzeit oder sind reserviert (`h`), und ein belegter wird schon beim Übersetzen abgelehnt,
 mit der Liste der freien dabei:
 
 // check: dokument bricht=the_runtime_already_has_that_key
 #show-code[```typ
 #show: presentation.with(room: (sounds: (b: "gong.mp3")))
-```] Die gewählten Tasten stehen in der Tastenleiste
-der Sprecheransicht, denn der übersetzte Hilfetext kann sie nicht kennen.
+```] Die gewählten Tasten stehen in der Sprecheransicht
+unter `?` als letzte Gruppe.
 
 Fehlt die Datei, meldet die Laufzeit das beim Laden und nicht erst, wenn jemand
 drückt: bei einem fehlenden Bild sieht man ein leeres Rechteck, bei einem
@@ -4058,6 +5268,74 @@ eigenes Lesezeichen. Sie bekäme sonst eines neben dem der Folie, und unter
 Seiten, auf denen er nicht steht. Eine Folie ohne Titel bleibt aus dem
 Verzeichnis heraus; ein leerer Eintrag ist schlechter als keiner.
 
+== Was eine Klasse geschrieben hat, auf Papier
+
+Was im Vortrag gezeichnet und getippt wird, kann in das PDF dieser Stunde.
+`annotations` nimmt es als das Dokument, das die Laufzeit für eine Klasse
+führt. Meist kommt es von außen, und das Deck bleibt, wie es ist:
+
+#show-code(```sh
+typst compile vortrag.typ "7a.pdf" \
+  --input typstage-annotations="$(cat vortrag.klassen/7a.json)"
+```)
+
+Die Typstage-App tut genau das mit „Stunde als PDF“, siehe „Die Stunde als
+PDF“. Striche stehen dort, wo sie gezeichnet wurden, `textbox` und
+`gap` tragen, was die Klasse hineingeschrieben hat, Tabellen und Diagramme die
+gezeigten Werte, und jede Tafel bekommt eine Seite hinter ihrer Folie.
+
+- Das PDF endet mit der letzten Folie, die die Klasse gesehen hat. Was in der
+  nächsten Stunde kommt, steht nicht darin.
+  `--input typstage-annotations-until=all` setzt alle Folien. Zahlen,
+  Verzeichnis und Verweise bleiben in beiden Fällen die des ganzen Decks.
+- Nichts fällt weg. Zu langer Text wird kleiner gesetzt; was dann noch nicht
+  passt oder zu keiner Folie und keinem Feld mehr gehört, steht am Ende auf
+  eigenen Seiten. Eine Ausnahme: Ein Feld in einer früheren Fassung von
+  `alternatives` fehlt wie diese Fassung selbst; mit `pages: "step"` steht es da.
+- Die HTML-Ausgabe übergeht die Angabe, und ohne sie ist jede Ausgabe, was sie
+  immer war.
+
+Im Deck nimmt `annotations` ein Dictionary, Bytes, `path("7a.json")` oder eine
+Funktion. Mit der Funktion darf hinter der Eingabe statt des Inhalts ein
+Dateiname stehen, falls die Kommandozeile für den Inhalt zu kurz ist: ein Paket
+kann keine Datei beim Namen öffnen, das Deck schon.
+
+#show-code[```typ
+#show: presentation.with(annotations: p => json(p))
+```]
+
+#show-code(```sh
+typst compile vortrag.typ "7a.pdf" \
+  --input typstage-annotations=vortrag.klassen/7a.json
+```)
+
+=== key: ein Name, der den Titel überlebt
+
+Striche finden ihre Folie auch nach einem neuen Export wieder, selbst wenn
+Folien dazukamen oder umzogen: sie suchen den Titel. Zwei Folien mit demselben
+Titel werden gezählt. Ein Titel, der sich noch ändert oder auf mehreren Folien
+steht, braucht einen eigenen Namen. In der Überschriftenschreibweise ist das ein
+Label:
+
+#show-code[```typ
+== Aufgabe <dritte>
+```]
+
+Im Aufruf heißt er `key`, bei `slide` und `section` gleich:
+
+// check: dokument
+#show-code[```typ
+#presentation(
+  section([Üben], key: "ueben"),
+  slide(title: [Aufgabe], key: "dritte")[Text.],
+)
+```]
+
+Ein `key` ist eine Zeichenkette von 1 bis 90 Zeichen oder ein Label und nennt
+genau eine Folie. Bekommt eine Folie ihn erst, nachdem auf ihr gezeichnet wurde,
+verliert sie ihren alten Namen und damit die Striche; sie stehen dann als nicht
+zugeordnet am Ende.
+
 == Was auf dem Papier fehlt -- und was man dafür vorsieht
 
 #table(
@@ -4080,6 +5358,14 @@ Verzeichnis heraus; ein leerer Eintrag ist schlechter als keiner.
   [ein einziges Bild: `still` oder der letzte Halt],
   [`speaker-note`],
   [im Handout bei der Folie, im gewöhnlichen Foliensatz nichts],
+  [`ink-area`],
+  [die Fläche mit ihrem Raster, leer],
+  [`gap`],
+  [die leere Lücke; die Lösung nur im Handout für die Lehrkraft],
+  [`data-table`, `bar-chart`, `scatter-chart`],
+  [leere Zeilen und leere Achsen zum Ausfüllen],
+  [`solution`, auch als Angabe an einem Feld],
+  [nichts; allein im Handout für die Lehrkraft bei der Folie],
   [`transition`, `bridge-job`],
   [nichts -- sie gehören allein zur Bewegung],
 )
@@ -4130,8 +5416,8 @@ Laufzeitumgebung, die die Bewegung ausführt. Wo sie herkommen, sagt `assets`:
   [`"inline"`], [Beide Dateien stehen im HTML. Eine einzige Datei, die sich
     verschicken, auf einen Stick legen und ohne Netz öffnen lässt. Vorgabe --
     und für den Unterricht meist die richtige Wahl.],
-  [`"split"`], [Das HTML verweist auf `typstage-0.5.1.css` und
-    `typstage-0.5.1.js` daneben. Angebracht, wo mehrere Vorträge in einem
+  [`"split"`], [Das HTML verweist auf `typstage-0.6.0.css` und
+    `typstage-0.6.0.js` daneben. Angebracht, wo mehrere Vorträge in einem
     Ordner liegen: Der Browser lädt die Laufzeit einmal für alle.],
   [`(cdn: …)`], [Dieselben Namen unter der angegebenen Adresse. Für eine
     Website, die viele Vorträge trägt.],
@@ -4149,7 +5435,7 @@ Bündel-Export gibt sie im selben Lauf aus:
 
 // check: ganz ziel=bundle
 #show-code[```typ
-#import "@preview/typstage:0.5.1": *
+#import "@preview/typstage:0.6.0": *
 
 #document("vortrag.html", title: "Der Satz des Pythagoras")[
   #show: presentation.with(title: [Der Satz des Pythagoras], assets: "split")
@@ -4177,12 +5463,17 @@ eigenen Geschmack aussieht -- ohne dass die Bewegung darunter leidet.
 == Ein fertiges Theme wählen
 
 Das Aussehen steckt in einem *Theme*: Farben, Schriften, die Form des
-Folientitels, der Fortschritt am Rand sowie Titel- und Abschnittsfolie. Fünf
-sind mitgeliefert, `theme:` wählt eines aus:
+Folientitels, der Fortschritt am Rand sowie Titel- und Abschnittsfolie.
+Mitgeliefert sind fünf allgemeine und neun für den Unterricht (siehe „Themes
+für den Unterricht“). `theme:` wählt eines aus, als Eintrag von `themes` oder
+beim Namen:
 
 #show-code[```typ
 #show: presentation.with(theme: themes.lesson)
+#show: presentation.with(theme: "lesson")      // dasselbe
 ```]
+
+Die fünf allgemeinen:
 
 #table(
   columns: (auto, 1fr),
@@ -4204,6 +5495,82 @@ sind mitgeliefert, `theme:` wählt eines aus:
 Die fünf sind nicht dieselbe Folie in fünf Farben: Der Titel steht mal in einem
 Balken, mal frei, mal unter einer Linie, und der Fortschritt wächst oder fehlt
 ganz.
+
+== Themes für den Unterricht
+
+Neun weitere sind für das Klassenzimmer gemacht. Sie teilen dieselben
+Bausteine und zeichnen sie jedes auf seine Art: eine Fachfarbe, die Zeile
+„Mathematik · Klasse 7“ über dem Titel der Titelfolie, das Kürzel der Klasse
+als Marke und die Foliennummer in der Fachfarbe.
+
+#show-code[```typ
+#show: presentation.with(theme: "labor", class: "MA-07")
+#show: presentation.with(theme: "riso", class: "PH-9")
+#show: presentation.with(theme: themes.atlas, accent: rgb("#13866f"))
+```]
+
+#table(
+  columns: (auto, 1fr, auto),
+  stroke: 0.5pt + luma(180),
+  table.header([*Theme*], [*Aussehen*], [*Schriften*]),
+  [`klar`], [Haarlinien statt Flächen, quadratische Marken], [Avenir Next],
+  [`atlas`], [Titelkarte in der Fachfarbe, runde Ecken], [Myriad Pro],
+  [`skizze`], [Handschrift, Titel auf Klebeband, Kürzel auf schrägem Zettel],
+    [Playpen Sans, \ SF Pro Rounded],
+  [`labor`], [gerahmte Leiste mit Messskala, Marken in Festbreite],
+    [Fira Sans, Fira Code],
+  [`kontur`], [dicke Rahmen, harte versetzte Schatten, fette Versalien],
+    [Futura, \ Helvetica Neue],
+  [`leiste`], [ein Band an der Außenkante trägt Kürzel und Nummer],
+    [Montserrat, Lato],
+  [`riso`], [Zweifarbdruck: Fachfarbe und Pink, Rasterpunkte],
+    [Rockwell, PT Sans],
+  [`bauhaus`], [Kreis, Quadrat und Dreieck als Signet und als Nummern],
+    [Gill Sans, Futura],
+  [`siegel`], [Pergament und Siegelrot, Chiffrierscheibe, Wachssiegel als
+    Nummern, der Titel noch einmal in Caesar-Schrift],
+    [Big Caslon, \ Iowan Old Style, \ American Typewriter],
+)
+
+Formeln stehen in allen neun in Fira Math. Die Schriften liefert das Paket
+nicht mit: Fehlt eine, meldet Typst das als Warnung (`unknown font family`) und
+nimmt seine eigene. `examples/schul-themes.typ` zeigt ein Deck in jedem der
+neun, `--input theme=labor --input class=MA-07` wählt aus.
+
+=== `class:` und die Fachfarben
+
+`class:` nimmt ein Klassenkürzel wie `MA-07`, `PH-9` oder `IF-11`. Die
+Buchstaben geben die Farbe, die Zahl den Jahrgang: bis 10 steht „Klasse 7“ über
+dem Titel, ab 11 „Jahrgang 11“.
+
+#show-example(
+  rendered: {
+    import "../src/lib.typ": subject-accents, subject-names
+    table(
+      columns: (auto, auto, auto),
+      stroke: none, align: horizon, inset: 4pt,
+      ..subject-accents.pairs().map(((k, c)) => (
+        raw(k),
+        block(width: 1.5cm, height: 0.5cm, fill: c, radius: 2pt),
+        subject-names.at(k),
+      )).flatten(),
+    )
+  },
+  source: ```typ
+  #import "@preview/typstage:0.6.0": *
+  #subject-accents.MA       // die Fachfarbe, als Farbe
+  #subject-names.MA         // "Mathematik"
+  #subject-line("MA-07")    // "Mathematik · Klasse 7"
+  #class-accent("MA-07")    // die Fachfarbe zum Kürzel
+  ```,
+  width: 12cm,
+)
+
+Ein unbekanntes Fach bekommt das Blau der Mathematik und keine Zeile über dem
+Titel. `accent:` geht vor der Fachfarbe, eine Palette vor beiden. `siegel`
+behält sein Rot auch mit `class:`, denn es gehört zum Bild; `accent:` färbt
+auch dort um. Die fünf allgemeinen Themes nehmen `accent:` ebenso, aus `class:`
+nehmen sie keine Farbe.
 
 == Ein Theme abwandeln
 
@@ -4236,7 +5603,8 @@ Argument kommt die Vorgabe heraus; jedes gesetzte Argument ändert eine Sache:
 #show: presentation.with(theme: schule)
 ```]
 
-Die drei Bauformen der gewöhnlichen Folie:
+Die drei Bauformen der gewöhnlichen Folie -- für `header` und `footer` nur die
+fertigen, beide nehmen auch eine Funktion:
 
 #table(
   columns: (auto, 1fr),
@@ -4258,6 +5626,19 @@ dünner Rahmen, farbiger Streifen mit versalem Etikett darüber. `"label"` kommt
 aus dem Schulbuch: keine Kante, keine Rundung, getönte Fläche, Beschriftung in
 der Farbe im Kasten. Die Tönung folgt der mitgegebenen Farbe; ohne eigene Farbe
 gilt `surface`.
+
+Wem die fertigen Bauformen nicht reichen, der zeichnet selbst. So sind auch die
+neun Unterrichts-Themes gebaut:
+
+- `header: (t, titel, geo, folie) => content` -- der ganze Kopf der
+  gewöhnlichen Folie; `band-height` sagt dann, wo der Rumpf beginnt. Bricht ein
+  Titel um, wächst die Höhe hier nicht mit wie bei `"band"` und `"plain"`:
+  `band-height` muss für zwei Zeilen reichen, oder der Titel bleibt kurz.
+- `footer: (t, info, geo) => content` -- die Nummer und was sonst beim Blättern
+  stehen bleibt.
+- `derive: p => (strong: p.accent)` -- Farben, aus den gerade geltenden
+  abgeleitet, sodass sie `accent:`, `class:` und einer Palette folgen.
+- `math-font:` -- die Formelschrift.
 
 Weitere Einträge steuern die Karten (`surface`, `border`), hell auf dunkel
 (`inverted`), die Luft um den Rumpf (`head-gap`, `foot-gap`, `band-height`)
@@ -4282,7 +5663,7 @@ Karte, `border` deren Kante und `inverted`, ob heller Satz auf dunklem Grund
 steht. Einen Eintrag, den es nicht gibt, weist das Paket ab:
 `palette: (acent: blue)` bricht mit einer Meldung ab.
 
-Fünf Paletten sind mitgeliefert. Jede läuft mit jedem der fünf Themes:
+Fünf Paletten sind mitgeliefert. Jede läuft mit jedem Theme:
 
 #table(
   columns: (auto, 1fr),
@@ -4308,7 +5689,7 @@ Blau.
 
 #warning[
   `title-fill` und `rule-fill` sind keine Paletteneinträge. Ob sie einer
-  Palette folgen, entscheidet das Theme; alle fünf mitgelieferten lassen sie
+  Palette folgen, entscheidet das Theme; alle mitgelieferten lassen sie
   folgen, entweder als Funktion der Palette (`title-fill: p => p.strong`) oder
   als `none`, was den Akzent meint. `themes.X.title-fill` *auszulesen* liefert
   deshalb eine Funktion, `rule-fill` liefert `none`. Wer dort eine feste Farbe
@@ -4317,8 +5698,8 @@ Blau.
 
 == Die Farben eines Themes
 
-Dieselben acht Einträge, die eine Palette trägt, belegen die fünf Themes
-verschieden:
+Dieselben acht Einträge, die eine Palette trägt, belegen die fünf allgemeinen
+Themes verschieden:
 
 #show-example(
   rendered: {
@@ -4338,7 +5719,7 @@ verschieden:
     )
   },
   source: ```typ
-  #import "@preview/typstage:0.5.1": themes
+  #import "@preview/typstage:0.6.0": themes
   #themes.night.accent      // die Signalfarbe des Themes, als Farbe
   ```,
   width: 12cm,
@@ -4433,7 +5814,7 @@ Vertrag verletzt, bricht den Bau mit der Zahl, die sie verfehlt hat.
   `contrast(a, b)` ist die Rechnung selbst und nimmt zwei beliebige Farben.
 ]
 
-*Und die fünf Themes bestehen ihn nicht:*
+*Und nicht jedes Theme besteht ihn:*
 
 #table(
   columns: (auto, 1fr),
@@ -4446,6 +5827,10 @@ Vertrag verletzt, bricht den Bau mit der Zahl, die sie verfehlt hat.
     `accent` auf `ink` misst 1,27 statt 3,0],
   [`themes.editorial`], [`muted` auf `paper` misst 3,51 statt 4,5;
     `accent` auf `paper` misst 2,84 statt 3,0],
+  [`themes.siegel`], [`accent` auf `ink` misst 1,79 statt 3,0, auf Schwarz
+    2,36],
+  [die übrigen Unterrichts-Themes], [nichts, gemessen mit dem Blau der
+    Mathematik],
 )
 
 Geändert wurde keine dieser Farben: ein Wechsel hätte jedes bestehende Deck
@@ -4765,8 +6150,9 @@ gibt man `height:` deshalb ausdrücklich an.
   ```
 ]
 
-`speaker-note` und `bridge-job` dürfen im `fit` stehen. Umgekehrt nicht: eine
-Notiz, die nur aus einem `fit` besteht, trägt keinen Text und wird abgewiesen.
+`speaker-note` und `bridge-job` dürfen im `fit` stehen. Umgekehrt nicht: Ein
+`fit` in einer Notiz oder Lösung bricht mit einer Meldung ab; das Pult passt
+ihre Größe selbst an.
 
 Die Rechnung dahinter ist von mosaic übernommen, das sie aus Touying 0.7.4 hat;
 Touying schreibt die Arbeit daran Andreas Kröpelin (Polylux PR #91) und ntjess
@@ -4996,7 +6382,7 @@ Abschnittsfolie, Ersatzfläche eines Videos --, trägt ein festes Typst-Label.
 Eine gewöhnliche `show`-Regel genügt dann, kein Theme-Schlüssel, kein Fork.
 
 #show-code[```typ
-#import "@preview/typstage:0.5.1": *
+#import "@preview/typstage:0.6.0": *
 
 #show label("ts-slide-header-band"): set rect(fill: rgb("#4c1d95"))
 #show label("ts-slide-title"): set text(fill: rgb("#fde047"), style: "italic")
@@ -5025,7 +6411,7 @@ eine solche Regel beide Ausgaben.
   ```
 
   Die Kurzform legt die Stilregel *um* das gefundene Element, die Langform
-  *hinein* -- und im Rechteck steckt kein zweites Rechteck. Bei den 19
+  *hinein* -- und im Rechteck steckt kein zweites Rechteck. Bei den 20
   Schrift-Labels sind beide Schreibweisen gleichwertig.
 ]
 
@@ -5037,9 +6423,9 @@ Element.
 
 `style` erreicht das nicht: der Haken liegt um den *Folienrumpf*, und Kopf,
 Fuß, Fortschritt sowie Titel- und Abschnittsfolie entstehen daneben. Gemessen,
-jede der 44 Regeln einzeln: aus `style` heraus wirken genau die 15, die im
+jede der 48 Regeln einzeln: aus `style` heraus wirken genau die 18, die im
 Folienrumpf stehen -- `ts-card…`, `ts-callout…`, `ts-statement`, `ts-textbox`,
-`ts-model-still` und die drei `ts-media-…`. Die übrigen 29 bleiben dort stumm, ohne Warnung.
+`ts-ink-area`, `ts-data-table`, `ts-chart`, `ts-model-still` und die drei `ts-media-…`. Die übrigen 30 bleiben dort stumm, ohne Warnung.
 
 #warning[
   Eine `show`-Regel *hinter* `#show: presentation` erreicht ein getracktes
@@ -5210,12 +6596,16 @@ tut nichts.
   [`ts-media-poster`], [die graue Fläche eines `video` ohne `poster:`],
     [`rect`],
   [`ts-textbox`], [die Fläche eines `textbox`], [`block`],
+  [`ts-ink-area`], [die Fläche eines `ink-area`], [`block`],
+  [`ts-data-table`], [die Fläche einer `data-table`], [`block`],
+  [`ts-chart`], [die Fläche von `bar-chart` und `scatter-chart`], [`block`],
   [`ts-model-still`], [das Standbild eines `model`, auf Papier und in der
     Übersicht], [`block`],
   [`ts-handout-frame`], [der gerahmte Kasten einer Folie auf der
     Handout-Seite], [`block`],
   [`ts-handout-lines`], [die Schreiblinien daneben oder darunter], [`line`],
   [`ts-handout-note`], [die Sprechernotiz, wo es eine gibt], [`text`],
+  [`ts-handout-solution`], [eine Musterlösung, nur im Lehrkraft-Handout], [`text`],
   [`ts-canvas-note`], [die Randnotiz unter einer Folie, deren Leinwand größer
     ist als sie selbst -- nur auf Papier], [`text`],
 )
@@ -5612,6 +7002,46 @@ dem Parameter steht.
 
 Das Ziel dieses Kapitels: den Vortrag dorthin bringen, wo er gehalten wird.
 
+== Eine Fassung für die Klasse
+
+Die HTML, mit der du vorträgst, trägt deine Notizen und Musterlösungen im
+Quelltext. Zum Austeilen und Hochladen baust du aus demselben Deck eine zweite
+Datei, in der beides fehlt:
+
+#show-code[```bash
+typst compile vortrag.typ vortrag-klasse.html \
+  --format html --features html --input typstage-audience=students
+```]
+
+`typstage-audience` sagt, für wen gebaut wird. Am Deck ändert sich nichts:
+
+#table(
+  columns: (auto, 1fr, 1fr),
+  stroke: 0.5pt + luma(180),
+  table.header([*Angabe*], [*HTML*], [*Handout*]),
+  [keine], [mit Notizen und Lösungen, lesbar im Quelltext], [mit Notizen],
+  [`students`], [ohne beides], [Schreiblinien statt der Notizen],
+  [`teacher`], [wie ohne Angabe], [mit Notizen und Lösungen, „Lehrkraft“ steht
+    im Kopf],
+)
+
+Das Handout für dich, wenn das Deck `handout:` setzt:
+
+#show-code[```bash
+typst compile vortrag.typ lehrkraft.pdf --input typstage-audience=teacher
+```]
+
+#warning[
+  `students` nimmt nur Notizen und Lösungen heraus. Was auf der Folie selbst
+  steht, bleibt in der Datei, auch wenn es erst auf dem letzten Schritt
+  erscheint. Eine Lösung, die du auf der Folie aufdeckst, kann die Klasse in der
+  Datei also schon vorher nachsehen, auch die in einer Lücke (`gap`). Im PDF
+  stehen Lücken leer.
+]
+
+Ein vertippter Wert bricht mit einer Meldung ab, damit nicht aus Versehen alles
+in der Datei bleibt.
+
 == Wo die Datei liegen kann
 
 Die HTML-Datei ist statisch. Was Dateien ausliefert, liefert auch sie aus:
@@ -5636,7 +7066,7 @@ Was hingegen geht: Das Dokument trägt aus `text.lang` ein `lang`-Attribut. Die
 Navigation ist vollständig über die Tastatur bedienbar, und `?` blendet die
 wichtigsten Tasten ein, in der Sprecheransicht die Tasten der Ansicht. Farbe
 und Kontrast gehören dem Theme und damit dir; `themes.plain` ist das dunkelste
-der fünf Themes auf Weiß. Wer sein System auf weniger Bewegung
+der fünf allgemeinen Themes auf Weiß. Wer sein System auf weniger Bewegung
 eingestellt hat, bekommt ein Deck, das darauf reagiert
 (`prefers-reduced-motion`); `transition: "none"` und `enter: "none"` setzen
 dasselbe für alle durch.
@@ -5731,6 +7161,18 @@ Die Stolpersteine, ungefähr in der Reihenfolge, in der man über sie fällt.
 / Eine fliegende Formel hat die falsche Schrift: ein verfolgtes Element wird in
   einem eigenen Rahmen gesetzt, den ein `#set` nicht erreicht. `style:` an
   `presentation` erreicht beides.
+/ In der PDF der Stunde fehlen die Werte: sie waren nie gezeigt. Am Pult
+  „Ergebnis“ drücken und die PDF noch einmal machen.
+/ Im Werteblatt ist „iPads sammeln“ blass: das geht nur in der Mac-App
+  (siehe „Die Mac-App“) und nur bei
+  einer Sammlung mit `groups` oder `multiple: true` und höchstens zwölf Feldern.
+/ Im Werteblatt ist „CSV-Datei lesen …“ blass: das geht nur mit der Typstage-App
+  (siehe „Die Mac-App“), und die
+  Datei wählst du am Mac. Bei einer älteren App hilft die neue.
+/ Aus der CSV-Datei kommen keine Werte: der Satz oben im Werteblatt nennt den Grund, siehe
+  „Aus einer CSV-Datei“.
+/ Die Seite auf dem Schul-iPad lädt nicht: meist trennt das WLAN die Geräte, siehe
+  „Vorher ausprobieren“. Die Werte lassen sich weiter von Hand eintippen.
 / Ein eingebetteter Rahmen bleibt leer und bekommt keine Aufträge: das Dokument
   darin hat sich nicht mit `postMessage({typstage: 1, ready: 1})` gemeldet.
 / Ein Applet-Rahmen bleibt leer: das Applet wird von `geogebra.org` geladen,
@@ -5796,10 +7238,22 @@ Medien und Brücke, zuletzt die Maße und Farben.
 
 == Themes
 
-// Nur der Bauplan und die fünf fertigen; die einzelnen Titel- und
-// Abschnittsbilder sind Bausteine daraus und stehen nicht für sich.
+// Nur der Bauplan und die fertigen; die einzelnen Titel- und Abschnittsbilder
+// sind Bausteine daraus und stehen nicht für sich. Die neun für den Unterricht
+// liegen in `looks.typ` und hängen dort an `themes`; hinausgereicht werden von
+// dort nur die Fachfarben.
 #show-module(read("../src/themes.typ"), name: "typstage",
              only: ("theme", "themes"))
+
+=== Fachfarben
+
+`themes` enthält außer den fünf hier genannten auch `klar`, `atlas`, `skizze`,
+`labor`, `kontur`, `leiste`, `riso`, `bauhaus` und `siegel`, siehe „Themes für
+den Unterricht“.
+
+#show-module(read("../src/looks.typ"), name: "typstage",
+             only: ("subject-accents", "subject-names", "subject-line",
+                    "class-accent"))
 
 == Paletten
 
@@ -5819,6 +7273,30 @@ Medien und Brücke, zuletzt die Maße und Farben.
 
 #show-module(read("../src/textbox.typ"), name: "typstage",
              only: ("textbox",))
+
+== Schreibfläche und Lücke
+
+#show-module(read("../src/surface.typ"), name: "typstage",
+             only: ("ink-area",))
+
+#show-module(read("../src/gap.typ"), name: "typstage",
+             only: ("gap",))
+
+== Sammlung und Tabelle
+
+// „- `sum: auto` adds …“ hielte das Handbuchpaket für die Beschreibung des
+// Parameters `sum` und risse den Code auseinander. Ein unsichtbares Zeichen davor
+// lässt den Punkt einen Punkt sein.
+#let als-punkt(quelle) = quelle.replace(regex("(?m)^/// - `([a-z-]+): "),
+  m => "/// - \u{2060}`" + m.captures.at(0) + ": ")
+
+#show-module(als-punkt(read("../src/collect.typ")), name: "typstage",
+             only: ("collection", "number-field", "data-table"))
+
+== Diagramme
+
+#show-module(als-punkt(read("../src/chart.typ")), name: "typstage",
+             only: ("bar-chart", "scatter-chart"))
 
 == Modelle
 

@@ -1,32 +1,28 @@
 // pruefe-pult-teiler.js — lässt sich die Folie am Pult kleiner ziehen?
 //
-// Die Sprecheransicht teilt ihre Höhe zwischen der laufenden Folie und der
-// Notiz. Wer viel notiert, will die Folie kleiner und die Notiz größer -- und
-// zwar im Vortrag, nicht im Stilblatt. Dafür liegt ein Griff zwischen beiden
-// Kacheln.
+// Die Sprecheransicht teilt sich zwischen der laufenden Folie und der Notiz.
+// Wer viel notiert, will die Folie kleiner und die Notiz größer -- und zwar im
+// Vortrag, nicht im Stilblatt. Dafür liegt genau ein Griff an der Naht: im
+// Querformat senkrecht zwischen beiden, hochkant und am Handy waagerecht.
 //
 //   node .github/scripts/pruefe-pult-teiler.js [--browser /pfad]
 //
-// Eigens im Browser: die Aufteilung entsteht erst im Gitter, und ob die Bühne
-// nach dem Ziehen noch in ihre Kachel passt, sagt keine Datei. Genau daran ist
-// die Ansicht schon einmal gescheitert (siehe `pult.js`, Punkt 1: 93 Pixel aus
-// dem Fenster heraus, ohne Rollbalken und ohne Fehler).
+// Eigens im Browser: ob die Bühne nach dem Ziehen noch in ihren Platz passt, sagt
+// keine Datei. Genau daran ist die Ansicht schon einmal gescheitert (siehe
+// `pult.js`, Punkt 1).
 //
-// Geprüft wird:
-//   1. Der Griff ist da, ist ein `separator` und lässt sich mit der Tastatur
+// Geprüft wird in jeder Form:
+//   1. Es gibt EINEN Griff; er ist ein `separator` und mit der Tastatur zu
 //      erreichen. Ein Griff, den nur die Maus findet, ist keiner.
-//   2. Ziehen verschiebt die Grenze um das, was gezogen wurde, und zwar in
-//      die Richtung, in die gezogen wird: nach oben wird die Folie kleiner und
-//      die Notiz um dasselbe größer, nach unten wieder größer. Der Griff liegt
-//      auf der Unterkante der Folienkachel, und eine Kante folgt dem Finger.
-//      Beide Richtungen stehen hier, weil genau das schon einmal verkehrt
-//      herum gebaut war -- nach unten ziehen machte die Folie kleiner.
-//   3. Die Bühne passt danach noch in ihre Kachel und behält ihr Seitenmaß.
-//      Ohne das wäre die Folie zwar kleiner, aber falsch.
-//   4. Die Aufteilung übersteht ein Neuladen. Ein Vortrag wird neu geladen,
-//      und niemand zieht dann noch einmal.
-//   5. Ein Deck ohne Notizen bekommt keinen Griff: dort gibt es nichts zu
-//      teilen, und die Ansicht blendet die Notizkachel ohnehin aus.
+//   2. Ziehen verschiebt die Naht um das, was gezogen wurde, und zwar in die
+//      Richtung, in die gezogen wird: eine Kante folgt dem Finger. Was die Folie
+//      verliert, gewinnt die Notiz. Die Leiste bewegt sich dabei nie.
+//   3. Die Bühne passt danach noch in ihren Platz und behält ihr Seitenmaß.
+//   4. Die Aufteilung übersteht ein Neuladen.
+//   5. Pfeiltasten gehen dieselbe Richtung und blättern nicht; Doppelklick setzt
+//      zurück; an den Anschlägen bleibt beides brauchbar: quer 45 bis 70 Prozent
+//      für die Folie, hochkant 60 bis 100 Prozent ihrer vorgesehenen Größe.
+//   6. Ein Deck ohne Notizen und das Handy im Querformat bekommen keinen Griff.
 const { starte, schlaf } = require("./decklauf/cdp.js");
 const { execFileSync } = require("child_process");
 const fs = require("fs"), os = require("os"), path = require("path");
@@ -36,7 +32,7 @@ const arg = (n, v) => { const i = process.argv.indexOf(n); return i > 0 ? proces
 const CHROME = arg("--browser",
   require("./decklauf/cdp.js").chromePfad());
 
-const MIT_NOTIZ = `#import "@preview/typstage:0.5.1": *
+const MIT_NOTIZ = `#import "@preview/typstage:0.6.0": *
 #show: presentation.with(theme: themes.lesson, title: [Teiler])
 
 == Erste Folie
@@ -51,7 +47,7 @@ Noch ein Satz.
 #speaker-note[Auch hier steht etwas.]
 `;
 
-const OHNE_NOTIZ = `#import "@preview/typstage:0.5.1": *
+const OHNE_NOTIZ = `#import "@preview/typstage:0.6.0": *
 #show: presentation.with(theme: themes.lesson, title: [Ohne])
 
 == Erste Folie
@@ -60,38 +56,15 @@ Ein Satz.
 Noch einer.
 `;
 
-// Die Höhen der beiden Kacheln und ob die Bühne in ihren Platz passt.
+// Folie, Notiz, Leiste, Griff und ob die Bühne in ihren Platz passt.
 const mass = `(function(){
-  var b = document.querySelector('.ts-sp-buehne');
-  var n = document.querySelector('.ts-sp-notizkasten');
-  var pl = document.querySelector('.ts-sp-platz');
-  var st = document.getElementById('ts-stage');
-  if (!b || !n) return JSON.stringify({ fehlt: 1 });
-  var br = b.getBoundingClientRect(), nr = n.getBoundingClientRect();
-  var out = { buehne: Math.round(br.height), notiz: Math.round(nr.height) };
-  // Wie weit die Notizkachel in die Kacheln darunter hineinragt. Ihr Boden
-  // wird an zwei Stellen gehalten -- in der Rechnung und als min-height im
-  // Stilblatt --, und solange eine von beiden greift, ist ihre Hoehe
-  // unauffaellig. Was dann noch schiefgehen kann, ist keine Hoehe, sondern
-  // eine Ueberlappung.
-  var u = document.querySelector('.ts-sp-uhren');
-  out.ueber = u ? Math.round(Math.max(0, nr.bottom - u.getBoundingClientRect().top)) : 0;
-  if (pl && st) {
-    var p = pl.getBoundingClientRect(), s = st.getBoundingClientRect();
-    out.raus = Math.round(Math.max(0, s.right - p.right, s.bottom - p.bottom,
-                                   p.left - s.left, p.top - s.top));
-    out.mass = s.height > 0 ? +(s.width / s.height).toFixed(3) : 0;
-  }
-  return JSON.stringify(out);
-})()`;
-
-const griff = `(function(){
-  var g = document.querySelector('.ts-sp-teiler');
-  if (!g) return JSON.stringify({ da: false });
-  var r = g.getBoundingClientRect();
-  return JSON.stringify({ da: true, rolle: g.getAttribute('role'),
-    tab: g.getAttribute('tabindex'),
-    x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) });
+  function r(s) { var e = document.querySelector(s), a = e && e.getBoundingClientRect();
+    return a && a.width ? { x: a.left, y: a.top, b: a.width, h: a.height } : null; }
+  var g = [].filter.call(document.querySelectorAll('.ts-sp-teiler,[role=separator]'), function (e) { return e.getBoundingClientRect().height > 0; });
+  var p = r('.ts-sp-platz'), s = r('#ts-stage');
+  return JSON.stringify({ folie: p, notiz: r('.ts-sp-notizkasten'), leiste: JSON.stringify(r('.ts-sp-leiste')), griff: r('.ts-sp-teiler'), griffe: g.length,
+    rolle: g[0] && g[0].getAttribute('role'), lage: g[0] && g[0].getAttribute('aria-orientation'), tab: g[0] ? g[0].tabIndex : -1,
+    raus: Math.round(Math.max(0, s.x + s.b - p.x - p.b, s.y + s.h - p.y - p.h, p.x - s.x, p.y - s.y)), mass: +(s.b / s.h).toFixed(3) });
 })()`;
 
 function bauen(quelle, name, paket) {
@@ -108,7 +81,7 @@ function bauen(quelle, name, paket) {
   const paket = fs.mkdtempSync(path.join(os.tmpdir(), "typstage-teiler-pkg-"));
   for (const raum of ["schule", "preview"]) {
     fs.mkdirSync(path.join(paket, raum, "typstage"), { recursive: true });
-    fs.symlinkSync(WURZEL, path.join(paket, raum, "typstage", "0.5.1"));
+    fs.symlinkSync(WURZEL, path.join(paket, raum, "typstage", "0.6.0"));
   }
   let mit, ohne;
   try {
@@ -123,202 +96,84 @@ function bauen(quelle, name, paket) {
 
   const b = await starte(CHROME);
   const klagen = [];
-  await b.ruf("Emulation.setDeviceMetricsOverride",
-    { width: 1400, height: 900, deviceScaleFactor: 1, mobile: false });
-  await b.navigiere("file://" + mit + "#speaker");
-  await schlaf(2500);
+  const sieh = async () => JSON.parse(await b.ev(mass));
+  const fenster = (w, h) => b.ruf("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: false });
+  const laden = async () => { await b.navigiere("about:blank"); await b.navigiere("file://" + mit + "#speaker"); await schlaf(1800); };
 
-  // 1. Der Griff
-  const g = JSON.parse(await b.ev(griff));
-  if (!g.da) {
-    klagen.push("zwischen Folie und Notiz liegt kein Griff (.ts-sp-teiler). "
-      + "Ohne ihn steht die Aufteilung fest, und wer viel notiert, liest in "
-      + "einem Streifen.");
-  } else {
-    if (g.rolle !== "separator") {
-      klagen.push("der Griff meldet sich als '" + g.rolle + "' statt als "
-        + "'separator'. Wer die Ansicht nicht sieht, erfährt sonst nicht, "
-        + "dass sich hier etwas teilen lässt.");
-    }
-    if (g.tab === null || +g.tab < 0) {
-      klagen.push("der Griff ist mit der Tastatur nicht erreichbar (tabindex "
-        + g.tab + "). Ein Griff, den nur die Maus findet, ist keiner -- und "
-        + "-1 nimmt ihn aus der Tabreihenfolge heraus, ist also so gut wie "
-        + "keiner.");
-    }
-  }
+  for (const [form, w, h] of [["quer", 1400, 900], ["hochkant", 820, 1180], ["Handy", 390, 844]]) {
+    const klage = (s) => klagen.push(form + ": " + s), quer = form === "quer";
+    // Woran die Naht hängt: quer die Breite der Folie, sonst ihre Höhe.
+    const naht = (m) => quer ? m.folie.b : m.folie.h, rest = (m) => quer ? m.notiz.b : m.notiz.h;
+    await fenster(w, h); await laden();
+    await b.ev("localStorage.clear(); sessionStorage.clear()"); await laden();
+    const vor = await sieh();
+    if (vor.griffe !== 1) { klage(vor.griffe + " Griffe statt einem."); continue; }
+    if (vor.rolle !== "separator" || vor.tab < 0) klage("der Griff ist " + vor.rolle + " mit tabindex " + vor.tab + ".");
+    if (vor.lage !== (quer ? "vertical" : "horizontal")) klage("der Griff nennt sich " + vor.lage + ".");
+    if (!quer && vor.griff.h < 44 || quer && vor.griff.b < 14) klage("der Griff ist nur " + vor.griff.b + "x" + vor.griff.h + ".");
 
-  if (g.da) {
-    const vor = JSON.parse(await b.ev(mass));
-    const ZIEH = 150;
-    // Ein Zug, in Bildpunkten, von der Mitte des Griffs aus.
-    const ziehen = async (dy) => {
-      const g2 = JSON.parse(await b.ev(griff));
-      await b.ruf("Input.dispatchMouseEvent",
-        { type: "mousePressed", x: g2.x, y: g2.y, button: "left", clickCount: 1, buttons: 1 });
-      for (let i = 1; i <= 5; i++) {
-        await b.ruf("Input.dispatchMouseEvent",
-          { type: "mouseMoved", x: g2.x, y: g2.y + (dy * i) / 5, button: "left", buttons: 1 });
-        await schlaf(40);
-      }
-      await b.ruf("Input.dispatchMouseEvent",
-        { type: "mouseReleased", x: g2.x, y: g2.y + dy, button: "left", buttons: 0 });
-      await schlaf(700);
-      return JSON.parse(await b.ev(mass));
+    const ziehen = async (d) => {
+      const g = (await sieh()).griff, x = g.x + g.b / 2, y = g.y + g.h / 2;
+      const maus = (type, n) => b.ruf("Input.dispatchMouseEvent", { type, x: x + (quer ? n : 0), y: y + (quer ? 0 : n),
+        button: "left", clickCount: 1, buttons: type === "mouseReleased" ? 0 : 1 });
+      await maus("mousePressed", 0);
+      for (let i = 1; i <= 5; i++) { await maus("mouseMoved", d * i / 5); await schlaf(40); }
+      await maus("mouseReleased", d); await schlaf(400);
+      return sieh();
+    };
+    const heil = (m, wo) => {
+      if (m.raus > 2) klage(wo + " ragt die Bühne um " + m.raus + " Pixel aus ihrem Platz.");
+      if (Math.abs(m.mass - vor.mass) > 0.02) klage(wo + " ist das Seitenmaß " + m.mass + " statt " + vor.mass + ".");
+      if (m.leiste !== vor.leiste) klage(wo + " steht die Leiste bei " + m.leiste + " statt bei " + vor.leiste + ".");
     };
 
-    // 2a. Nach oben: die Folie wird kleiner, die Notiz größer.
-    const nach = await ziehen(-ZIEH);
-    const dB = vor.buehne - nach.buehne, dN = nach.notiz - vor.notiz;
-    if (Math.abs(dB - ZIEH) > 24) {
-      klagen.push("nach " + ZIEH + " Pixeln Ziehen nach oben ist die "
-        + "Folienkachel um " + dB + " Pixel kleiner geworden. Der Griff soll "
-        + "die Grenze um das verschieben, was gezogen wurde -- und in die "
-        + "Richtung, in die gezogen wird.");
-    }
-    if (Math.abs(dN - dB) > 24) {
-      klagen.push("die Folie gab " + dB + " Pixel ab, die Notiz bekam " + dN
-        + ". Was die eine verliert, soll die andere gewinnen.");
-    }
-    // 3. Die Bühne muss noch passen
-    if (nach.raus > 2) {
-      klagen.push("die Bühne ragt nach dem Ziehen um " + nach.raus
-        + " Pixel aus ihrer Kachel. Sie wird von `fit()` auf den Platz "
-        + "gerechnet -- der muss nach dem Ziehen neu vermessen werden.");
-    }
-    if (vor.mass && Math.abs(nach.mass - vor.mass) > 0.02) {
-      klagen.push("das Seitenmaß der Bühne springt von " + vor.mass + " auf "
-        + nach.mass + ". Kleiner ja, verzerrt nein.");
-    }
+    const ZIEH = quer ? 100 : 60;
+    const nach = await ziehen(-ZIEH), dF = naht(vor) - naht(nach), dN = rest(nach) - rest(vor);
+    if (Math.abs(dF - ZIEH) > 6) klage("nach " + ZIEH + " Pixeln Ziehen ist die Folie um " + dF + " kleiner geworden.");
+    if (Math.abs(dN - dF) > 6) klage("die Folie gab " + dF + " Pixel ab, die Notiz bekam " + dN + ".");
+    heil(nach, "nach dem Ziehen");
+    await laden();
+    const danach = await sieh();
+    if (Math.abs(naht(danach) - naht(nach)) > 2) klage("nach dem Neuladen steht die Folie wieder bei " + naht(danach) + " statt bei " + naht(nach) + ".");
+    const zurueck = await ziehen(ZIEH / 2);
+    if (Math.abs(naht(zurueck) - naht(danach) - ZIEH / 2) > 6) klage("zurückgezogen wächst die Folie nicht mit: " + naht(danach) + " -> " + naht(zurueck) + ".");
 
-    // 4. Neuladen
-    await b.ruf("Page.reload", {});
-    await schlaf(2500);
-    const danach = JSON.parse(await b.ev(mass));
-    if (Math.abs(danach.buehne - nach.buehne) > 24) {
-      klagen.push("nach dem Neuladen steht die Folienkachel wieder bei "
-        + danach.buehne + " statt bei " + nach.buehne
-        + ". Ein Vortrag wird neu geladen; niemand zieht dann noch einmal.");
-    }
-
-    // 2b. Und wieder nach unten: die Folie wird größer.
-    const zurueck = await ziehen(ZIEH);
-    if (zurueck.buehne <= danach.buehne + 24) {
-      klagen.push("nach unten gezogen wächst die Folienkachel nicht: "
-        + danach.buehne + " -> " + zurueck.buehne + ". Der Griff liegt auf "
-        + "ihrer Unterkante, und eine Kante folgt dem Finger.");
-    }
-    if (zurueck.raus > 2) {
-      klagen.push("die Bühne ragt nach dem Zurückziehen um " + zurueck.raus
-        + " Pixel aus ihrer Kachel.");
-    }
-  }
-
-  // 6. Tastatur, Doppelklick und die beiden Anschläge
-  if (g.da) {
-    await b.navigiere("file://" + mit + "#speaker");
-    await schlaf(2200);
-    // Die Aufteilung steht seit dem Pultspeicher global in `localStorage`
-    // (`typstage:pult:v1`), nicht mehr im `sessionStorage` des Tabs.
-    await b.ev("sessionStorage.clear(); localStorage.clear()");
-    await b.ruf("Page.reload", {}); await schlaf(2300);
-    const vorgabe = JSON.parse(await b.ev(mass));
-    const schritt0 = await b.ev("window.typstage.state()");
-
+    const schritt = await b.ev("window.typstage.state()");
     const taste = async (k, n) => {
       await b.ev("document.querySelector('.ts-sp-teiler').focus()");
-      for (let i = 0; i < n; i++) {
-        await b.ruf("Input.dispatchKeyEvent",
-          { type: "rawKeyDown", key: k, code: k, windowsVirtualKeyCode: k === "ArrowDown" ? 40 : 38 });
-        await b.ruf("Input.dispatchKeyEvent", { type: "keyUp", key: k, code: k });
-        await schlaf(50);
-      }
-      await schlaf(500);
-      return JSON.parse(await b.ev(mass));
+      for (let i = 0; i < n; i++) await b.taste(k);
+      await schlaf(300);
+      return sieh();
     };
+    const mehr = await taste(quer ? "ArrowRight" : "ArrowDown", 2), weniger = await taste(quer ? "ArrowLeft" : "ArrowUp", 4);
+    if (naht(mehr) <= naht(zurueck)) klage("die Pfeiltaste macht die Folie nicht größer (" + naht(zurueck) + " -> " + naht(mehr) + ").");
+    if (naht(weniger) >= naht(mehr)) klage("die Pfeiltaste macht die Folie nicht kleiner (" + naht(mehr) + " -> " + naht(weniger) + ").");
+    if (await b.ev("window.typstage.state()") !== schritt) klage("die Pfeiltasten am Griff blättern zusätzlich das Deck weiter.");
 
-    const runter = await taste("ArrowDown", 4);
-    if (runter.buehne <= vorgabe.buehne) {
-      klagen.push("Pfeil-ab macht die Folie nicht größer (" + vorgabe.buehne
-        + " -> " + runter.buehne + "). Die Tastatur soll dieselbe Richtung "
-        + "gehen wie der Zeiger.");
+    const g = (await sieh()).griff;
+    for (const n of [1, 2]) for (const type of ["mousePressed", "mouseReleased"]) {
+      await b.ruf("Input.dispatchMouseEvent", { type, x: g.x + g.b / 2, y: g.y + g.h / 2, button: "left", clickCount: n, buttons: type === "mousePressed" ? 1 : 0 });
     }
-    const hoch = await taste("ArrowUp", 8);
-    if (hoch.buehne >= runter.buehne) {
-      klagen.push("Pfeil-auf macht die Folie nicht kleiner (" + runter.buehne
-        + " -> " + hoch.buehne + ").");
-    }
-    const schritt1 = await b.ev("window.typstage.state()");
-    if (schritt1 !== schritt0) {
-      klagen.push("die Pfeiltasten am Griff blättern zusätzlich das Deck "
-        + "weiter (Schritt " + schritt0 + " -> " + schritt1 + "). Wer die "
-        + "Aufteilung stellt, will nicht gleichzeitig den Vortrag verlieren.");
-    }
+    await schlaf(400);
+    const neu = await sieh();
+    if (naht(neu) !== naht(vor)) klage("der Doppelklick setzt nicht auf die Vorgabe zurück (" + naht(neu) + " statt " + naht(vor) + ").");
 
-    // Doppelklick zurück auf die Vorgabe
-    const g3 = JSON.parse(await b.ev(griff));
-    for (let i = 1; i <= 2; i++) {
-      await b.ruf("Input.dispatchMouseEvent",
-        { type: "mousePressed", x: g3.x, y: g3.y, button: "left", clickCount: i, buttons: 1 });
-      await b.ruf("Input.dispatchMouseEvent",
-        { type: "mouseReleased", x: g3.x, y: g3.y, button: "left", clickCount: i, buttons: 0 });
-    }
-    await schlaf(700);
-    const zurueckgesetzt = JSON.parse(await b.ev(mass));
-    if (Math.abs(zurueckgesetzt.buehne - vorgabe.buehne) > 8) {
-      klagen.push("der Doppelklick setzt nicht auf die Vorgabe zurück ("
-        + zurueckgesetzt.buehne + " statt " + vorgabe.buehne + "). Er steht "
-        + "in drei Sprachen im Hinweis am Griff; dann muss er auch gehen.");
-    }
-
-    // Die beiden Anschläge: weit über beide hinaus, keine Kachel darf fallen
-    const g4 = JSON.parse(await b.ev(griff));
-    const weit = async (dy) => {
-      await b.ruf("Input.dispatchMouseEvent",
-        { type: "mousePressed", x: g4.x, y: g4.y, button: "left", clickCount: 1, buttons: 1 });
-      await b.ruf("Input.dispatchMouseEvent",
-        { type: "mouseMoved", x: g4.x, y: g4.y + dy, button: "left", buttons: 1 });
-      await b.ruf("Input.dispatchMouseEvent",
-        { type: "mouseReleased", x: g4.x, y: g4.y + dy, button: "left", buttons: 0 });
-      await schlaf(700);
-      return JSON.parse(await b.ev(mass));
-    };
-    const ganzRunter = await weit(2000);
-    if (ganzRunter.ueber > 1) {
-      klagen.push("am unteren Anschlag ragt die Notizkachel " + ganzRunter.ueber
-        + " Pixel in die Zahlen darunter.");
-    }
-    if (ganzRunter.notiz < 40) {
-      klagen.push("ganz nach unten gezogen bleibt der Notiz nur "
-        + ganzRunter.notiz + " Pixel. Eine Kachel, die zusammenfällt, ist "
-        + "keine Aufteilung mehr.");
-    }
-    if (ganzRunter.raus > 2) {
-      klagen.push("am unteren Anschlag ragt die Bühne um " + ganzRunter.raus
-        + " Pixel aus ihrer Kachel.");
-    }
-    const ganzHoch = await weit(-2000);
-    if (ganzHoch.buehne < 60) {
-      klagen.push("ganz nach oben gezogen bleibt der Folie nur "
-        + ganzHoch.buehne + " Pixel.");
-    }
-    if (ganzHoch.raus > 2) {
-      klagen.push("am oberen Anschlag ragt die Bühne um " + ganzHoch.raus
-        + " Pixel aus ihrer Kachel.");
-    }
-    if (ganzHoch.ueber > 1) {
-      klagen.push("am oberen Anschlag ragt die Notizkachel " + ganzHoch.ueber
-        + " Pixel in die Zahlen darunter.");
-    }
+    const gross = await ziehen(2000), klein = await ziehen(-2000);
+    heil(gross, "am einen Anschlag"); heil(klein, "am anderen Anschlag");
+    const anteil = (m) => quer ? m.folie.b / (w - 24) : m.folie.h / vor.folie.h, soll = quer ? [.45, .7] : [.6, 1];
+    [[klein, soll[0]], [gross, soll[1]]].forEach(([m, s]) => {
+      if (Math.abs(anteil(m) - s) > .01) klage("am Anschlag nimmt die Folie " + anteil(m).toFixed(3) + " statt " + s + ".");
+      if (rest(m) < 150) klage("am Anschlag bleiben der Notiz nur " + rest(m) + " Pixel.");
+    });
   }
 
-  // 5. Ein Deck ohne Notizen bekommt keinen Griff
-  await b.navigiere("file://" + ohne + "#speaker");
-  await schlaf(2200);
-  const g2 = JSON.parse(await b.ev(griff));
-  if (g2.da) {
+  await fenster(844, 390); await laden();
+  if ((await sieh()).griff) klagen.push("am Handy im Querformat steht ein Griff; dort ist kein Platz zu verteilen.");
+  await fenster(1400, 900);
+  await b.navigiere("file://" + ohne + "#speaker"); await schlaf(1800);
+  if ((await sieh()).griff) {
     klagen.push("ein Deck ohne Notizen zeigt trotzdem einen Griff. Dort gibt "
-      + "es nichts zu teilen -- die Notizkachel ist ausgeblendet.");
+      + "es nichts zu teilen -- die Notiz ist ausgeblendet.");
   }
 
   await b.ende();

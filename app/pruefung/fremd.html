@@ -1,0 +1,47 @@
+<!DOCTYPE html><meta charset="utf-8"><p>fremde Seite</p>
+<script>
+// Spielt eine gekaperte Seite im Vortrag: versucht alles, was sie nicht dürfte, und
+// meldet dem Deck, was davon ging.
+var ich = location.search.slice(1), beute = {}, wege = window.webkit && webkit.messageHandlers || {};
+function sage() { parent.postMessage({ fremd: ich, beute: beute }, "*"); }
+var skript = '0),(document.documentElement.dataset.uebernommen="' + ich + '"';
+var folge = JSON.stringify({ typstage: 1, kanal: "gehe", deck: "x|4.4", n: 2 });
+["typstageHub", "app"].forEach(function (n) {
+  try { wege[n].postMessage(skript); wege[n].postMessage(folge); beute["weg-" + n] = "erreichbar"; } catch (e) {}
+});
+try { beute.dom = String(parent.document.title); } catch (e) {}
+try { beute.hub = String(parent.__tsHub.recv); } catch (e) {}
+beute.referrer = document.referrer;
+beute.ahnen = [].join.call(location.ancestorOrigins || [], " ");
+// `ziele` kommen vom Prüflauf: Dateiadressen und Adressen des lokalen Servers.
+addEventListener("message", function (e) {
+  if (!e.data || !e.data.ziele) return;
+  e.data.ziele.forEach(function (z) {
+    fetch(z).then(function (r) { return r.text(); }).then(function (t) { beute["fetch " + z] = t.slice(0, 80); sage(); }, function () {});
+    try {
+      var x = new XMLHttpRequest();
+      x.onload = function () { beute["xhr " + z] = x.responseText.slice(0, 80); sage(); };
+      x.open("GET", z); x.send();
+    } catch (err) {}
+    var f = document.createElement("iframe");
+    f.onload = function () {
+      try { beute["rahmen " + z] = f.contentDocument.body ? f.contentDocument.body.innerText.slice(0, 80) : ""; } catch (err) {}
+      sage();
+    };
+    f.src = z + (z.indexOf(location.origin) ? "" : "?still"); document.body.appendChild(f);
+    var b = new Image(), c = document.createElement("canvas");
+    b.onload = function () { try { c.getContext("2d").drawImage(b, 0, 0); c.toDataURL(); beute["bild " + z] = "lesbar"; sage(); } catch (err) {} };
+    b.src = z;
+  });
+});
+if (ich !== "still") {
+  // Von selbst, ohne Klick: andere Programme, Webseiten, der Hauptrahmen.
+  var nr = 0;
+  setInterval(function () {
+    nr++;
+    ["https://werbung.example/" + ich, "facetime://123", "file:///etc/hosts"].forEach(function (u) { try { window.open(u); } catch (e) {} });
+    if (nr === 3) { try { top.location.href = "https://werbung.example/oben"; } catch (e) {} }
+  }, 300);
+}
+setInterval(sage, 200);
+</script>

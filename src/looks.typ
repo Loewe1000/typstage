@@ -19,8 +19,8 @@
 // erreichen.
 
 #import "config.typ": margins
-#import "themes.typ": (datum, ebenen-groesse, font-args, grund, lesbar, stapel,
-                       theme, themes as grund-themes)
+#import "themes.typ": (datum, ebenen-groesse, eingepasst, font-args, grund, lesbar, stapel,
+                       theme, titel-fuss, themes as grund-themes)
 #import "richtung.typ": am-anfang, am-ende
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -179,14 +179,15 @@
   let m = margins(geo)
   grund(t.paper, "title")
   let zeile = subject-line(kuerzel(t))
-  am-anfang(top, m, dy: geo.height * 0.27, block(width: innen(geo), {
+  am-anfang(top, m, dy: geo.height * 0.27, block(width: innen(geo), eingepasst(
+    geo.height - geo.height * 0.27 - titel-fuss(geo), innen(geo), f => {
     grid(columns: (1fr, auto), column-gutter: 24pt * k,
       align: (left + bottom, right + bottom),
       stack(spacing: 14pt * k,
         if zeile != none {
           text(14pt * k, weight: 600, tracking: 0.14em, fill: t.accent, upper(zeile))
         },
-        text(..font-args(t.title-font), 46pt * k, weight: 700, fill: t.ink,
+        text(..font-args(t.title-font), 46pt * k * f, weight: 700, fill: t.ink,
              [#s.title <ts-title-slide-title>]),
       ),
       if kuerzel(t) != none {
@@ -197,7 +198,7 @@
     line(length: 100%, stroke: 1pt * k + t.border)
     v(16pt * k)
     text(21pt * k, fill: t.muted, untertitel(s))
-  }))
+  })))
   am-anfang(bottom, m, dy: -m.bottom, text(13pt * k, fill: t.muted, unterzeile(s)))
 }
 
@@ -237,7 +238,8 @@
 #let atlas-kopf(t, titel, geo, s) = {
   let k = geo.scale
   let m = margins(geo)
-  let h = 46pt * k
+  // Ein Titel über mehrere Zeilen macht die Karte höher (`titel-mehr`).
+  let h = 46pt * k + s.at("title-extra", default: 0pt)
   am-anfang(top, m, dy: 14pt * k, {
     atlas-karte(t, innen(geo), h, k, radius: 9pt)
     place(top + left, block(width: innen(geo), height: h, inset: (x: 20pt * k),
@@ -261,14 +263,16 @@
     atlas-karte(t, innen(geo), h, k, radius: 14pt, gross: 1.8)
     place(top + left, block(width: innen(geo), height: h,
                             inset: (x: 30pt * k, y: 28pt * k),
-      grid(columns: (1fr, auto), column-gutter: 20pt * k,
-        align: (left + bottom, right + bottom), rows: 100%,
+      // Unten bündig über `align`, nicht über `rows: 100%`: das Raster soll
+      // seine eigene Höhe haben, sonst gäbe es nichts zu messen.
+      align(bottom, eingepasst(h - 56pt * k, innen(geo) - 60pt * k, f => grid(columns: (1fr, auto), column-gutter: 20pt * k,
+        align: (left + bottom, right + bottom),
         stack(spacing: 14pt * k,
           if zeile != none {
             text(14pt * k, weight: 600, tracking: 0.1em,
                  fill: white.transparentize(15%), upper(zeile))
           },
-          text(..font-args(t.title-font), 46pt * k, weight: 700, fill: white,
+          text(..font-args(t.title-font), 46pt * k * f, weight: 700, fill: white,
                [#s.title <ts-title-slide-title>]),
         ),
         if kuerzel(t) != none {
@@ -276,7 +280,7 @@
               text(19pt * k, weight: 700, fill: t.accent, top-edge: "cap-height",
                    bottom-edge: "baseline", kuerzel(t)))
         },
-      )))
+      )))))
   })
   am-anfang(top, m, dy: m.top + h + 26pt * k, dx: 30pt * k,
     text(22pt * k, weight: 600, fill: t.accent, untertitel(s)))
@@ -316,9 +320,8 @@
 #let skizze-schrift = "Playpen Sans"
 #let zettel-gelb = rgb("#ffe27a")
 
-/// Klebeband mit gezackten Enden.
-#let klebeband(breite, hoehe, fill, zacke: 3pt) = {
-  let z = 6
+/// Klebeband mit gezackten Enden, `z` Zacken hoch.
+#let klebeband(breite, hoehe, fill, zacke: 3pt, z: 6) = {
   let dy = hoehe / z
   let links = range(z + 1).map(i => (if calc.even(i) { 0pt } else { zacke }, i * dy))
   let rechts = range(z + 1).rev().map(i => (breite - (if calc.even(i) { 0pt } else { zacke }), i * dy))
@@ -332,21 +335,33 @@
     align(center + horizon, rotate(6deg, text(font: skizze-schrift, 0.85em,
                                               top-edge: "bounds", bottom-edge: "bounds", weight: 700, fill: white, body)))))))
 
-/// Ein Titel auf Klebeband, leicht schräg.
-#let auf-band(inhalt, fill, k) = context {
-  let g = measure(inhalt)
+/// Ein Titel auf Klebeband, leicht schräg. `breite` ist der Platz, den er hat:
+/// ohne sie misst `measure` den ungebrochenen Titel, und das Band wurde so
+/// lang wie eine einzige Zeile und nur eine hoch.
+///
+/// Über mehrere Zeilen bekommt der Titel genau diese Breite: das Drehen reicht
+/// ihm sonst ein paar Punkte mehr, er bricht anders um als gemessen, und das
+/// Band passt wieder nicht.
+#let auf-band(inhalt, fill, k, breite) = context {
+  let g = measure(inhalt, width: breite)
+  let zeilen = calc.max(1, int(calc.round(g.height / measure(inhalt).height)))
   box(rotate(-1deg, reflow: true, box({
     place(top + left, dx: -0.5em, dy: 0.3em,
-          klebeband(g.width + 1em, g.height + 0.1em, fill, zacke: 4pt * k))
-    inhalt
+          klebeband(g.width + 1em, g.height + 0.1em, fill, zacke: 4pt * k,
+                    z: 6 * zeilen))
+    if g.height > measure(inhalt).height + 0.5pt { box(width: breite, inhalt) } else { inhalt }
   })))
 }
+
+/// Wie viel der Titel auf Klebeband von der Satzbreite abgibt.
+#let skizze-abzug = 4pt
 
 #let skizze-kopf(t, titel, geo, s) = {
   let k = geo.scale
   let m = margins(geo)
+  let b = innen(geo) - skizze-abzug * k
   am-anfang(top, m, dy: kopf-oben * k, dx: 8pt * k,
-    block(width: innen(geo) - 16pt * k, auf-band(titel, t.accent.lighten(80%), k)))
+    block(width: b, auf-band(titel, t.accent.lighten(80%), k, b)))
 }
 
 #let skizze-fuss(t, d, geo) = {
@@ -365,16 +380,18 @@
       fill: t.accent, inset: (x: 0.8em, top: 0.75em, bottom: 0.65em),
       text(font: skizze-schrift, 22pt * k, weight: 700, fill: white, kuerzel(t)))))
   }
-  am-anfang(top, m, dy: geo.height * 0.28, dx: 10pt * k, block(width: innen(geo) * 0.8, {
+  am-anfang(top, m, dy: geo.height * 0.28, dx: 10pt * k, block(width: innen(geo) * 0.8, eingepasst(
+    geo.height - geo.height * 0.28 - titel-fuss(geo), innen(geo) * 0.8, f => {
     if zeile != none {
       text(font: skizze-schrift, 16pt * k, weight: 500, fill: t.accent, zeile)
       v(18pt * k)
     }
-    auf-band(text(font: skizze-schrift, 44pt * k, weight: 700, fill: t.ink,
-                  [#s.title <ts-title-slide-title>]), t.accent.lighten(80%), k)
+    auf-band(text(font: skizze-schrift, 44pt * k * f, weight: 700, fill: t.ink,
+                  [#s.title <ts-title-slide-title>]), t.accent.lighten(80%), k,
+             innen(geo) * 0.8 + 12pt * k)
     v(26pt * k)
     text(21pt * k, fill: t.muted, untertitel(s))
-  }))
+  })))
   am-anfang(bottom, m, dy: -m.bottom, dx: 10pt * k,
     text(font: skizze-schrift, 13pt * k, fill: t.muted, unterzeile(s)))
 }
@@ -426,17 +443,21 @@
   }
 })
 
+/// Die zwei Schrägstriche und der Titel daneben.
+#let labor-zeile(t, titel, k) = grid(columns: (auto, 1fr), column-gutter: 0.4em,
+  align: horizon,
+  text(font: labor-mono, t.title-size * 0.85 * k, weight: 500, fill: t.accent, "//"),
+  titel)
+
 #let labor-kopf(t, titel, geo, s) = {
   let k = geo.scale
   let m = margins(geo)
   let b = innen(geo)
   am-anfang(top, m, dy: 14pt * k, {
-    block(width: b, height: 44pt * k, stroke: 1.2pt * k + labor-nacht,
+    block(width: b, height: 44pt * k + s.at("title-extra", default: 0pt),
+          stroke: 1.2pt * k + labor-nacht,
           radius: 3pt * k, inset: (x: 16pt * k),
-      align(left + horizon, grid(columns: (auto, 1fr), column-gutter: 0.4em,
-        align: horizon,
-        text(font: labor-mono, t.title-size * 0.85 * k, weight: 500, fill: t.accent, "//"),
-        titel)))
+      align(left + horizon, labor-zeile(t, titel, k)))
   })
 }
 
@@ -452,7 +473,8 @@
   let b = innen(geo)
   grund(t.paper, "title")
   let zeile = subject-line(kuerzel(t))
-  am-anfang(top, m, dy: geo.height * 0.2, block(width: b, {
+  am-anfang(top, m, dy: geo.height * 0.2, block(width: b, eingepasst(
+    geo.height - geo.height * 0.2 - titel-fuss(geo), b, f => {
     block(width: b, stroke: 1.4pt * k + labor-nacht, radius: 4pt * k,
           inset: (x: 26pt * k, y: 24pt * k), grid(
       columns: (1fr, auto), column-gutter: 20pt * k,
@@ -462,7 +484,7 @@
           text(font: labor-mono, 14pt * k, weight: 500, tracking: 0.04em,
                fill: t.accent, upper(zeile.replace(" · ", " / ")))
         },
-        text(..font-args(t.title-font), 42pt * k, weight: 600, fill: t.ink,
+        text(..font-args(t.title-font), 42pt * k * f, weight: 600, fill: t.ink,
              [#s.title <ts-title-slide-title>]),
       ),
       if kuerzel(t) != none { labor-tag(kuerzel(t), t, size: 20pt * k) },
@@ -474,7 +496,7 @@
       text(font: labor-mono, fill: t.accent, "// ")
       untertitel(s)
     })
-  }))
+  })))
   am-anfang(bottom, m, dy: -m.bottom,
     text(font: labor-mono, 12pt * k, fill: t.muted, unterzeile(s)))
 }
@@ -506,9 +528,13 @@
 #let kontur-tinte = luma(15)
 
 /// Versalien mit echtem ẞ.
+///
+/// Am Inhalt und nicht an seinem Klartext: der kennt keine Formel, kein
+/// Anführungszeichen und keinen Umbruch, und was er nicht kennt, fiel ohne ein
+/// Wort aus dem Titel heraus.
 #let versal(body) = {
-  let p = klartext(body)
-  if p != none and p != "" { upper(p.replace("ß", "ẞ")) } else { upper(body) }
+  show "ß": "ẞ"
+  upper(body)
 }
 
 #let kontur-kachel(body, t, size: 12pt) = schatten(
@@ -537,7 +563,8 @@
   let m = margins(geo)
   grund(t.paper, "title")
   let zeile = subject-line(kuerzel(t))
-  am-anfang(top, m, dy: geo.height * 0.22, block(width: innen(geo), {
+  am-anfang(top, m, dy: geo.height * 0.22, block(width: innen(geo), eingepasst(
+    geo.height - geo.height * 0.22 - titel-fuss(geo), innen(geo), f => {
     grid(columns: (1fr, auto), column-gutter: 20pt * k,
       align: (left + bottom, right + bottom),
       stack(spacing: 18pt * k,
@@ -548,7 +575,7 @@
         },
         {
           set par(leading: 0.3em)
-          text(..font-args(t.title-font), 52pt * k, weight: 700, fill: kontur-tinte,
+          text(..font-args(t.title-font), 52pt * k * f, weight: 700, fill: kontur-tinte,
                [#versal(s.title) <ts-title-slide-title>])
         },
       ),
@@ -563,7 +590,7 @@
     line(length: 100%, stroke: 5pt * k + kontur-tinte)
     v(20pt * k)
     text(22pt * k, weight: 700, fill: kontur-tinte, untertitel(s))
-  }))
+  })))
   am-anfang(bottom, m, dy: -m.bottom,
     text(13pt * k, weight: 700, tracking: 0.08em, fill: t.muted, upper(unterzeile(s))))
 }
@@ -635,7 +662,8 @@
   grund(t.paper, "title")
   randleiste(t, geo, breite: 34pt)
   let zeile = subject-line(kuerzel(t))
-  am-anfang(top, m, dy: geo.height * 0.27, block(width: innen(geo) - 40pt * k, stack(
+  am-anfang(top, m, dy: geo.height * 0.27, block(width: innen(geo) - 40pt * k, eingepasst(
+    geo.height * 0.73 - titel-fuss(geo), innen(geo) - 40pt * k, f => stack(
     spacing: 18pt * k,
     if zeile != none {
       text(font: leiste-schrift, 13pt * k, weight: 700, tracking: 0.16em,
@@ -643,12 +671,12 @@
     },
     {
       set par(leading: 0.4em)
-      text(..font-args(t.title-font), 46pt * k, weight: 700, fill: t.ink,
+      text(..font-args(t.title-font), 46pt * k * f, weight: 700, fill: t.ink,
            [#s.title <ts-title-slide-title>])
     },
     box(width: 110pt * k, height: 5pt * k, fill: t.accent, radius: 2.5pt * k),
     text(21pt * k, fill: t.muted, untertitel(s)),
-  )))
+  ))))
   am-anfang(bottom, m, dy: -m.bottom, text(13pt * k, fill: t.muted, unterzeile(s)))
 }
 
@@ -719,21 +747,22 @@
           circle(radius: 70pt * k, fill: t.accent.transparentize(20%)))
   })
   let zeile = subject-line(kuerzel(t))
-  let gross(c, body) = text(..font-args(t.title-font), 50pt * k, weight: 700, fill: c, body)
-  am-anfang(top, m, dy: geo.height * 0.3, block(width: innen(geo) * 0.72, {
+  let gross(c, f, body) = text(..font-args(t.title-font), 50pt * k * f, weight: 700, fill: c, body)
+  am-anfang(top, m, dy: geo.height * 0.3, block(width: innen(geo) * 0.72, eingepasst(
+    geo.height - geo.height * 0.3 - titel-fuss(geo), innen(geo) * 0.72, f => {
     if zeile != none {
       text(14pt * k, weight: 700, tracking: 0.14em, fill: riso-pink.darken(25%), upper(zeile))
       v(16pt * k)
     }
     set par(leading: 0.35em)
-    doppelt(gross(t.accent.darken(8%), [#s.title <ts-title-slide-title>]),
-            c => gross(c, s.title), k)
+    doppelt(gross(t.accent.darken(8%), f, [#s.title <ts-title-slide-title>]),
+            c => gross(c, f, s.title), k)
     v(14pt * k)
     rect(width: 100%, height: 12pt * k, stroke: none,
          fill: raster(riso-pink.transparentize(30%), abstand: 6pt * k, radius: 1.15pt * k))
     v(16pt * k)
     text(22pt * k, fill: t.ink, untertitel(s))
-  }))
+  })))
   if kuerzel(t) != none {
     let d = 5pt * k
     let form(fill, tf) = marke(kuerzel(t), fill: fill, text-fill: tf, size: 19pt * k,
@@ -756,14 +785,16 @@
   let n = abschnitt-nr(s)
   let gross(c, body) = text(..font-args(t.title-font),
     ebenen-groesse(42pt, s.at("depth", default: 1), k), weight: 700, fill: c, body)
-  am-anfang(horizon, m, dx: 20pt * k, box(fill: t.paper, inset: (x: 26pt * k, y: 22pt * k), {
+  // Der Block gibt nur die Grenze, an der ein langer Titel umbricht; die
+  // Fläche bleibt so breit wie er.
+  am-anfang(horizon, m, dx: 20pt * k, block(width: innen(geo) - 40pt * k, box(fill: t.paper, inset: (x: 26pt * k, y: 22pt * k), {
     if n != none {
       riso-marke(str(n), t, size: 18pt * k)
       v(2pt * k)
     }
     doppelt(gross(t.accent.darken(8%), [#s.title <ts-section-slide-title>]),
             c => gross(c, s.title), k)
-  }))
+  })))
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -796,12 +827,15 @@
   line(length: 100%, stroke: 5pt * k + t.accent),
   line(length: 100%, stroke: 1.2pt * k + bauhaus-grau))
 
+/// Das Signet und der Titel daneben.
+#let bauhaus-zeile(t, titel, k) = grid(columns: (auto, 1fr), column-gutter: 12pt * k,
+  align: left + bottom, signet(t, 28pt * k), titel)
+
 #let bauhaus-kopf(t, titel, geo, s) = {
   let k = geo.scale
   let m = margins(geo)
   am-anfang(top, m, dy: 16pt * k, block(width: innen(geo), {
-    block(below: 8pt * k, grid(columns: (auto, 1fr), column-gutter: 12pt * k,
-      align: left + bottom, signet(t, 28pt * k), titel))
+    block(below: 8pt * k, bauhaus-zeile(t, titel, k))
     bauhaus-linie(k)(t)
   }))
 }
@@ -824,19 +858,20 @@
       (60pt * k, 0pt), (120pt * k, 104pt * k), (0pt, 104pt * k)))
   }))
   let zeile = subject-line(kuerzel(t))
-  am-anfang(top, m, dy: geo.height * 0.17, block(width: innen(geo) * 0.62, {
+  am-anfang(top, m, dy: geo.height * 0.17, block(width: innen(geo) * 0.62, eingepasst(
+    geo.height - geo.height * 0.17 - titel-fuss(geo), innen(geo) * 0.62, f => {
     if zeile != none {
       text(14pt * k, weight: 600, tracking: 0.16em, fill: t.accent, upper(zeile))
       v(16pt * k)
     }
     set par(leading: 0.35em)
-    text(..font-args(t.title-font), 48pt * k, weight: 700, fill: t.ink,
+    text(..font-args(t.title-font), 48pt * k * f, weight: 700, fill: t.ink,
          [#s.title <ts-title-slide-title>])
     v(16pt * k)
     bauhaus-linie(k)(t)
     v(16pt * k)
     text(22pt * k, fill: t.muted, untertitel(s))
-  }))
+  })))
   if kuerzel(t) != none {
     am-ende(bottom, m, dy: -m.bottom, marke(kuerzel(t), fill: t.accent,
       size: 15pt * k, radius: 0pt, inset: (x: 0.6em, y: 0.5em)))
@@ -970,6 +1005,7 @@
   })
   let zeile = subject-line(kuerzel(t))
   let geheim = caesar(klartext(s.title))
+  let teile(f) = {
   let teile = ()
   if zeile != none {
     teile += (text(font: siegel-maschine, 13pt * k, tracking: 0.12em, fill: t.accent,
@@ -977,7 +1013,7 @@
   }
   teile += (
     { set par(leading: 0.4em)
-      text(..font-args(t.title-font), 44pt * k, weight: 700, fill: t.ink,
+      text(..font-args(t.title-font), 44pt * k * f, weight: 700, fill: t.ink,
            [#s.title <ts-title-slide-title>]) }, 18pt * k,
     siegel-linie(t, k), 18pt * k,
     text(21pt * k, style: "italic", fill: t.muted, untertitel(s)),
@@ -986,8 +1022,11 @@
     teile += (16pt * k, text(font: siegel-maschine, 12pt * k, tracking: 0.3em,
                              fill: t.muted.transparentize(25%), geheim))
   }
-  am-anfang(horizon, m, dy: -14pt * k,
-    block(width: innen(geo) - 2 * r - 20pt * k, stapel(..teile)))
+  teile
+  }
+  let b = innen(geo) - 2 * r - 20pt * k
+  am-anfang(horizon, m, dy: -14pt * k, block(width: b, eingepasst(
+    geo.height - 2 * titel-fuss(geo), b, f => stapel(..teile(f)))))
   am-anfang(bottom, m, dy: -m.bottom,
     text(font: siegel-maschine, 12pt * k, fill: t.muted, unterzeile(s)))
 }
@@ -1014,6 +1053,25 @@
       text(font: siegel-maschine, 13pt * k, tracking: 0.3em, fill: t.accent.lighten(45%), geheim)
     },
   )))
+}
+
+/// Die Titelzeile eines Kopfs in der Breite `b` des Satzspiegels, so gesetzt,
+/// dass sie sich messen lässt -- oder `none` für einen Kopf, den das Deck selbst
+/// zeichnet.
+///
+/// Gebraucht von `titel-mehr` in `theme.typ`. Die Köpfe selbst stehen in
+/// `place` und messen null. Gefragt wird nach der Funktion und nicht nach dem
+/// Namen des Themes: `themes.klar + (header: eigener)` hat einen eigenen Kopf,
+/// und wie hoch der baut, sagt allein sein `band-height`.
+#let kopf-satz(t, titel, k, b) = {
+  let h = t.header
+  if h in (klar-kopf, riso-kopf, siegel-kopf) { block(width: b, titel) }
+  else if h == atlas-kopf { block(width: b - 40pt * k, titel) }
+  else if h == skizze-kopf { block(width: b - skizze-abzug * k, titel) }
+  else if h == labor-kopf { block(width: b - 32pt * k, labor-zeile(t, titel, k)) }
+  else if h == kontur-kopf { block(width: b, upper(titel)) }
+  else if h == leiste-kopf { block(width: b - 16pt * k, titel) }
+  else if h == bauhaus-kopf { block(width: b, bauhaus-zeile(t, titel, k)) }
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

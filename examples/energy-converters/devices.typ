@@ -1,7 +1,7 @@
 // From parts to the shapes of `model()`. View 0 is the textbook drawing, view 1
 // looks through the housing. Drawing, cross-fade, camera and labels are the
 // package's business; motion.js holds nothing but the mechanics.
-#import "@preview/typstage:0.5.1": model, model-still, shape
+#import "@preview/typstage:0.6.0": model, model-still, shape
 #import "parts.typ": devices, engine, car-measures, gen-teeth
 
 // ───────── Colours ─────────

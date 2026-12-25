@@ -49,11 +49,11 @@ function deckBauen() {
   const pp = fs.mkdtempSync(path.join(os.tmpdir(), "typstage-zf-"));
   const ziel = path.join(pp, "schule", "typstage");
   fs.mkdirSync(ziel, { recursive: true });
-  fs.symlinkSync(WURZEL, path.join(ziel, "0.5.1"), "dir");
+  fs.symlinkSync(WURZEL, path.join(ziel, "0.6.0"), "dir");
   // Und unter `preview`, wie das Paket nach der Einreichung heisst.
   const ziel2 = path.join(pp, "preview", "typstage");
   fs.mkdirSync(ziel2, { recursive: true });
-  fs.symlinkSync(WURZEL, path.join(ziel2, "0.5.1"), "dir");
+  fs.symlinkSync(WURZEL, path.join(ziel2, "0.6.0"), "dir");
   const aus = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "typstage-zf-h-")), "pruefdeck.html");
   execFileSync("typst", ["compile", "--format", "html", "--features", "html",
     "--root", WURZEL, "--package-path", pp,
@@ -623,15 +623,14 @@ const szeneBild = `(function () {
         const b = document.getElementById('ts-stage').getBoundingClientRect();
         return b.width ? Math.round(k.width * k.height / (b.width * b.height) * 1000) / 10 : 0;
       })() })`;
-    // Die Uhr der Klasse steht in ihrer eigenen Kachel und nicht mehr als
-    // vierte Pille in der Zustandszeile. Gelesen wird beides: der Zustand,
-    // den die Kachel von sich behauptet, und die Zahl, die darin steht --
-    // eine Kachel, die `laeuft` sagt und einen Strich zeigt, waere so
-    // falsch wie umgekehrt.
-    const lage = `(function(){ var k = document.querySelector('.ts-sp-uhrkachel');
+    // Die Uhr der Klasse steht auf ihrem Knopf in der Leiste. Gelesen wird
+    // beides: der Zustand, den der Knopf zeigt, und die Zahl darin -- ein
+    // Knopf, der `laeuft` zeigt und einen Strich, waere so falsch wie
+    // umgekehrt.
+    const lage = `(function(){ var k = document.querySelector('[data-k="uhr"]');
       if (!k) return "";
-      var z = k.querySelector('.ts-sp-gross');
-      return (k.dataset.uhr || "?") + " " + (z ? z.textContent : ""); })()`;
+      return (k.hasAttribute('data-ueber') ? "ueber" : k.hasAttribute('data-saal') ? "laeuft" : "aus")
+        + " " + k.querySelector('b').textContent; })()`;
 
     await sprecher.taste("t");
     await schlaf(300);
@@ -665,15 +664,10 @@ const szeneBild = `(function () {
       sagt("uhr", "im Sprecherfenster laeuft die Uhr ebenfalls: " + JSON.stringify(sp0));
     }
     let lz = await sprecher.ev(lage);
-    // Das U+2007 vor der Zahl ist kein Schmutz, sondern die Spalte, in der
-    // spaeter das Plus der Ueberzeit steht. Ohne sie sprangen die Ziffern
-    // beim Umschlag um 19 Pixel nach rechts -- gemessen 64,02 gegen 83,03.
-    // Deshalb wird sie hier verlangt und nicht bloss geduldet.
-    if (!/^laeuft \u2007[45]:[0-9][0-9]$/.test(lz)) {
-      sagt("uhr", "die Uhrkachel sagt " + JSON.stringify(lz)
-        + ", erwartet 'laeuft \u2007" + "4:59' -- mit der Ziffernspalte davor");
+    if (!/^laeuft [45]:[0-9][0-9]$/.test(lz)) {
+      sagt("uhr", "der Uhrknopf sagt " + JSON.stringify(lz) + ", erwartet 'laeuft 4:59'");
     }
-    console.log("Uhr: Halle " + JSON.stringify(uh.zeigt) + " · Kachel " + JSON.stringify(lz));
+    console.log("Uhr: Halle " + JSON.stringify(uh.zeigt) + " · Knopf " + JSON.stringify(lz));
 
     // `⇧→` verlaengert, ohne die Uhr neu zu stempeln.
     //
@@ -727,8 +721,8 @@ const szeneBild = `(function () {
         + wo2.schritt + " -> " + wo3.schritt);
     }
     lz = await sprecher.ev(lage);
-    if (!/^aus /.test(lz)) {
-      sagt("uhr", "die Uhrkachel traegt die Uhr noch: " + JSON.stringify(lz));
+    if (!/^aus $/.test(lz)) {
+      sagt("uhr", "der Uhrknopf traegt die Uhr noch: " + JSON.stringify(lz));
     }
     console.log("Uhr: ein Schritt beendet sie, Folie wieder da");
 
@@ -751,33 +745,33 @@ const szeneBild = `(function () {
     await schlaf(1800);
     const uz = await sprecher.ev(lage);
     if (!/^ueber \+0:1[0-9]$/.test(uz)) {
-      sagt("ueberzeit", "die Uhrkachel sagt in der Ueberzeit " + JSON.stringify(uz)
+      sagt("ueberzeit", "der Uhrknopf sagt in der Ueberzeit " + JSON.stringify(uz)
         + ", erwartet 'ueber +0:11'");
     }
-    // Und die Kachel sieht anders aus, nicht nur ihre Ziffern: eine Flaeche
+    // Und der Knopf sieht anders aus, nicht nur ihre Ziffern: eine Flaeche
     // sieht man aus dem Augenwinkel, eine Ziffer nicht.
     const uf = JSON.parse(await sprecher.ev(`(function(){
-      var k = document.querySelector('.ts-sp-uhrkachel');
-      var g = getComputedStyle(k), z = getComputedStyle(k.querySelector('.ts-sp-gross'));
-      var w = getComputedStyle(document.querySelector('.ts-sp-notizkasten'));
+      var k = document.querySelector('[data-k="uhr"]');
+      var g = getComputedStyle(k), z = getComputedStyle(k.querySelector('b'));
+      var w = getComputedStyle(document.querySelector('[data-k="ergebnis"]'));
       return JSON.stringify({ grund: g.backgroundColor, ziffer: z.color,
                               ruhig: w.backgroundColor,
-                              marke: k.querySelector('.ts-sp-marke').textContent });})()`));
+                              marke: k.getAttribute('aria-label') });})()`));
     if (uf.grund === uf.ruhig) {
-      sagt("ueberzeit", "die Kachel traegt in der Ueberzeit denselben Grund wie"
-        + " jede andere: " + uf.grund);
+      sagt("ueberzeit", "der Knopf traegt in der Ueberzeit denselben Grund wie"
+        + " jeder andere: " + uf.grund);
     }
     if (uf.grund === uf.ziffer) {
-      sagt("ueberzeit", "Grund und Ziffer der Uhrkachel sind dieselbe Farbe");
+      sagt("ueberzeit", "Grund und Ziffer des Uhrknopfs sind dieselbe Farbe");
     }
     // Und das Wort wechselt. Drei Zeichen, die unabhaengig voneinander sagen,
     // dass die Zeit um ist: das Wort, das Vorzeichen, die Flaeche.
     if (!/(ber|over|pass)/i.test(uf.marke)) {
-      sagt("ueberzeit", "die Marke der Kachel sagt in der Ueberzeit noch "
+      sagt("ueberzeit", "der Name des Knopfs sagt in der Ueberzeit noch "
         + JSON.stringify(uf.marke));
     }
-    console.log("Ueberzeit: Kachel " + JSON.stringify(uz) + " · Grund "
-      + uf.grund + " statt " + uf.ruhig + " · Marke " + JSON.stringify(uf.marke));
+    console.log("Ueberzeit: Knopf " + JSON.stringify(uz) + " · Grund "
+      + uf.grund + " statt " + uf.ruhig + " · Name " + JSON.stringify(uf.marke));
     await halle.ev("typstage.pruef.uhr()"); await schlaf(300);
     await sprecher.taste("t"); await schlaf(600);
 
