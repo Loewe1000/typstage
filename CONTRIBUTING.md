@@ -50,7 +50,7 @@ readers who are not in this repository.
 | `decklauf/flug-hoehe.js` | what lies on top of what during a flight |
 | `decklauf/sprung.js` | what a jump into a running transition leaves behind |
 | `pruefe-palette.py` | the contrast contract of the speaker palette |
-| `pruefe-rundgang.py` | every export is demonstrated in `tour.typ`, and so is every new key that has no export of its own (`room` and its entries, `section-back`, `annotations`, `ends-at`) |
+| `pruefe-rundgang.py` | every export is demonstrated in `tour.typ`, and so is every new key that has no export of its own (`room` and its entries, `section-back`, `annotations`, `speaker-view`, `ends-at`); so is what happens at the speaker view and has no name in the code (highlighter, board, "Result", freeze, classes, the lesson as PDF), and the free sound keys on the slide are those of `present.typ` |
 | `pruefe-inhalt.js` | `contents()` jumps to a section and back |
 | `pruefe-fussnoten.js` | a footnote's note is revealed with its marker, not before |
 | `pruefe-uhr-ziffern.js` | the digits set the class clock, and a `cue()` slide keeps them |
@@ -141,6 +141,12 @@ and on the Linux runner Typst would fall back to others, so the image would
 show a look nobody ever sees. The picture goes stale silently otherwise: the
 version before this one showed `themes.lesson` with a blue heading and an
 orange rule, long after that had become red on a blue rule.
+
+The recordings in the deck `whats-new` are made by hand as well: the pictures
+`examples/medien/pult-*.png` and the folder `examples/medien/whats-new/`. No check
+notices when they go stale. Look at them after a change to the speaker view, to the
+handout or to a classroom theme; `examples/medien/PROVENANCE.md` says what each one
+shows and how it came about.
 
 Pass `--paketpfad` to `pruefe-beispiele.py`, or it checks the *installed*
 package rather than your working tree. `build-site.sh` passes it; a run by hand

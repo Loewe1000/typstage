@@ -6492,7 +6492,7 @@ frame of its own. Compile time therefore grows with steps, not with slides,
 and `flipbook` grows with frames.
 
 The example decks compile in seconds, and as HTML they weigh from under one
-to about eight megabytes, the tour the most. A hundred slides with a flip
+to about nine megabytes, the tour the most. A hundred slides with a flip
 book on each is a different matter -- measure it rather than guess.
 
 = When nothing happens

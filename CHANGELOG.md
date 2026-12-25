@@ -271,6 +271,9 @@ added stands under their own headings below and is all part of 0.6.0.
 
 ### Fixed: talk and speaker view
 
+- **The first tap after a stroke counts.** Chrome on a touch screen could take a
+  quick stroke in the speaker view for a swipe and use up the next tap to stop it, so
+  that "Undo" or a colour had to be tapped twice.
 - The note keeps its scroll position on a step and with `A+`, and no longer cuts
   words in half.
 - **Freeze, page on, page back, thaw: the hall lands where the speaker view
@@ -409,6 +412,9 @@ added stands under their own headings below and is all part of 0.6.0.
 
 ### Documentation
 
+- New example: `whats-new`, seventeen slides on what came between 0.3.0 and 0.6.0. A
+  short lesson to try out, then that same lesson seen from the desk: the speaker
+  view, the board, the lesson as PDF and the handouts. The website lists it first.
 - Both manuals describe the nine classroom themes, `class:` and the subject
   colours, and `subject-accents`, `subject-names`, `subject-line` and
   `class-accent` are in the API reference. `header` and `footer` as functions,

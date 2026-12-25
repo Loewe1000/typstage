@@ -20,6 +20,8 @@ typst watch   deck.typ deck.html --format html --features html   # live on :3000
 
 **Try it without installing anything:** [example decks and handouts](https://loewe1000.github.io/typstage/beispiele/en.html), as browser presentations and printable PDFs. They are written as talks somebody might actually give rather than as feature demos — a school lesson, a night of rolling deployments, John Snow's cholera map, a Fermi question worked through in four bursts. Each one links its source.
 
+**Coming from 0.3.0?** [New in typstage 0.6](https://loewe1000.github.io/typstage/beispiele/whats-new.html) shows in seventeen slides what was added since and how it is written: a short lesson to tap, type and draw in, then the speaker view behind it. Its source is `examples/whats-new.typ`.
+
 ## Typst sets, the browser moves
 
 The usual route from Typst to a presentation is a PDF in which every step
@@ -686,7 +688,7 @@ in German.
   so nothing in the browser is selectable, searchable or reflowable, screen
   readers see nothing, and the file grows with the deck. Measured: the little
   deck above weighs 750 kB, and the example decks run from under one to
-  about eight megabytes, `tour` with its fifty-odd slides being the largest. In
+  about nine megabytes, `tour` with its sixty-odd slides being the largest. In
   exchange no font has to load and the layout cannot drift.
 - **`#pause` is read at the top level of a slide body only.** Inside a grid
   cell, a table or a figure it is not seen, so reach for `anim` there.

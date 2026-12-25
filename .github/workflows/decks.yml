@@ -27,7 +27,7 @@ concurrency:
 
 jobs:
   decks:
-    name: Zweiundzwanzig Beispiele und das Prüfdeck
+    name: Alle Beispiele und das Prüfdeck
     runs-on: ubuntu-latest
     timeout-minutes: 60
 

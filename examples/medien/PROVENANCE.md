@@ -61,3 +61,60 @@ image into the HTML but not a sound: the runtime writes the path into an
 build copies this whole folder next to the built decks. `examples/` is not part
 of the package (`typst.toml` excludes it), so the package itself still ships no
 sound.
+
+# Where the pictures of the speaker view come from
+
+The files `pult-*.png` are screenshots of typstage 0.6.0 itself, taken on
+**25 December 2026** in Google Chrome with a fresh profile and an English
+interface. They show a small lesson written for them. The classes 7a and 7b, the
+people in the tasks and all values are invented; nothing in them comes from a
+real lesson, and there is nothing to license.
+
+A script opened the deck and its speaker view as two connected windows and
+worked the speaker view with pointer and key events. The handwriting is a set of
+computed pen strokes, sent through the pen like any other stroke. The windows
+ran at a device scale of 2, and `pngquant` reduced the pictures to at most 256
+colours; nothing was retouched. The time of day at the top right is set by the
+script's time zone.
+
+| File | Pixels | What it shows |
+|---|---|---|
+| `pult-notes-pen.png` | 2360 × 1640 | speaker view: slide with pen strokes, note at step 3, next step, bar |
+| `pult-values.png` | 2360 × 1640 | speaker view: typed values beside the slide, group 5 being entered |
+| `pult-values-room.png` | 2560 × 1440 | the room at the same moment: ticks and "4 of 6", no value |
+| `pult-result-bars.png` | 2560 × 1440 | the room after "Result": table and bar chart |
+| `pult-result-line.png` | 2560 × 1440 | the room after "Result": scatter chart with the line of best fit |
+| `pult-marker.png` | 2360 × 1640 | speaker view: highlighter behind the text of a word problem |
+| `pult-board.png` | 2360 × 1640 | speaker view: a drawing on a board with squares |
+| `pult-class.png` | 2360 × 1640 | speaker view: the sheet "Class" with 7a and 7b |
+
+# Where the pictures in `whats-new/` come from
+
+They belong to `examples/whats-new.typ` and show that deck itself, given once as a
+lesson: typstage 0.6.0 on macOS, taken on **25 December 2026** in the same way as the
+pictures above. A script typed three ideas into the text box, revealed the gaps, drew
+the six bars and the board with computed pen strokes, entered the values of six groups
+and marked the text. The class 7a, 7b and all numbers are invented.
+
+| File | Pixels | What it shows |
+|---|---|---|
+| `values-desk.png` | 2360 × 1640 | speaker view: the values being typed, four groups complete |
+| `values-room.png` | 2560 × 1440 | the room at the same moment: ticks, no value |
+| `result-room.png` | 2560 × 1440 | the room after "Result": table and bar chart |
+| `desk.png` | 2360 × 1640 | speaker view: the sorted dots with a ring, the note at step 2, the bar |
+| `marker.png` | 2360 × 1640 | speaker view: the highlighter in use |
+| `board.png` | 2560 × 1440 | the room: a board with squares and a number line |
+| `class.png` | 2360 × 1640 | speaker view: the sheet "Class" |
+
+The others are pages set by Typst, turned into pictures by `pdftoppm` and reduced to at
+most 128 colours by `pngquant`. Nothing in them was retouched.
+
+| File | What it shows | How it came about |
+|---|---|---|
+| `lesson-1.png` to `-6.png` | six pages of the PDF of that lesson | the state of class 7a, taken from the browser's storage after the recording and handed to Typst with `--input typstage-annotations=..`; pages 2, 3, 4, 5, 10 and 12 |
+| `handout-teacher.png` | a slide of the handout with its gaps filled, note and solution | `--input handout=2` and `--input typstage-audience=teacher`, upper half of page 2 |
+| `handout-students.png` | the same with empty gaps and ruled lines | `--input handout=2` and `--input typstage-audience=students` |
+| `siegel-1.png` to `-3.png` | title, section and ordinary slide | `theme: "siegel"`, the title "Is this die fair?" |
+
+`siegel` needs its fonts, which this machine had. Without them the pictures would look
+different.

@@ -664,6 +664,16 @@ const SOLL_HINWEIS = [
   "Werte aus einer CSV-Datei: nur satz und satzBytes, 1388452 auf 1390787. Drei Regeln",
   "im Stilblatt und 42 Woerter. Die Laufzeit selbst schneidet satz heraus. linux ist offen.",
   "",
+  "Der Rundgang zeigt nun, was am Pult geschieht. tour hat fuenf Folien mehr: Ergebnis,",
+  "gefuellte Reihe, Sprecheransicht, Textmarker mit Tafel, Klasse mit PDF. folien 59 auf",
+  "64, schritte 178 auf 198, elemente 156 auf 182, grund fuenf Eintraege mehr; sichtbar",
+  "und sichtbarRueck wachsen um die 20 Schritte. flieger, feder, hash und sprecher",
+  "bleiben. Aufgenommen ohne --neu-soll, nur dieser Eintrag.",
+  "",
+  "Neues Beispiel whats-new: 17 Folien, 19 Schritte. Aufgenommen nur auf darwin,",
+  "`sprecher` steht darum als eine Zahl da. Weicht Ubuntu ab, wird er geteilt.",
+  "Alle anderen Decks unveraendert.",
+  "",
   "Dieser Absatz stand einmal von Hand in soll.json und war nach dem ersten",
   "--neu-soll fort: was hier nicht steht, ueberlebt keine Neuaufnahme.",
   "",
@@ -698,7 +708,7 @@ const BEISPIELE = ["0.6.0-ho-unterrichten", "0.6.0-ho-vortragen", "tour", "theme
                    "geogebra", "geogebra-sprecher", "anziehen", "zeichnen",
                    "vortragen", "mosaic-editorial", "mosaic-manifesto",
                    "mosaic-greyscale", "unterrichten", "gliedern", "schul-themes",
-                   "textfeld", "energy-converters"];
+                   "textfeld", "energy-converters", "whats-new"];
 
 // Kein Beispiel darf hier fehlen. Diese Liste war einmal von Hand gepflegt,
 // und zwei frisch gebaute Decks sind dabei stillschweigend durchgerutscht:

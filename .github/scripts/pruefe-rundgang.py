@@ -40,10 +40,21 @@ dazu wie danach. Deshalb eine zweite Tabelle:
               `== section-back: …` keiner für `section-back`.
   SCHLUESSEL_ZITAT  was der Rundgang nicht setzen kann, mit Grund.
 
-Tasten -- die Ziffern, `a`, `m`, `b` -- prüft keine Tabelle. Ob eine Notiz
-„Press `3`" sagt, ist Text, und Text fällt vor der Suche weg; ob die Taste
-wirkt, zeigen die Browserproben (`pruefe-uhr-ziffern.js`, `pruefe-klang.js`,
-`pruefe-zeiger.js`).
+Seit 0.6.0 liegt vieles, was neu ist, am Pult und hat weder Ausfuhr noch
+Schlüssel: die Sprecheransicht selbst, Textmarker, Tafel, „Result", Klassen,
+die Stunde als PDF. Der Rundgang kam mit 0 Fehlenden durch, als keine Folie
+davon eine Aufnahme trug. Deshalb eine dritte Tabelle:
+
+  PULT  je Funktion die Folie, die sie zeigt, und was dort stehen muss: das
+        Wort oder die Taste im sichtbaren Text und die Aufnahme, die sie
+        zeigt. Kommentare und Sprechernotizen zählen nicht, denn beides sieht
+        im Saal niemand.
+
+Ob eine Taste *wirkt*, zeigen weiter die Browserproben
+(`pruefe-uhr-ziffern.js`, `pruefe-klang.js`, `pruefe-zeiger.js`). Eine
+Tastenliste wird hier aber gegen die Quelle gehalten: die freien Klangtasten
+auf der Folie zu `sounds` gegen `frei` in `present.typ`. Dort standen `h`, `j`
+und `k` als frei, und jede von ihnen bricht den Bau ab.
 
 Vor der Suche fallen Kommentarzeilen, Zaunblöcke, Codespannen in Backticks und
 der Inhalt von Zeichenketten weg. Was dort steht, wird zitiert, nicht benutzt.
@@ -53,7 +64,8 @@ etwas ausführt, entscheidet auch, woran man sieht, dass der Rundgang es zeigt.
 
     python3 .github/scripts/pruefe-rundgang.py [--deck pfad]
 
-Rückgabewert 0, wenn jede Ausfuhr vorgeführt wird, sonst 1.
+Rückgabewert 0, wenn jede Ausfuhr, jeder Schlüssel und jede Funktion am Pult
+vorgeführt wird und die Klangtasten stimmen, sonst 1.
 """
 import os, re, sys
 
@@ -97,6 +109,7 @@ ZITAT = {
 #   ("presentation", None)  in der Klammer von `presentation(` oder `.with(`
 #   ("room", None)          in der Klammer von `room:` dort
 #   ("room", "clock")       in der Klammer von `clock:` in diesem `room:`
+#   ("speaker-view", None)  in der Klammer von `speaker-view:` dort
 #   ("video", None)         in der Klammer eines `video(`-Aufrufs
 SCHLUESSEL = {
     "room": ("presentation", None),
@@ -108,6 +121,8 @@ SCHLUESSEL = {
     "pointer": ("room", None),
     "step": ("room", "clock"),
     "ends-at": ("video", None),
+    "speaker-view": ("presentation", None),
+    "preset": ("speaker-view", None),
 }
 
 SCHLUESSEL_ZITAT = {
@@ -125,6 +140,42 @@ SCHLUESSEL_ZITAT = {
     "pages": "`pages: \"step\"` gäbe dem PDF des Rundgangs eine Seite je "
              "Schritt, und er muss eine je Folie liefern; die Folie „On "
              "paper\" zitiert es",
+}
+
+# Was am Pult geschieht: keine Ausfuhr, kein Schlüssel. Je Eintrag der Titel
+# der Folie und was in ihrem sichtbaren Quelltext stehen muss.
+PULT = {
+    "Sprecheransicht": ("n: the speaker view",
+        ("medien/pult-notes-pen.png", "What the room sees", "The slide",
+         "The note", "Up next", "The bar", "`,`", "`?`")),
+    "Schwarz und Einfrieren": ("n: the speaker view",
+        ("`b` blacks it out", "`e` freezes it")),
+    "Textmarker": ("Highlighter, eraser, and an empty board",
+        ("medien/pult-marker.png", "`⇧M`", "highlighter")),
+    "Radierer": ("Highlighter, eraser, and an empty board",
+        ("eraser", "whole stroke", "only that spot")),
+    "Tafel": ("Highlighter, eraser, and an empty board",
+        ("medien/pult-board.png", "`⇧B`", "Board")),
+    "Stiftfarben": ("Highlighter, eraser, and an empty board",
+        ("Drawing", "of your own", "pen: (colors:")),
+    "Ergebnis zeigen": ("Result: covered first, then for everyone",
+        ("medien/pult-values.png", "medien/pult-values-room.png",
+         "medien/pult-result-bars.png", '"Values"', '"Result"', '"Details"')),
+    "Reihe mit Gerade": ("The same kind of chart, once it is filled",
+        ("medien/pult-result-line.png", '"Line"', '"counts"', "CSV")),
+    "Klassen": ("One class, one lesson, one PDF",
+        ("medien/pult-class.png", "`⇧K`", '"Save file"')),
+    "Stunde als PDF": ("One class, one lesson, one PDF",
+        ("Lesson as PDF", "without notes and solutions")),
+    "Fassung für die Klasse": (
+        "Notes that follow the step, and a solution only you see",
+        ("--input typstage-audience=students", "`⇧S`")),
+    "Handout für die Lehrkraft": (
+        "Notes that follow the step, and a solution only you see",
+        ("`teacher`", "`handout:`")),
+    "Tasten": ("Where to start",
+        ("`o`", "`f`", "`b`", "`n`", "`⇧B`", "`⇧K`", "`1`", "`9`", "`0`",
+         "`?`")),
 }
 
 def klammer(code, i):
@@ -162,6 +213,8 @@ def gesetzt(schluessel, code):
     ort, tiefer = SCHLUESSEL[schluessel]
     if ort == "presentation":
         felder = im_aufruf(code)
+    elif ort == "speaker-view":
+        felder = [r for f in im_aufruf(code) for r in unter(f, "speaker-view")]
     elif ort == "video":
         felder = unter(code, "video", aufruf=True)
     else:
@@ -242,10 +295,54 @@ def vorgefuehrt(name, code):
     return (re.search(r"(?<![\w-])" + e + r"\s*[(\[]", code)
             or re.search(r"(?<![\w-])" + e + r"\.with\s*\(", code)) is not None
 
+def sichtbar(deck, titel):
+    """Der Quelltext der Folie `== titel`, ohne Kommentare und Notizen.
+
+    None, wenn es die Folie nicht genau einmal gibt.
+    """
+    # Zeilenkommentare zuerst: eine Überschrift in einem Kommentar ist keine.
+    ohne = re.sub(r"^\s*//.*$", "", deck, flags=re.M)
+    teile = re.split(r"^(==?(?!=).*)$", ohne, flags=re.M)
+    treffer = [teile[i + 1] for i in range(1, len(teile), 2)
+               if re.sub(r"\s*<[\w-]+>\s*$", "", teile[i]).strip() == "== " + titel]
+    if len(treffer) != 1:
+        return None
+    text = treffer[0]
+    for marke in ("#speaker-note[", "#solution["):
+        while marke in text:
+            i = text.index(marke)
+            inhalt = klammer(text, i + len(marke) - 1)
+            text = text[:i] + text[i + len(marke) + len(inhalt) + 1:]
+    return text
+
+def pult_fehlt(deck):
+    """Je Fund (Funktion, was fehlt)."""
+    funde = []
+    for name, (titel, noetig) in PULT.items():
+        text = sichtbar(deck, titel)
+        if text is None:
+            funde.append((name, "keine oder mehrere Folien „%s“" % titel))
+            continue
+        # Umbrüche im Quelltext sind keine Lücke im Satz.
+        glatt = " ".join(text.split())
+        funde += [(name, "„%s“ auf der Folie „%s“" % (n, titel))
+                  for n in noetig if n not in glatt]
+    return funde
+
+def klangtasten(deck):
+    """(auf der Folie genannt, in der Quelle frei), beide als Liste."""
+    text = sichtbar(deck, "sounds: a signal the class knows") or ""
+    m = re.search(r'raw\("([a-z](?: [a-z])+)"\)', text)
+    with open(os.path.join(WURZEL, "src", "present.typ"), encoding="utf-8") as f:
+        q = re.search(r"let frei = \(([^)]*)\)", f.read())
+    return (m.group(1).split() if m else [],
+            re.findall(r'"(\w)"', q.group(1)) if q else None)
+
 def main():
     lib = open(os.path.join(WURZEL, "src", "lib.typ")).read()
     deck_pfad = arg("--deck", os.path.join(WURZEL, "examples", "tour.typ"))
-    code = nur_code(open(deck_pfad).read())
+    deck = open(deck_pfad).read()
+    code = nur_code(deck)
 
     namen = ausfuhren(lib)
     if not namen:
@@ -262,6 +359,12 @@ def main():
     print("          %d Schlüssel, %d gesetzt, %d zitiert, %d fehlen"
           % (len(SCHLUESSEL) + len(SCHLUESSEL_ZITAT), len(SCHLUESSEL) - len(s_fehlt),
              len(SCHLUESSEL_ZITAT), len(s_fehlt)))
+    p_fehlt = pult_fehlt(deck)
+    print("          %d Funktionen am Pult, %d gezeigt, %d fehlen"
+          % (len(PULT), len(PULT) - len({n for n, _ in p_fehlt}),
+             len({n for n, _ in p_fehlt})))
+    genannt, frei = klangtasten(deck)
+    t_falsch = frei is None or genannt != frei
     for n in sorted(ZITAT):
         if n in namen:
             print("  zitiert: %-12s %s" % (n, ZITAT[n]))
@@ -277,10 +380,19 @@ def main():
             ort, tiefer = SCHLUESSEL[k]
             wo = {"presentation": "in presentation(…) oder presentation.with(…)",
                   "video": "in einem video()-Aufruf",
+                  "speaker-view": "in speaker-view: (…) an presentation",
                   "room": "in room: (…) an presentation"}[ort]
             if tiefer:
                 wo = "in " + tiefer + ": (…) in room: (…) an presentation"
             print("    %-13s %s" % (k + ":", wo))
+    if p_fehlt:
+        print("\n  Am Pult, aber nicht gezeigt in %s:"
+              % os.path.relpath(deck_pfad, WURZEL))
+        for n, was in p_fehlt:
+            print("    %-22s %s" % (n, was))
+    if t_falsch:
+        print("\n  Freie Klangtasten: die Folie nennt %s, src/present.typ %s"
+              % (" ".join(genannt) or "keine", " ".join(frei or ["keine Liste"])))
     if fehlt:
         print("\n  Nicht vorgeführt in %s:" % os.path.relpath(deck_pfad, WURZEL))
         for n in fehlt:
@@ -288,7 +400,7 @@ def main():
         print("\n  Der Rundgang verspricht im Untertitel jede Funktion einmal.")
         print("  Eine Folie dafür bauen -- oder, wenn er sie nicht aufrufen")
         print("  kann, mit Grund in ZITAT eintragen.")
-    return 1 if (fehlt or unbekannt or s_fehlt) else 0
+    return 1 if (fehlt or unbekannt or s_fehlt or p_fehlt or t_falsch) else 0
 
 if __name__ == "__main__":
     sys.exit(main())

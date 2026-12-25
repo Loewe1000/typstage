@@ -11486,6 +11486,14 @@
       else punkt(e);
       e.preventDefault();
     });
+    // `touch-action:none` haelt das Rollen auf, nicht aber die Wischerkennung:
+    // Chrome sah unter Linux in einem Strich, der in der Bewegung endet, einen
+    // Schwung und verbrauchte den naechsten Tipp damit, ihn anzuhalten. Der
+    // Knopf danach bekam keinen `click`, gleich welcher. Ein Weg, der malt,
+    // gehoert darum ganz uns. Der Tipp ohne Weg bleibt unberuehrt.
+    B.addEventListener("touchmove", function (e) {
+      if (zugLaeuft() && !TIPP && e.cancelable) e.preventDefault();
+    }, { passive: false });
     function schluss(e) {
       if (fremd(e)) return;
       zugEnde(e);
