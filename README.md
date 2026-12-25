@@ -466,7 +466,8 @@ is a handle, and its place survives a reload.
 
 For video and audio the speaker view has playback buttons under the slide and a timeline
 on the sheet behind "…".
-`k` plays/pauses; `j` and `l` seek ten seconds backward/forward. Light/dark uses
+`k` plays/pauses; `j` and `l` seek ten seconds backward/forward. An embedded frame can
+register for the same controls (see the manual, *Sending it something on a step*). Light/dark uses
 `Shift+L`. The media keys and `h` are reserved and cannot be sound keys.
 
 Automatic reveals (`anim`, `stagger`, `cue`, `alternatives`, `tiles`, `build`

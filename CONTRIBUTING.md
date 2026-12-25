@@ -105,6 +105,7 @@ readers who are not in this repository.
 | `pruefe-csv.js` | values read from a CSV file, with a stand-in for the Mac app: which column goes to which field, which numbers count and what is reported instead of guessed, rows added, changed and gone, a half-written last row, values by hand and from an iPad stay, more rows than entries, the file missing or locked, our own export read back, both speaker views, class change, clearing, reload, never together with collecting from iPads, an older app, four window sizes. The dialog, the watching and the encodings are checked with a real file by `app/pruefe.sh datei`. `--nur "4 "` picks a case |
 | `pruefe-geogebra-schritte.js` | what a driven frame does lands on the step of the bullet beside it, in the example decks and in the manual (see below) |
 | `pruefe-bruecke-tween.js` | a value set on a step holds, although the tween of the step before still runs -- GeoGebra and Desmos, both boot scripts against a substitute; `--live` against the real ones |
+| `pruefe-rahmen-medium.js` | an embedded frame that registered as a medium: one press is one command in exactly one window, from the keys on the stage, the keys and buttons in the speaker view and black, for a frame that mirrors itself and one that does not |
 | `pruefe-handbuch.js` | the manuals and the README name every theme and every export, and a step number written behind an example is the step the piece appears on |
 | `pruefe-desmos.js` | the Desmos bridge, by hand (see below) |
 

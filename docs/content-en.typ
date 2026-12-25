@@ -1706,6 +1706,36 @@ That is how the `ggb-` commands drive their applets — see the chapter
   the console. `bridge-targets()` reports the names on the current slide.
 ]
 
+A frame in which something runs, a simulation or a program, can register as a
+medium. It sends its state, and sends it again after every change:
+
+#show-code(```js
+parent.postMessage({ typstage: 1, medium: {
+  titel: "Program", laeuft: false, stelle: 3, ende: null, schritt: "one block"
+} }, "*");
+```)
+
+`k`, `j` and `l`, the buttons under the slide and the sheet "Media" then work it
+like a video. The names are German: title, running, position, end, step.
+`stelle` and `ende` count steps; `ende: null` means unknown, and there is no
+timeline then. `schritt` stands on the button in place of "10 s".
+`medium: null` signs the frame off. What comes back is one of these:
+
+#show-code(```js
+{ typstage: 1, medium: "play" }      // or "pause", "vor" (on), "zurueck" (back)
+{ typstage: 1, medium: "stelle", wert: 5 }   // go to position 5
+```)
+
+A pause also arrives when the projector goes black, when the frame is covered or
+when the slide is left. Once it is light again, whatever ran before runs on.
+
+With the speaker view open, the stage leads and the preview stands still. A frame
+that says `spiegel: 1` beside `ready` is led in the speaker view instead, as soon as
+something happens to it there. There it
+sends its state as `{ typstage: 1, spiegel: "lamp", stand: … }`, under its
+`bridge` name, and on the stage it receives `{ typstage: 1, spiegel: 1, stand: … }`. After a change
+`medium` goes out first, then `spiegel`.
+
 == Audio and media clips
 
 `audio` accepts a local file beside the HTML or a direct HTTP(S) audio URL.

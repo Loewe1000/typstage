@@ -35,6 +35,9 @@ All notable changes to this package are recorded here. The format follows
   a caption in the language of the deck. Beside a red or orange subject colour the
   warnings turn yellow, except in `editorial` and `skizze`.
 - `#title-above` sets the title above the body in a theme with a title column.
+- An embedded frame with a `bridge` name can register as a medium. `j`, `k`, `l`, the buttons
+  in the speaker view and the sheet "Media" then work it like a video, with a step of its
+  own on the buttons instead of "10 s". The manual lists the messages.
 
 ### Changed
 

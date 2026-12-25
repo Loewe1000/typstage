@@ -2110,6 +2110,35 @@ auf, und jedes Begleitpaket kann es genauso tun.
   2,5" ist gut, "erhöhe $a$ um 1" nicht.
 ]
 
+Läuft im Rahmen etwas ab, etwa eine Simulation oder ein Programm, meldet er
+sich als Medium an, mit seinem Stand und nach jeder Änderung neu:
+
+#show-code(```js
+parent.postMessage({ typstage: 1, medium: {
+  titel: "Programm", laeuft: false, stelle: 3, ende: null, schritt: "ein Block"
+} }, "*");
+```)
+
+Dann bedienen ihn `k`, `j` und `l`, die Knöpfe unter der Folie und das Blatt
+„Medien“ wie einen Film. `stelle` und `ende` zählen Schritte; `ende: null` heißt
+unbekannt, dann fehlt die Leiste. `schritt` steht am Knopf statt „10 s“.
+`medium: null` meldet ihn ab. Zurück kommt eine dieser Nachrichten:
+
+#show-code(```js
+{ typstage: 1, medium: "play" }      // oder "pause", "vor", "zurueck"
+{ typstage: 1, medium: "stelle", wert: 5 }
+```)
+
+Eine Pause kommt auch, wenn der Beamer schwarz wird, der Rahmen verdeckt oder die
+Folie verlassen wird. Wird es wieder hell, läuft weiter, was vorher lief.
+
+Bei offener Sprecheransicht führt der Saal, und die Vorschau am Pult
+bleibt stehen. Ein Rahmen, der sich mit `spiegel: 1` neben `ready` anmeldet, wird
+stattdessen am Pult geführt, sobald sich dort etwas an ihm tut. Er schickt seinen Zustand dort als
+`{ typstage: 1, spiegel: "applet", stand: … }` hinaus, mit seinem `bridge`-Namen,
+und bekommt ihn im Saal als `{ typstage: 1, spiegel: 1, stand: … }`. Bei einer
+Änderung geht erst `medium` hinaus, dann `spiegel`.
+
 == Audio und Medienausschnitte
 
 `audio` nimmt eine lokale Datei neben dem HTML oder eine direkte HTTP(S)-Audio-URL.

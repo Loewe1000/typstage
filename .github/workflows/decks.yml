@@ -396,6 +396,10 @@ jobs:
         if: ${{ !cancelled() && steps.seite.outcome == 'success' }}
         run: node .github/scripts/pruefe-medien-ausschnitt.js
 
+      - name: Eingebettete Rahmen in der Mediensteuerung
+        if: ${{ !cancelled() && steps.seite.outcome == 'success' }}
+        run: node .github/scripts/pruefe-rahmen-medium.js
+
       # Ein Wert, den ein Schritt setzt, gilt auch dann, wenn der Tween des
       # Schritts davor noch läuft. Der echte Rechner käme aus dem Netz; hier
       # steht ein Zahlenspeicher an seiner Stelle, die Bootskripte sind echt.

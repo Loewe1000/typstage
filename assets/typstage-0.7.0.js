@@ -3153,6 +3153,157 @@
     });
   });
   setInterval(function () { MEDIEN.forEach(function (v) { medienClip(v); }); }, 50);
+  // ── Eingebettete Rahmen als Medium ────────────────────────────────────────
+  //
+  // Ein Rahmen mit `bridge:` meldet sich mit seinem Stand an, bei jeder
+  // Aenderung neu: `{typstage: 1, medium: {titel, laeuft, stelle, ende,
+  // schritt}}`; `medium: null` meldet ihn ab. Er bekommt `{typstage: 1,
+  // medium: "play" | "pause" | "zurueck" | "vor"}` oder `medium: "stelle"`
+  // mit `wert`. Vor und zurueck gehen als Befehl hinaus und nicht als Ziel:
+  // Ein Druck ist ein Schritt, auch wenn der angezeigte Stand schon alt ist.
+  //
+  // Filme fuehrt der Saal. Ein Rahmen, der sich selbst spiegelt, wird am PULT
+  // gefuehrt und bringt den Saal nach; bekaeme ihn der Saal, liefen die beiden
+  // auseinander. Die Pulte melden darum, was ihre Rahmen tun (`rahmenstand`),
+  // und der Saal haelt fest, wer welchen fuehrt (`FUEHRT`). Jeder Befehl, auch
+  // der eines Knopfs am Pult, geht ueber den Saal zu genau diesem Fenster. In
+  // der App erreicht eine Nachricht des Saals jedes Pult, darum traegt sie die
+  // Kennung des einen, das sie ausfuehrt (`fuer`).
+  //
+  // Es fuehrt das Pult, an dem zuletzt etwas geschah. Ein neu geoeffnetes
+  // uebernimmt nicht von selbst: Sein Rahmen steht noch am Anfang, und was im
+  // Saal oder von einem anderen Pult aus laeuft, liesse sich dann nicht mehr
+  // anhalten, auch nicht mit Schwarz.
+  //
+  // Und es laeuft hoechstens ein Exemplar: Wechselt die Fuehrung, haelt das
+  // alte an, ohne dass diese Pause selbst als Handgriff zaehlt (`still`).
+  var RAHMEN = [].slice.call(document.querySelectorAll(".ts-bridged iframe"));
+  var PULTE = Object.create(null), FUEHRT = Object.create(null);
+  var RAHMEN_GEMELDET = "[]", ERWARTET = Object.create(null);
+  // Was Schwarz angehalten hat: `{id, pult}`, `pult` heisst, ein Pult fuehrte
+  // es. Laedt der Saal im Dunkeln neu, lebt nur das weiter; darum merkt es sich
+  // der Speicher, und nach dem Laden (`pult: 2`) gilt es nur, wenn eines da ist.
+  var rahmenGehalten = [];
+  function rahmenMerken(l) {
+    rahmenGehalten = l;
+    try { sessionStorage.setItem("ts-rahmen:" + DECK, JSON.stringify(l)); } catch (x) {}
+  }
+  // Laedt der Rahmen eine andere Seite, gilt die Anmeldung der alten nicht mehr.
+  function rahmenDoc(f) { try { return f.contentDocument; } catch (x) { return null; } }
+  RAHMEN.forEach(function (f) {
+    f.addEventListener("load", function () {
+      if (f.tsMedium && f.tsMediumDoc !== rahmenDoc(f)) rahmenMelden(f, null);
+    });
+  });
+  function rahmenVon(id) {
+    var t = /^r(\d+)$/.exec(id);
+    return t ? RAHMEN[+t[1]] : null;
+  }
+  function rahmenMelden(f, m) {
+    function text(t, n) { return typeof t === "string" ? t.trim().slice(0, n) : ""; }
+    function zahl(z) { return typeof z === "number" && isFinite(z) && z >= 0 ? z : null; }
+    var alt = f.tsMedium;
+    f.tsMediumDoc = rahmenDoc(f);
+    if (m && typeof m === "object") {
+      f.tsMedium = { titel: text(m.titel, 80), laeuft: !!m.laeuft, stelle: zahl(m.stelle) || 0,
+                     ende: zahl(m.ende), schritt: text(m.schritt, 24) };
+      f.closest(".ts-el").dataset.medium = "1";
+    } else {
+      f.tsMedium = null;
+      delete f.closest(".ts-el").dataset.medium;
+    }
+    var id = "r" + RAHMEN.indexOf(f), neu = f.tsMedium;
+    var tat = !!(alt && neu && (alt.laeuft !== neu.laeuft || alt.stelle !== neu.stelle));
+    // Still angehalten: Erst was danach geschieht, ist wieder ein Handgriff.
+    if (f.tsStill && tat) { if (alt.laeuft) tat = false; else f.tsStill = 0; }
+    if (ROLLE === "speaker") { rahmenSagen(tat ? id : null); medienZeigen(); return; }
+    // Bewegt er sich hier, ohne dass ein Pult ihn fuehrt, fuehrt ihn der Saal.
+    if ((tat || (neu && neu.laeuft)) && youtubeVisible(f) && !rahmenPult(id)) FUEHRT[id] = "saal";
+    medienSagen();
+  }
+  function rahmenRuf(f, was, wert) {
+    var m = { typstage: 1, medium: was };
+    if (wert != null) m.wert = wert;
+    if (f.contentWindow) f.contentWindow.postMessage(m, "*");
+  }
+  function rahmenStand() {
+    return RAHMEN.map(function (f, i) {
+      var m = f.tsMedium;
+      if (!m || !youtubeVisible(f)) return null;
+      return { id: "r" + i, rahmen: 1, spiegel: f.closest(".ts-el").dataset.spiegel === "1",
+        time: m.stelle, start: 0, duration: m.ende || 0, paused: !m.laeuft, schritt: m.schritt,
+        status: "", failed: false, warnt: false,
+        title: m.titel || f.title || f.closest(".ts-bridged").dataset.bridge };
+    }).filter(Boolean);
+  }
+  // Vom Pult an den Saal: sofort bei einer Aenderung, sonst im Takt von
+  // `medienstand`, damit auch ein neu geladener Saal es erfaehrt. `tat` nennt
+  // den Rahmen, an dem gerade etwas geschah. Ohne Rahmen reist nichts.
+  function rahmenSagen(tat) {
+    var l = rahmenStand().filter(function (m) { return m.spiegel; }), t = JSON.stringify(l);
+    if (!l.length && t === RAHMEN_GEMELDET) return;
+    sende("rahmenstand", { items: l, tat: tat || "", neu: t !== RAHMEN_GEMELDET ? 1 : 0 });
+    RAHMEN_GEMELDET = t;
+  }
+  // Ein Fenster sagt selbst, dass es zu ist. Die Leitung der App weiss das
+  // nicht; dort gilt ein Pult, das fuenf Sekunden schweigt, als fort.
+  function pultFenster() {
+    var p = partner();
+    try { return !!p && typeof p.closed === "boolean"; } catch (x) { return false; }
+  }
+  function rahmenEingang(d) {
+    if (!Array.isArray(d.items) || !d.wer) return;
+    // Hinter einem Fenster steht genau ein Pult; ein neu geladenes heisst neu.
+    if (pultFenster()) for (var w in PULTE) if (w !== d.wer) delete PULTE[w];
+    PULTE[d.wer] = { t: Date.now(), items: d.items };
+    // Zeigt es einen nicht mehr, den es fuehrte, geht der an den Saal zurueck.
+    for (var id in FUEHRT) {
+      if (FUEHRT[id] === d.wer && !d.items.some(function (m) { return m.id === id; })) {
+        var g = rahmenVon(id).tsMedium;
+        if (g && g.laeuft) FUEHRT[id] = "saal"; else delete FUEHRT[id];
+      }
+    }
+    d.items.forEach(function (m) {
+      var f = rahmenVon(m.id), alt = rahmenPult(m.id);
+      if (!f) return;
+      if (m.id === d.tat) {
+        if (alt && alt.wer !== d.wer && !alt.stand.paused) rahmenStill(m.id, alt.wer);
+        FUEHRT[m.id] = d.wer;
+      } else if (!alt && FUEHRT[m.id] !== "saal"
+                 && (!m.paused || !(f.tsMedium && f.tsMedium.laeuft))) FUEHRT[m.id] = d.wer;
+      else if (!m.paused && FUEHRT[m.id] !== d.wer) rahmenStill(m.id, d.wer);
+    });
+    if (d.neu) medienSagen();
+  }
+  // Das Pult, das diesen Rahmen fuehrt, mit dessen Stand; sonst fuehrt der Saal.
+  function rahmenPult(id) {
+    var wer = FUEHRT[id], p = wer && PULTE[wer];
+    if (!p || !partner() || !(pultFenster() || Date.now() - p.t < 5000)) return null;
+    var m = p.items.filter(function (x) { return x.id === id; })[0];
+    return m ? { wer: wer, stand: m } : null;
+  }
+  function rahmenStill(id, wer) { sende("medien", { id: id, action: "pause", fuer: wer, still: 1 }); }
+  function medienSagen() { sende("medienstand", { items: medienHier() }); }
+  function rahmenAnwenden(d) {
+    var f = rahmenVon(d.id), m = f && f.tsMedium;
+    if (!m) return;
+    var was = d.action === "toggle" ? (m.laeuft ? "pause" : "play") : d.action;
+    if (was === "seek") {
+      if (typeof d.time === "number" && isFinite(d.time)) {
+        rahmenRuf(f, "stelle", Math.max(0, Math.min(m.ende == null ? Infinity : m.ende, Math.round(d.time))));
+      }
+    } else if (/^(play|pause|vor|zurueck)$/.test(was)) rahmenRuf(f, was);
+  }
+  // Verdeckt oder verlassen: was laeuft, haelt an, in jedem Fenster fuer sich.
+  function rahmenAnhalten(i, auchSichtbare) {
+    RAHMEN.forEach(function (f) {
+      if (f.tsMedium && f.tsMedium.laeuft && SLIDES[i].contains(f)
+          && (auchSichtbare || f.closest(".ts-el").dataset.on !== "1")) rahmenRuf(f, "pause");
+    });
+    if (!auchSichtbare) return;
+    RAHMEN.forEach(function (f, k) { if (SLIDES[i].contains(f)) delete FUEHRT["r" + k]; });
+    if (rahmenGehalten.length) rahmenMerken(rahmenGehalten.filter(function (g) { return !SLIDES[i].contains(rahmenVon(g.id)); }));
+  }
   function medienStand() {
     var sec = STEPS[current] && SLIDES[STEPS[current].slide];
     return medienAlle().map(function (v, id) {
@@ -3171,9 +3322,10 @@
         failed: empty || !!(v.tsYouTube && v.tsYouTube.error),
         warnt: empty || !!(v.tsYouTube && (v.tsYouTube.error || v.tsYouTube.notice)),
         title: v.getAttribute("aria-label") || v.dataset.key || (v.tsYouTube ? "YouTube" : pw(v.tagName === "AUDIO" ? "sound" : "film")) };
-    }).filter(Boolean);
+    }).filter(Boolean).concat(rahmenStand());
   }
   function medienAnwenden(d) {
+    if (rahmenVon(d.id)) { rahmenAnwenden(d); return; }
     var v = medienAlle()[d.id];
     if (!v) return;
     var timed = v.closest(".ts-video[data-ends-at]");
@@ -3194,19 +3346,52 @@
       var p = v.play(); if (p && p.catch) p.catch(function () {});
     }
   }
-  function medienBefehl(d) {
-    if (ROLLE === "speaker" && partner()) sende("medien", d);
-    else medienAnwenden(d);
+  // Was nur dieses Pult zeigt, weil der Saal eingefroren woanders steht.
+  function nurHier(id) {
+    return ROLLE === "speaker" && !!EIS && !!rahmenVon(id) && !!partner() && MEDIEN_FERN !== null
+      && !MEDIEN_FERN.some(function (m) { return m.id === id; });
   }
+  function medienBefehl(d) {
+    if (ROLLE === "speaker" && partner() && !nurHier(d.id)) { sende("medien", d); return; }
+    if (ROLLE === "speaker" || !rahmenVon(d.id)) { medienAnwenden(d); return; }
+    var m = medienHier().filter(function (x) { return x.id === d.id; })[0], p = rahmenPult(d.id);
+    if (!m) return;
+    var was = d.action === "toggle" ? (m.paused ? "play" : "pause") : d.action;
+    // Wer im Dunkeln selbst anhaelt, will es danach nicht wieder laufen sehen.
+    if (was === "pause" && rahmenGehalten.length) rahmenMerken(rahmenGehalten.filter(function (g) { return g.id !== d.id; }));
+    if (was === "play" || was === "pause") ERWARTET[d.id] = { paused: was === "pause", t: Date.now() };
+    if (p) sende("medien", { id: d.id, action: was, time: d.time, fuer: p.wer });
+    else medienAnwenden({ id: d.id, action: was, time: d.time });
+  }
+  // Im Saal: sein Stand, und fuer einen am Pult gefuehrten Rahmen dessen Stand.
+  // Am Pult: was der Saal meldet, dazu was nur hier zu sehen ist.
   function medienHier() {
-    return ROLLE === "speaker" && partner() && MEDIEN_FERN !== null ? MEDIEN_FERN : medienStand();
+    var l = medienStand();
+    if (ROLLE === "speaker") {
+      return partner() && MEDIEN_FERN !== null
+        ? MEDIEN_FERN.concat(l.filter(function (m) { return nurHier(m.id); })) : l;
+    }
+    l = l.filter(function (m) { return !m.rahmen; });
+    var eigene = rahmenStand();
+    RAHMEN.forEach(function (f, i) {
+      var id = "r" + i, p = youtubeVisible(f) && rahmenPult(id);
+      var m = p ? p.stand : eigene.filter(function (x) { return x.id === id; })[0];
+      if (!m) return;
+      // Die Antwort des Rahmens braucht einen Weg hin und zurueck. Bis dahin
+      // gilt, was ihm gesagt wurde, sonst hiesse schnelles `k` `k` zweimal Start.
+      var e = ERWARTET[id];
+      if (e && Date.now() - e.t < 600 && e.paused !== m.paused) m = Object.assign({}, m, { paused: e.paused });
+      l.push(m);
+    });
+    return l;
   }
   function medienTaste(k) {
-    // Decide against live playback in the stage, not a delayed status packet.
-    if (ROLLE === "speaker" && partner()) {
-      sende("medientaste", { key: k }); return true;
-    }
     var items = medienHier();
+    if (ROLLE === "speaker" && partner()) {
+      items = items.filter(function (m) { return nurHier(m.id); });
+      // Decide against live playback in the stage, not a delayed status packet.
+      if (!items.length) { sende("medientaste", { key: k }); return true; }
+    }
     if (!items.length) return false;
     // Ob `k` anhaelt oder abspielt, entscheiden die Medien der FOLIE, und
     // einen Klang einer Taste haelt `k` hoechstens an, startet ihn aber nie.
@@ -3224,6 +3409,7 @@
         return;
       }
       medienBefehl(k === "k" ? { id: m.id, action: pause ? "pause" : "play" }
+        : m.rahmen ? { id: m.id, action: k === "j" ? "zurueck" : "vor" }
         : { id: m.id, action: "seek", time: m.time + (k === "j" ? -10 : 10) });
     });
     return true;
@@ -3254,7 +3440,7 @@
         function preview() {
           var t = +slider.value, duration = +slider.max, start = +slider.min;
           slider.style.setProperty("--media-progress", (duration > start ? (t - start) / (duration - start) * 100 : 0) + "%");
-          output.textContent = zeitText(t) + " / " + zeitText(duration);
+          output.textContent = medienZahl({ rahmen: m.rahmen, duration: duration }, t);
         }
         function commit() {
           clearTimeout(seekTimer);
@@ -3319,6 +3505,9 @@
       var row = MEDIEN_ZEILE.querySelector('[data-media-id="' + m.id + '"]');
       if (!row) return;
       var button = row.querySelector("button"), slider = row.querySelector("input");
+      if (row.firstChild.textContent !== m.title) {
+        row.firstChild.textContent = m.title; slider.setAttribute("aria-label", m.title);
+      }
       row.dataset.status = m.status ? "1" : "0";
       button.disabled = !!m.failed;
       if (button.dataset.zeichen !== String(m.paused)) {
@@ -3333,10 +3522,17 @@
       }
       var shownTime = pending ? pending.time : m.time;
       slider.style.setProperty("--media-progress", (m.duration > (m.start || 0) ? Math.min(100, Math.max(0, (shownTime - (m.start || 0)) / (m.duration - (m.start || 0)) * 100)) : 0) + "%");
+      // Ein Rahmen zaehlt Schritte. Kennt er sein Ende nicht, hat er keine Leiste.
+      slider.step = m.rahmen ? "1" : "0.1";
+      slider.hidden = !!m.rahmen && !m.duration;
       slider.min = String(m.start || 0); slider.max = String(m.duration); slider.disabled = !(m.duration > (m.start || 0));
       if (!slider.tsDragging) slider.value = String(shownTime);
-      row.querySelector("output").textContent = m.status || (zeitText(shownTime) + " / " + zeitText(m.duration));
+      row.querySelector("output").textContent = m.status || medienZahl(m, shownTime);
     });
+  }
+  function medienZahl(m, t) {
+    if (!m.rahmen) return zeitText(t) + " / " + zeitText(m.duration);
+    return Math.round(t) + (m.duration ? " / " + Math.round(m.duration) : "");
   }
   function zeitText(t) { return Math.floor(t / 60) + ":" + ("0" + Math.floor(t % 60)).slice(-2); }
   function audioTick() {
@@ -3355,8 +3551,8 @@
   setInterval(function () {
     audioTick();
     youtubeTick();
-    if (ROLLE !== "speaker") sende("medienstand", { items: medienStand() });
-    else medienZeigen();
+    if (ROLLE !== "speaker") medienSagen();
+    else { rahmenSagen(); medienZeigen(); }
   }, 300);
 
   var ticking = [];
@@ -3366,6 +3562,7 @@
   // Punkt der Folie wieder an, und eines mit spaeterem `at` lief schon
   // verdeckt ab.
   function mediaOn(i) {
+    rahmenAnhalten(i);
     SLIDES[i].querySelectorAll(".ts-video").forEach(function (w) {
       var v = w.querySelector("video");
       if (!v) return;
@@ -3415,6 +3612,7 @@
     });
   }
   function mediaOff(i) {
+    rahmenAnhalten(i, true);
     SLIDES[i].querySelectorAll("video,audio,iframe[data-ts-youtube]").forEach(function (v) { v.pause(); });
     SLIDES[i].querySelectorAll(".ts-video").forEach(function (w) { w.tsLief = 0; });
     // Und was das Schwarz angehalten hat, gehoert zu dieser Folie: beim
@@ -4051,18 +4249,23 @@
       // stellte sonst das Applet eines anderen im Saal um.
       document.querySelectorAll(".ts-bridged iframe").forEach(function (r) {
         if (r.contentWindow === e.source
-            && r.closest(".ts-bridged").dataset.bridge === d.spiegel) {
+            && r.closest(".ts-bridged").dataset.bridge === d.spiegel
+            // Hier verlassen heisst angehalten; ein eingefrorener Saal zeigt ihn
+            // noch und laeuft weiter, wie bei einem Film.
+            && !(r.tsMedium && (r.tsStill || !youtubeVisible(r)))) {
           strom("spiegel", { b: d.spiegel, s: d.stand });
         }
       });
       return;
     }
-    if (d.ready == null) return;
+    if (d.ready == null && d.medium === undefined) return;
     var lebt = null;
     document.querySelectorAll(".ts-bridged iframe").forEach(function (r) {
       if (r.contentWindow === e.source) lebt = r;
     });
     if (!lebt) return;
+    if (d.medium !== undefined) rahmenMelden(lebt, d.medium);
+    if (d.ready == null) return;
     lebt.dataset.live = "1";
     var wirt = lebt.closest(".ts-el");
     wirt.dataset.bereit = "1";
@@ -7439,6 +7642,11 @@
       SLIDES[st.slide].querySelectorAll("video,audio,iframe[data-ts-youtube]").forEach(function (v) {
         if (!v.paused) { gehaltene.push(v); v.pause(); }
       });
+      // Ein gefuehrter Rahmen haelt am Pult an und bringt den Saal nach.
+      var laufen = medienHier().filter(function (m) { return m.rahmen && !m.paused; });
+      var gemerkt = laufen.map(function (m) { return { id: m.id, pult: rahmenPult(m.id) ? 1 : 0 }; });
+      laufen.forEach(function (m) { medienBefehl({ id: m.id, action: "pause" }); });
+      rahmenMerken(gemerkt);
       return;
     }
     // Only restart what was running before: a video the speaker had paused
@@ -7455,6 +7663,10 @@
       var p = v.play(); if (p && p.catch) p.catch(function () {});
     });
     gehaltene = [];
+    rahmenGehalten.forEach(function (g) {
+      if (youtubeVisible(rahmenVon(g.id)) && (g.pult !== 2 || rahmenPult(g.id))) medienBefehl({ id: g.id, action: "play" });
+    });
+    rahmenMerken([]);
     // Und was im Dunkeln erst zu sehen gekommen waere, faengt jetzt an.
     mediaOn(st.slide);
   }
@@ -7559,7 +7771,11 @@
     if (/[12]/.test(alt.charAt(0))) {
       SCHWARZ_EIGEN = alt.charAt(0) === "2" ? 1 : 0;
       document.documentElement.dataset.tsSchwarz = "1";
+      var weiter = null;
+      try { weiter = JSON.parse(sessionStorage.getItem("ts-rahmen:" + DECK)); } catch (x) {}
       schwarzMedien(true);
+      if (Array.isArray(weiter)) rahmenMerken(weiter.filter(function (g) {
+        return g && g.pult && rahmenVon(g.id); }).map(function (g) { return { id: g.id, pult: 2 }; }));
     }
     if (alt.charAt(1) === "1") { FROST = 1; tbFrostErinnern(); }
     // Aus der Frist wieder eine Dauer. Was das Laden gekostet hat, ist der Uhr
@@ -9256,6 +9472,12 @@
     k.addEventListener("click", tun);
     return k;
   }
+  function knopfName(id, name) {
+    var k = ELN.k[id];
+    if (!k || k.title === name) return;
+    k.title = name;
+    k.setAttribute("aria-label", name.replace(/  \([^(]*$/, ""));
+  }
   // `an`, `saal` (die Klasse sieht es), `rahmen` (naechster Schritt), `aus`.
   function knopfStand(id, s) {
     var k = ELN.k[id];
@@ -9397,7 +9619,12 @@
     ["fkleiner", "fgroesser", "fleeren"].forEach(function (id) { knopfStand(id, { aus: !kasten }); });
     da(ELN.vorBild, modulZeigt("next") && (PLAN.vorn || klein));
     da(ELN.info, PLAN.vorn || klein);
-    if (med) { var x = medienEiner(); knopfStand("mspiel", { zeichen: x.paused ? "spiel" : "pause", aus: x.failed }); }
+    if (med) {
+      var x = medienEiner(), weite = x.rahmen ? x.schritt || "1" : "10 s";
+      knopfStand("mspiel", { zeichen: x.paused ? "spiel" : "pause", aus: x.failed });
+      knopfName("mzurueck", "\u2212" + (x.schritt ? " " : "") + weite + "  (j)");
+      knopfName("mvor", "+" + (x.schritt ? " " : "") + weite + "  (l)");
+    }
     // Startet ein Film nicht, steht der Grund im Blatt und das „!“ an dessen Knopf.
     knopfStand("medien", { an: BLATT_NAME === "medien", zahl: med && medienHier().some(function (m) { return m.warnt; }) ? "!" : "" });
     if (art === "tafel") {
@@ -9435,7 +9662,8 @@
   }
   function medienEins(um) {
     var m = medienEiner();
-    if (m) medienBefehl(um ? { id: m.id, action: "seek", time: m.time + um } : { id: m.id, action: "toggle" });
+    if (m && m.rahmen && um) medienBefehl({ id: m.id, action: um < 0 ? "zurueck" : "vor" });
+    else if (m) medienBefehl(um ? { id: m.id, action: "seek", time: m.time + um } : { id: m.id, action: "toggle" });
   }
 
   // ── Farben ────────────────────────────────────────────────────────────────
@@ -16479,19 +16707,24 @@
   MEDIEN.forEach(function (v) {
     ["play", "pause", "ended", "seeked", "loadedmetadata"].forEach(function (name) {
       v.addEventListener(name, function () {
-        if (ROLLE !== "speaker") sende("medienstand", { items: medienStand() });
+        if (ROLLE !== "speaker") medienSagen();
       });
     });
   });
   horch("medientaste", function (d) {
     if (ROLLE === "speaker" || !/^[jkl]$/.test(d.key)) return;
     medienTaste(d.key);
-    sende("medienstand", { items: medienStand() });
+    medienSagen();
   });
+  if (ROLLE !== "speaker") horch("rahmenstand", rahmenEingang);
   horch("medien", function (d) {
+    if (ROLLE === "speaker" && d.fuer === FENSTER) {
+      if (d.still && rahmenVon(d.id)) rahmenVon(d.id).tsStill = 1;
+      rahmenAnwenden(d);
+    }
     if (ROLLE !== "speaker") {
-      if (medienStand().some(function (m) { return m.id === d.id; })) medienAnwenden(d);
-      sende("medienstand", { items: medienStand() });
+      if (medienHier().some(function (m) { return m.id === d.id; })) medienBefehl(d);
+      medienSagen();
     }
   });
   horch("medienstand", function (d) {

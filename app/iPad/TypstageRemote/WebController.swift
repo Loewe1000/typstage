@@ -167,7 +167,7 @@ final class WebController: NSObject {
         JSON.stringify({p: !!(window.typstage && typstage.rolle === 'speaker'),
           s: !!(window.typstage && typstage.sprecher && typstage.sprecher.schwarz && typstage.sprecher.schwarz()),
           f: !!(window.typstage && typstage.sprecher && typstage.sprecher.frost && typstage.sprecher.frost()),
-          m: !!document.querySelector('.ts-slide video, .ts-slide audio'),
+          m: !!document.querySelector('.ts-slide video, .ts-slide audio, .ts-slide [data-medium]'),
           v: !!window.__tsVerbunden})
         """
         webView.evaluateJavaScript(s) { [weak self] r, _ in
