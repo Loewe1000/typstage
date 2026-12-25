@@ -140,7 +140,15 @@ function gleichauf(name) {
   return a.every(function (x, i) { return Math.abs(x - s[i]) * pt < 0.5; }) || JSON.stringify([a, s]);
 }
 function klassen(l) { localStorage.setItem("typstage:klassen:v1", JSON.stringify(l.map(function (k) { return { id: k, name: k }; }))); }
-function setzeKlasse(k) { return frames.A.typstage.klasse.waehle(k); }
+// Die Liste erreicht den Saal erst mit dem Ereignis des Speichers. Kam die Wahl ihm zuvor,
+// lehnte er sie als unbekannt ab, und alles danach stand in der falschen Klasse.
+async function setzeKlasse(k) {
+  for (var i = 0; k && i < 100 && !["S", "A"].every(function (f) { return frames[f].typstage.klasse.liste().some(function (x) { return x.id === k; }); }); i++)
+    await new Promise(function (f) { setTimeout(f, 50); });
+  var a = await frames.A.typstage.klasse.waehle(k);
+  if (!a || !a.ok) throw new Error("Klasse " + k + " nicht gewählt: " + JSON.stringify(a));
+  return a;
+}
 `;
 
 // Fast alles hier ist Warten: Ohne `--nur` laufen fünf Browser nebeneinander.
