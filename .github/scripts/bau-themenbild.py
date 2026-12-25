@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """
-bau-themenbild.py — erzeugt `assets/themes.png` aus `assets/themes.typ`.
+bau-themenbild.py — erzeugt `assets/themes.png` und
+`assets/themes-classroom.png` aus `assets/themes.typ`.
 
-Zwei Durchgänge: erst dieselbe Folie fünfmal, einmal je Theme, dann die fünf
-Bilder auf ein Blatt. Beides setzt Typst; hier steht nur die Reihenfolge.
+Zwei Durchgänge: erst dieselbe Folie einmal je Theme, dann die Bilder auf ihr
+Blatt. Beides setzt Typst; hier steht nur die Reihenfolge.
 
     python3 .github/scripts/bau-themenbild.py [--ppi 144] [--behalten]
 
@@ -20,7 +21,9 @@ und oranger Linie, lange nachdem daraus rot auf blauer Linie geworden war.
 import os, re, shutil, subprocess, sys, tempfile
 
 WURZEL = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-NAMEN = ("default", "lesson", "night", "plain", "editorial")
+NAMEN = ("default", "lesson", "night", "plain", "editorial",
+         "klar", "atlas", "skizze", "labor", "kontur", "leiste", "riso",
+         "bauhaus", "siegel")
 
 def arg(name, vorgabe=None):
     return sys.argv[sys.argv.index(name) + 1] if name in sys.argv else vorgabe
@@ -75,11 +78,13 @@ def main():
             zwischen.append(os.path.join(assets, "themes-%s.png" % name))
             print("  gesetzt: themes.%s" % name)
 
-        # Durchgang 2. Das Blatt ist eine Seite, also ohne `{p}`.
-        ziel = os.path.join(assets, "themes.png")
-        typst(paketpfad, {"modus": "blatt"}, ziel)
-        groesse = os.path.getsize(ziel)
-        print("\nassets/themes.png: %.2f MB" % (groesse / 1048576))
+        # Durchgang 2. Jedes Blatt ist eine Seite, also ohne `{p}`. In vollen
+        # Farben: auf 256 gebracht bekam das Papier von `default` einen Stich.
+        for modus, datei in (("blatt", "themes.png"),
+                             ("klassen", "themes-classroom.png")):
+            ziel = os.path.join(assets, datei)
+            typst(paketpfad, {"modus": modus}, ziel)
+            print("assets/%s: %.2f MB" % (datei, os.path.getsize(ziel) / 1048576))
     finally:
         shutil.rmtree(paketpfad, ignore_errors=True)
         if "--behalten" not in sys.argv:

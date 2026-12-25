@@ -132,9 +132,12 @@ it in a browser and checks that the frame announces itself, that the opening
 picture stands, that a tween runs and arrives, that it does *not* run again
 on the next step, and that hiding an expression keeps it in the calculator.
 
-Two images in the README are generated, not drawn: `assets/logo.png`/`.svg`
-from `assets/logo.typ`, and `assets/themes.png` from `assets/themes.typ` via
-`python3 .github/scripts/bau-themenbild.py`. **Run that one by hand after
+The images in the README are generated, not drawn: `assets/logo.png`/`.svg`
+from `assets/logo.typ`; `assets/model.gif`, `deck.gif` and `handout.png` via
+`node .github/scripts/bau-readme-bilder.js`, the deck being the first example of
+the README itself; `speaker.png` and `values.png` are scaled down from
+`examples/medien/whats-new/`; and `assets/themes.png` and `themes-classroom.png`
+from `assets/themes.typ` via `python3 .github/scripts/bau-themenbild.py`. **Run that one by hand after
 touching a theme, and run it on macOS.** It is deliberately not in CI: the
 themes name fonts a Mac has -- Iowan Old Style, Optima, Helvetica Neue --
 and on the Linux runner Typst would fall back to others, so the image would
