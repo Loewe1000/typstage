@@ -1,6 +1,7 @@
 // Slides, sections and what belongs to a single slide.
 
-#import "themes.typ": lesbar, theme-state
+#import "themes.typ": lesbar
+#import "zustand.typ": theme-state
 #import "annotations.typ": key-pruefen
 #import "notes.typ": loesung-merken, privat-pruefen
 #import "internal.typ": (clock-state, deck-info, ist-html, note-state,
@@ -80,6 +81,14 @@
 /// It prints nothing, so it may stand anywhere in the body; it inverts the
 /// whole slide either way, not the part after it.
 #let invert = metadata("typstage-invert")
+
+/// Sets the title of this slide above the body instead of beside it.
+///
+/// Only for a theme with a title column (`theme(side: ..)`, as in
+/// `themes.editorial`); under any other theme it does nothing. A marker like
+/// `#invert`, for a slide whose two or three columns want the full width. A body
+/// that does not fit beside the title goes there by itself.
+#let title-above = metadata("typstage-title-above")
 
 /// Content laid over the whole canvas, edge to edge.
 ///

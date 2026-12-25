@@ -9,8 +9,17 @@
 //
 // Not shipped with the package (see `exclude` in typst.toml).
 
-#import "@preview/typstage:0.6.0": *
+#import "@preview/typstage:0.7.0": *
 #import "@preview/cetz:0.5.2"
+
+// One height for all three frames, and the drawings on paper as tall as the
+// frame lets them be. The text beside a figure names it; the figure is the slide.
+#let tall = 300pt
+
+// The colours of the theme, so that the drawing on paper and the curve in the
+// applet match the slide around them.
+#let accent = themes.default.accent
+#let dark = themes.default.strong
 
 #let live = "https://www.geogebra.org/calculator"
 
@@ -22,27 +31,31 @@
 
   slide([Remote controlled], {
     grid(
-      columns: (1.4fr, 1fr),
-      gutter: 16pt,
+      columns: (450pt, 1fr),
+      gutter: 28pt,
       align: horizon,
       geogebra(app: "classic", perspective: "G",
-               width: 100%, height: 240pt,
+               width: 100%, height: tall,
                // On paper there is no applet: a drawing of our own goes here,
                // and a link to the live one.
-               fallback: cetz.canvas(length: 1cm, {
+               fallback: cetz.canvas(length: 76pt, {
                  import cetz.draw: *
-                 line((-2.4, 0), (2.4, 0), stroke: luma(70%))
-                 line((0, -0.6), (0, 2.6), stroke: luma(70%))
+                 line((-2.7, 0), (2.7, 0), stroke: 1.2pt + luma(55%),
+                      mark: (end: ">", fill: luma(55%)))
+                 line((0, -0.5), (0, 2.75), stroke: 1.2pt + luma(55%),
+                      mark: (end: ">", fill: luma(55%)))
                  line(..range(0, 49).map(i => {
                    let x = -2.2 + i * 4.4 / 48
                    (x, 0.5 * x * x)
-                 }), stroke: dark + 1.6pt)
+                 }), stroke: accent + 4pt)
+                 content((0.15, 2.1), anchor: "west",
+                         text(size: 22pt, fill: accent)[$f(x) = a x^2$])
                }),
                link: live),
       stagger[
-        - Jobs go out when the step is entered
-        - `a` travels from 1 through 3 to −2
-        - last of all the parabola takes the slide's colour
+        - A step sends its jobs: $a = 3$
+        - The next one: $a = -2$
+        - Last, $a = 1$ and the colour of the slide
       ],
     )
 
@@ -58,33 +71,37 @@
 
   slide([Viewport and animation], {
     grid(
-      columns: (1.4fr, 1fr),
-      gutter: 16pt,
+      columns: (450pt, 1fr),
+      gutter: 28pt,
       align: horizon,
       geogebra(app: "classic", perspective: "G",
-               grid: false, axes: false, width: 100%, height: 240pt,
+               grid: false, axes: false, width: 100%, height: tall,
                // The last step of the run, drawn by hand: the circle the point
                // has traced, and the radius where the trace was stopped. An
                // empty grey box would say nothing to a reader on paper.
-               fallback: cetz.canvas(length: 1cm, {
+               fallback: cetz.canvas(length: 51pt, {
                  import cetz.draw: *
-                 line((-2.9, 0), (2.9, 0), stroke: luma(70%))
-                 line((0, -2.9), (0, 2.9), stroke: luma(70%))
+                 line((-2.5, 0), (2.5, 0), stroke: 1.2pt + luma(65%))
+                 line((0, -2.5), (0, 2.5), stroke: 1.2pt + luma(65%))
                  line(..range(0, 65).map(i => {
                    let a = i * 2 * calc.pi / 64
                    (2 * calc.cos(a), 2 * calc.sin(a))
-                 }), stroke: luma(55%) + 1pt)
+                 }), stroke: luma(45%) + 2.4pt)
                  let a = 1.047
                  let px = 2 * calc.cos(a)
                  let py = 2 * calc.sin(a)
-                 line((0, 0), (px, py), stroke: dark + 3pt)
-                 circle((px, py), radius: 0.11, fill: accent, stroke: none)
+                 line((0, 0), (px, py), stroke: dark + 4pt)
+                 content((px / 2 - 0.12, py / 2 + 0.12), anchor: "south-east",
+                         text(size: 22pt, fill: dark)[$s$])
+                 content((px + 0.18, py + 0.08), anchor: "south-west",
+                         text(size: 22pt, fill: accent)[$P$])
+                 circle((px, py), radius: 0.18, fill: accent, stroke: none)
                }),
                link: live),
       stagger[
-        - 1 — the construction
-        - 2 — viewport and colours
-        - 3 — animation with a trace
+        - The construction
+        - Viewport and colours
+        - An animation with a trace
       ],
     )
 
@@ -94,7 +111,9 @@
             "k: x^2+y^2=4", "t=Slider(0,6.283,0.01)",
             "P=(2cos(t),2sin(t))", "s=Segment((0,0),P)")
     ggb-hide("P", "s", "t", at: "2-")
-    ggb-view(at: 3, x: (-3, 3), y: (-3, 3), grid: false)
+    // The frame is 450 by 300 and the viewport has the same ratio: one that did
+    // not match would stretch an axis and make an ellipse of the circle.
+    ggb-view(at: 3, x: (-3.9, 3.9), y: (-2.6, 2.6), grid: false)
     ggb-show("P", "s", at: 3)
     ggb-style("P", at: 3, color: accent, point-size: 6)
     ggb-style("s", at: 3, color: dark, thickness: 3)
@@ -103,31 +122,34 @@
 
   slide([Drawing instead of jumping], {
     grid(
-      columns: (1.4fr, 1fr),
-      gutter: 16pt,
+      columns: (450pt, 1fr),
+      gutter: 28pt,
       align: horizon,
       geogebra(app: "classic", perspective: "G",
-               grid: false, axes: false, width: 100%, height: 240pt,
+               grid: false, axes: false, width: 100%, height: tall,
                // What the three steps have drawn once they are done: the
                // segment, the arc it swung, and the triangle that closes on
                // them. The arc as a polyline, because which of the two halves
                // `arc` makes of a pair of angles has to be looked up.
-               fallback: cetz.canvas(length: 1cm, {
+               fallback: cetz.canvas(length: 92pt, {
                  import cetz.draw: *
                  line(..range(0, 25).map(i => {
                    let a = i * 1.047 / 24
                    (2.6 * calc.cos(a), 2.6 * calc.sin(a))
-                 }), stroke: (paint: luma(55%), thickness: 1.5pt,
+                 }), stroke: (paint: luma(55%), thickness: 2.4pt,
                               dash: "dashed"))
                  line((0, 0), (4, 0), (1.5, 2.6), close: true,
-                      fill: accent.transparentize(82%), stroke: accent + 2pt)
-                 line((0, 0), (4, 0), stroke: dark + 3pt)
+                      fill: accent.transparentize(82%), stroke: accent + 4pt)
+                 line((0, 0), (4, 0), stroke: dark + 5pt)
+                 content((-0.08, -0.08), anchor: "north", text(size: 22pt)[$A$])
+                 content((4.08, -0.08), anchor: "north", text(size: 22pt)[$B$])
+                 content((1.5, 2.7), anchor: "south", text(size: 22pt)[$C$])
                }),
                link: live),
       stagger[
-        - the segment grows
-        - the arc swings across
-        - the triangle closes
+        - The segment grows
+        - The arc swings across
+        - The triangle closes
       ],
     )
 
@@ -141,7 +163,7 @@
             "b=CircularArc(A,A+(2.6,0),Rotate(A+(2.6,0),0.0001+1.047*t_2,A))",
             "d=Polygon(A,B,C)")
     ggb-hide("b", "d", "C", at: "1-")
-    ggb-view(at: "1-", x: (-1, 5.5), y: (-0.8, 3.2))
+    ggb-view(at: "1-", x: (-1, 5.3), y: (-0.8, 3.4))
     ggb-style("s", at: "1-", color: dark, thickness: 5)
     ggb-style("b", at: "1-", color: luma(55%), thickness: 3, line-style: 2)
     ggb-style("d", at: "1-", color: accent, filling: 0.18, thickness: 4)

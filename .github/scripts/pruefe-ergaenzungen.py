@@ -553,7 +553,7 @@ def marker(nr, an, *punkte, **k):
     return {"i": f"aaaaaa-{nr}", "an": an, "f": "#ffe600", "w": 20, "m": 1, "p": zug(*punkte), **k}
 
 
-for thema, tinte, dunkel in (("klar", "#0000ff", False), ("night", "#fdfcfb", True)):
+for thema, tinte, dunkel in (("klar", "#0000ff", False), ("legacy.night", "#fdfcfb", True)):
     q = deck("marker-" + thema, f"""
 #show: presentation.with(theme: "{thema}", handout: if "h" in sys.inputs {{ 2 }} else {{ false }})
 == Eins

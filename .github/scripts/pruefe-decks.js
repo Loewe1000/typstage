@@ -73,7 +73,7 @@
 // `96/328/278/396/224/96`. Zwei Prüfer sind daran gescheitert.
 //
 // Die Zahl wird deshalb nicht mehr am DOM abgelesen, sondern in der Laufzeit
-// gezählt, dort wo die Geister entstehen (`FLUG` in `assets/typstage-0.6.0.js`).
+// gezählt, dort wo die Geister entstehen (`FLUG` in `assets/typstage-0.7.0.js`).
 // Ein laufender Zähler kann nicht zum falschen Zeitpunkt gefragt werden.
 // =============================================================================
 "use strict";
@@ -152,7 +152,7 @@ const neuSoll = hat("--neu-soll");
 // Bewegungen in Echtzeit; das geht nebeneinander. Jeder Browser hat sein
 // eigenes Profil und seinen eigenen Port, die Messung je Deck bleibt dieselbe.
 const zugleich = Math.max(1, parseInt(opt("--zugleich", "1"), 10) || 1);
-// Der Paketpfad, unter dem die Prüfdecks `@preview/typstage:0.6.0` finden.
+// Der Paketpfad, unter dem die Prüfdecks `@preview/typstage:0.7.0` finden.
 //
 // Ohne Angabe wird er aus dem Arbeitsbaum selbst gebaut, und zwar immer. Das
 // ist nicht Bequemlichkeit: verlässt man sich darauf, dass der Import
@@ -167,12 +167,12 @@ const paketpfad = (function () {
   const wurzel = bauordner("typstage-pp-");
   const ziel = path.join(wurzel, "schule", "typstage");
   fs.mkdirSync(ziel, { recursive: true });
-  fs.symlinkSync(WURZEL, path.join(ziel, "0.6.0"), "dir");
+  fs.symlinkSync(WURZEL, path.join(ziel, "0.7.0"), "dir");
   // Und unter `preview`, wie das Paket nach der Einreichung heisst. Die
   // Pruefdecks nennen es so; ohne diesen zweiten Verweis faenden sie es nicht.
   const ziel2 = path.join(wurzel, "preview", "typstage");
   fs.mkdirSync(ziel2, { recursive: true });
-  fs.symlinkSync(WURZEL, path.join(ziel2, "0.6.0"), "dir");
+  fs.symlinkSync(WURZEL, path.join(ziel2, "0.7.0"), "dir");
   return wurzel;
 })();
 
@@ -194,7 +194,7 @@ const SOLL_HINWEIS = [
   "",
   "flieger und fliegerRueck sind die Zahl der Geister, die die Flüge des",
   "Hin- und des Rückwegs erzeugen, gezählt in der Laufzeit an der Stelle, an",
-  "der sie entstehen (FLUG in assets/typstage-0.6.0.js).",
+  "der sie entstehen (FLUG in assets/typstage-0.7.0.js).",
   "",
   "Das ist NICHT die alte dritte Zahl der Reihe folien/schritte/flieger. Die",
   "wurde am DOM abgelesen, an #ts-fly, und fly() räumt seine Geister per",
@@ -237,7 +237,7 @@ const SOLL_HINWEIS = [
   "",
   "feder und federRueck sind die Zahl der Pfade, die sich auf dem Hin- und auf",
   "dem Rueckweg selbst gezeichnet haben (enter: \"draw\"). Gezaehlt wie flieger:",
-  "in der Laufzeit, dort wo sie entstehen (FEDER in assets/typstage-0.6.0.js),",
+  "in der Laufzeit, dort wo sie entstehen (FEDER in assets/typstage-0.7.0.js),",
   "und nicht am DOM. Sie stehen bei allen Decks; nur das Pruefdeck zeichnet,",
   "bei den anderen sind sie 0 -- und das ist selbst eine Aussage, denn ein Deck,",
   "das ploetzlich zeichnet, hat sich veraendert.",
@@ -678,7 +678,34 @@ const SOLL_HINWEIS = [
   "--neu-soll fort: was hier nicht steht, ueberlebt keine Neuaufnahme.",
   "",
   "Linux fuer satz und satzBytes: im Lauf zu dfbbb37 auf GitHub gemessen,",
-  "755dd589e0294d09 und 1196615. Andere Schriften, daher andere Zahlen als am Mac."
+  "755dd589e0294d09 und 1196615. Andere Schriften, daher andere Zahlen als am Mac.",
+  "",
+  "0.7.0, die neuen Themes: es bewegen sich `sprecher`, `grund`, satz und satzBytes,",
+  "sonst nichts. Folien, Schritte, Elemente, Flieger, sichtbar und die Hashes stehen",
+  "in jedem Deck, wie sie standen. `grund` sind die neuen Papiere und Flaechen.",
+  "`sprecher` steigt meist um 5, das ist die Zeichnung der Themes um die Folie herum.",
+  "Drei Decks springen weiter: geogebra-sprecher 1042 auf 955, weil sein Text",
+  "kuerzer ist (80 Glyphen weniger auf der zweiten Folie); energy-converters 2078",
+  "auf 2240, weil sein Theme je Folie rund 90 Pfade mehr zeichnet; tour 460 auf 452,",
+  "ein kuerzerer Titeltext. satz und satzBytes sind das neue Aussehen des",
+  "Pruefdecks samt Stilblatt, nicht weiter zerlegt. Die Werte fuer linux sind bei",
+  "satz und satzBytes fort, bei `sprecher` um dieselbe Differenz gerechnet und nicht",
+  "gemessen.",
+  "",
+  "Die Vorzeigedecks der Themes neu gestaltet: theme-default, -lesson, -editorial und",
+  "-night mit grossen Zeichnungen und weniger Text, theme-stage ist neu (10 Folien, 23",
+  "Schritte). Aufgenommen nur auf darwin; sprecher von theme-night war geteilt und steht",
+  "wieder als eine Zahl da. Weicht Ubuntu ab, wird er geteilt.",
+  "",
+  "Die uebrigen Decks nachgezogen: groessere Zeichnungen, groessere Schrift, weniger Text.",
+  "Folien, Schritte und Elemente bewegen sich nur in vier Decks. tour: 66 Folien statt 64,",
+  "187 Schritte, 175 Elemente. whats-new: 20 Folien, 22 Schritte. schul-themes: 9 Folien,",
+  "15 Schritte. unterrichten und 0.6.0-ho-unterrichten: ein Schritt und vier Elemente mehr,",
+  "die drei Rechenzeichen und ihr Satz kommen erst mit der Antwort. `sprecher` in",
+  "theme-editorial, theme-night, geogebra, geogebra-sprecher, mosaic-greyscale, textfeld",
+  "und whats-new ist der geaenderte Text. satz und satzBytes, 1448881 auf 1448960: eine",
+  "Regel im Stilblatt fuer den Streifen unter der Fusszeile. Gemessen nur auf darwin; die",
+  "Werte fuer linux von `sprecher` sind in geogebra-sprecher und textfeld fort.",
 ];
 
 // ── Welche Decks ────────────────────────────────────────────────────────────
@@ -686,9 +713,7 @@ const SOLL_HINWEIS = [
 // `examples/`, weil es nicht auf die Website gehört; es wird hier übersetzt.
 // Es deckte ab, was die anderen nicht anfassten: als es entstand, standen
 // `after: "dimmed"`, `stagger(dim: true)`, `invert`, `info()` und `fit` in
-// keinem Beispiel. Heute, nachgezählt in `examples/*.typ`: `after: "dimmed"`
-// in einem Deck, `stagger(dim: true)` in fünf, `invert` und `fit` in einem,
-// `info()` in zweien. Es bleibt trotzdem: was `fit`, `info()` und `invert`
+// keinem Beispiel. Heute stehen sie alle in einem Beispiel. Es bleibt trotzdem: was `fit`, `info()` und `invert`
 // tun, entsteht in Typst und hat im Browser keine Zahl, und `satz` misst es
 // nur am Prüfdeck.
 //
@@ -704,7 +729,7 @@ const SOLL_HINWEIS = [
 // eigenen Fenster. Der Lauf ist deshalb nicht vom Netz abhängig: gemessen
 // ergeben beide Decks mit und ohne erreichbares GeoGebra dieselben Zahlen.
 const BEISPIELE = ["0.6.0-ho-unterrichten", "0.6.0-ho-vortragen", "tour", "theme-default", "theme-editorial",
-                   "theme-lesson", "theme-night", "theme-plain", "ziehen",
+                   "theme-lesson", "theme-night", "theme-stage", "theme-plain", "ziehen",
                    "geogebra", "geogebra-sprecher", "anziehen", "zeichnen",
                    "vortragen", "mosaic-editorial", "mosaic-manifesto",
                    "mosaic-greyscale", "unterrichten", "gliedern", "schul-themes",
@@ -2415,7 +2440,7 @@ const kurz = s => (s == null ? "nichts" : (s.length > 220 ? s.slice(0, 217) + ".
     const roh = fs.readFileSync(d.datei);
     const stelle = roh.indexOf(LAUFZEIT);
     if (stelle < 0) z.maengel.push("Dieses Deck trägt eine andere Laufzeit als "
-      + "assets/typstage-0.6.0.js. Erst neu bauen, dann prüfen.");
+      + "assets/typstage-0.7.0.js. Erst neu bauen, dann prüfen.");
     // Und der Satz selbst, als Fingerabdruck der HTML-Ausgabe ohne den
     // Laufzeitblock. Nur für das Prüfdeck: das ist die einzige Stelle, an der
     // eine Änderung an `fit`, `info()`, `invert` oder einer Palette sicher

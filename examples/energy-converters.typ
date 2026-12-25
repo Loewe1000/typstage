@@ -7,7 +7,7 @@
 // The drawing is in energy-converters/parts.typ, what makes it move in
 // energy-converters/motion.js.
 
-#import "@preview/typstage:0.6.0": *
+#import "@preview/typstage:0.7.0": *
 #import "energy-converters/devices.typ": device, still-of
 #import "energy-converters/chain.typ": chain, device-slide
 
@@ -31,18 +31,18 @@
 #let whole-generator = (-0.9, -1.0, 11.5, 5.0)
 #let whole-car = (-1.3, -0.65, 10.9, 4.75)
 #let whole-engine = (0.0, -0.3, 17.2, 7.75)
-#let full = (width: 778pt, height: 345pt)
+#let full = (width: 778pt, height: 331pt)
 // Above the chain. `frame` lets the device use the full height while it travels.
-#let above = (width: 778pt, height: 284pt, frame: 345pt, visible: "all")
+#let above = (width: 778pt, height: 270pt, frame: 331pt, visible: "all")
 
 == Three devices, three energy chains
 #transition("push")
 #let name(t) = text(17pt, weight: 600, t)
 #grid(columns: (1fr, 1fr), column-gutter: 20pt, row-gutter: 5pt, align: center,
-  device("generator", id: "g", width: 379pt, height: 142pt, camera: (-0.9, -1.0, 11.5, 4.7), state: (running: 1)),
-  device("car", id: "c", width: 379pt, height: 142pt, camera: (-1.3, -0.65, 10.9, 4.6), state: (spring: "loop")),
+  device("generator", id: "g", width: 379pt, height: 131pt, camera: (-0.9, -1.0, 11.5, 4.7), state: (running: 1)),
+  device("car", id: "c", width: 379pt, height: 131pt, camera: (-1.3, -0.65, 10.9, 4.6), state: (spring: "loop")),
   name[Crank generator], name[Wind-up car],
-  grid.cell(colspan: 2, device("steam", id: "s", width: 778pt, height: 180pt, camera: (0.0, -0.1, 17.2, 7.9), state: (fire: 1, steam: 1))),
+  grid.cell(colspan: 2, device("steam", id: "s", width: 778pt, height: 162pt, camera: (0.0, -0.1, 17.2, 7.9), state: (fire: 1, steam: 1))),
   grid.cell(colspan: 2, name[Steam engine]))
 #speaker-note[All three devices are running. Ask: what do you have to put in, and what comes out? A click on a device switches between the outside and the view through its housing at any time.]
 
@@ -144,5 +144,5 @@
 == Energy chain: steam engine
 #device-slide(device("steam", ..above, camera: whole-engine, state: (fire: 1, steam: 1), steps: ((11, (view: 1)),), paper: 1),
   chain(("chemical", [burner], "thermal", [cylinder\ and wheel], "kinetic", [generator], "electrical", [light\ bulb], ("radiant", "thermal")),
-  range(2, 11), e: 91pt, w: 75pt, size: 13.2pt, gap: 2.5pt))
+  range(2, 11), e: 91pt, w: 75pt, size: 14.4pt, gap: 2.5pt))
 #speaker-note[All four converters in a row. Compare with the crank generator: from the kinetic energy on, the chains are the same.]

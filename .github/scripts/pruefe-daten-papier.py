@@ -135,7 +135,7 @@ DECK = KOPF + WIE + RUMPF
 BUENDEL = KOPF + ('#show: bundle.with(html: "a.html", slides: "s.pdf", handout: "h.pdf", '
                   'title: [T], pages: "step", annotations: p => json(p))\n') + RUMPF
 MASS = KOPF + '''#set page(width: 400pt, height: 300pt, margin: 0pt)
-#show: presentation.with(title: [T], annotations: p => json(p), theme: "plain")
+#show: presentation.with(title: [T], annotations: p => json(p), theme: "legacy.plain")
 #let c = collection("c", fields: ("a", "b"))
 #let p = collection("p", multiple: true, fields: (number-field("x", axis: (0, 10)), number-field("y", axis: (0, 10))))
 == A

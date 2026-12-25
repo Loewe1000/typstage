@@ -25,6 +25,8 @@
   slide, section, title-slide, transition, speaker-note, solution, class-clock,
   // One slide in the palette turned around, for the heading notation.
   invert,
+  // The title above the body, under a theme with a title column.
+  title-above,
   // Content over the whole canvas, edge to edge, with the chrome left off.
   bleed,
   // What the deck knows about itself, so a deck can build its own chrome

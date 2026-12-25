@@ -10,9 +10,9 @@ const { pngLesen } = require("./decklauf/zeigerdeck.js");
 const arg = (n, sonst) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : sonst; };
 
 // Ein Kasten in einer Farbe, die sonst nirgends steht: An ihm misst sich „Schrift“.
-const deck = (thema, tinte) => `#import "@preview/typstage:0.6.0": *
+const deck = (thema, tinte) => `#import "@preview/typstage:0.7.0": *
 #set text(lang: "de")
-#show: presentation.with(title: [Malen], theme: "${thema}")
+#show: presentation.with(title: [Malen], theme: "legacy.${thema}")
 
 == Eins
 #rect(width: 200pt, height: 24pt, fill: rgb("${tinte}"))

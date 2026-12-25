@@ -26,7 +26,7 @@
 
 #import "config.typ": *
 #import "internal.typ": (cue-basis, deck-info, folien-notizen, ist-html,
-                        in-fussnote, leerer-titel, titel-hat-text, leinwand,
+                        hat-marke, in-fussnote, leerer-titel, titel-hat-text, leinwand,
                         platzierungen,
                         marker, nackt, note-state, notiz-marke-ab,
                         papier-modus, papier-schritt, papier-verborgen,
@@ -37,11 +37,24 @@
                         umgebungs-block)
 #import "slides.typ": info
 #import "notes.typ": (audience, loesung-papier, mit-privatem, privat,
-                      schritte-pruefen, solution-state, tief)
-#import "themes.typ": font-args, sichtbar, theme-state
+                      schritte-pruefen, solution-state, tief, undurchsichtig)
+#import "themes.typ": font-args, lesbar, sichtbar
+#import "zustand.typ": theme-state
 #import "looks.typ": kopf-satz
-#import "richtung.typ": am-anfang, am-ende
+#import "richtung.typ": am-anfang, am-ende, von-rechts
 #import "surface.typ": flaechen-zuruecksetzen
+
+/// Setzt die Formelschrift des Themes um etwas, das der Kopf, die Titelfolie
+/// oder eine Abschnittsfolie zeichnet. Um den Rumpf legt `presentation` sie.
+///
+/// Die Themes unter `legacy` nahmen sie nur für den Rumpf und tragen dafür
+/// `math-font-titles: false`; ihre Titel bleiben, wie sie bis 0.6.0 waren.
+#let mit-formelschrift(t, inhalt) = {
+  let schrift = t.at("math-font", default: none)
+  if schrift == none or not t.at("math-font-titles", default: true) { return inhalt }
+  show math.equation: set text(font: schrift)
+  inhalt
+}
 
 /// The body of one slide, background included.
 ///
@@ -96,7 +109,9 @@
   let koerper = if tief(koerper, c => repr(c.func()) == "context") {
     in-fussnote.update(true) + koerper + in-fussnote.update(false)
   } else { koerper }
-  [#super[#zahl]#h(0.35em)#koerper]
+  let regeln = t.at("setup-notes", default: none)
+  let zeile = [#super[#zahl]#h(0.35em)#koerper]
+  if regeln == none { zeile } else { regeln(zeile) }
 }
 
 /// Farbe, Höhe und Lage der Fortschrittsleiste -- oder `none`, wenn das Theme
@@ -128,7 +143,7 @@
   let d = info()
   let n = d.slide.number
   let total = d.slide.total
-  let sect = d.section.title
+  let sect = if d.section.title != none { mit-formelschrift(t, d.section.title) }
   let k = geo.scale
   let m = margins(geo)
   let inner = geo.width - m.left - m.right
@@ -222,7 +237,7 @@
       // Ein Theme, das seine Nummer selbst zeichnet: Es bekommt, was `info()`
       // weiss, und die ganze Fläche der Zier. Der Rahmen um seine Zeichnung
       // trägt dieselbe Marke wie die Fußzeile der übrigen Themes.
-      [#(t.footer)(t, d, geo) <ts-slide-footer>]
+      [#mit-formelschrift(t, (t.footer)(t, d, geo)) <ts-slide-footer>]
     } else if t.footer == "center" {
       place(bottom + center, dy: -13pt * k, text(size: 12pt * k, fill: t.muted, zahl))
     } else if t.footer != "none" {
@@ -318,10 +333,321 @@
 /// im Browser (siehe `slide-chrome`).
 
 /// Der Titel einer Folie, wie der Kopf ihn setzt.
-#let titel-satz(s, t, k) = text(
-  ..font-args(t.title-font), size: t.title-size * k, weight: t.weight,
-  fill: t.title-fill, tracking: t.tracking * k, [#s.title <ts-slide-title>],
-)
+///
+/// Mit `title-size-long` im Theme nimmt ein Titel, der in `breite` nicht auf
+/// eine Zeile passt, diese kleinere Größe; das braucht einen Kontext. Ohne den
+/// Schlüssel oder mit `breite: none` bleibt es bei `title-size`.
+#let titel-satz(s, t, k, breite: none) = {
+  let satz(g) = text(
+    ..font-args(t.title-font), size: g * k, weight: t.weight,
+    fill: t.title-fill, tracking: t.tracking * k,
+    mit-formelschrift(t, [#s.title <ts-slide-title>]),
+  )
+  let lang = t.at("title-size-long", default: none)
+  if lang == none or breite == none or measure(satz(t.title-size)).width <= breite {
+    satz(t.title-size)
+  } else { satz(lang) }
+}
+
+/// Wie breit der Kopf den Titel setzt, für `title-size-long`. In der Spalte
+/// eines Themes mit `side` gibt es keine lange Fassung.
+#let titel-breite(t, geo) = {
+  if "titelspalte" in geo { return none }
+  let m = margins(geo)
+  let schmaler = t.at("title-inset", default: none)
+  geo.width - m.left - m.right - if schmaler == none { 0pt } else { schmaler * geo.scale }
+}
+
+/// Die Leinwand einer Folie, wie ihr Rumpf sie sieht.
+///
+/// Bei einem Theme mit Titelspalte (`side`) ist der Rand auf der Seite, an der
+/// die Schrift beginnt, um die Spalte breiter, und `titelspalte` sagt es dem
+/// Kopf. Alles, was am Satzspiegel hängt -- Rumpf, Leinwand, Anmerkungen --,
+/// rechnet dadurch mit `margins(geo)` wie immer; `ganz` ist die Leinwand ohne
+/// Spalte, für Kopf und Zier.
+///
+/// Ohne `side` kommt `geo` unverändert zurück. Ebenso, wenn die Folie die ganze
+/// Breite braucht: `#title-above` steht in ihr; der Titel hat ein zu langes Wort
+/// oder mehr als drei Zeilen (kleiner gesetzt wird er nie, sonst schwankte seine
+/// Größe von Folie zu Folie); der Rumpf ist für die schmalere Fläche zu hoch;
+/// eine Tabelle bräche darin öfter um; oder ein Stück der obersten Ebene mit
+/// fester Breite (Bild, Zeichnung) ragt hinaus. Ein solches Stück ist daran zu
+/// erkennen, dass es in beiden Breiten gleich hoch und in der großen zwischen
+/// beiden breit ist. In einem Raster zählt jede Zelle für sich, gemessen an
+/// ihrer Spalte.
+///
+/// Auch eine Folie mit einem `cue` nimmt die ganze Breite.
+///
+/// Braucht einen Kontext.
+#let seiten-lage(s, style, geo, t) = {
+  let spalte = t.at("side", default: none)
+  // Die Spalte füllt nur ein Kopf, der sie kennt; ein eingebauter
+  // (`header: "plain"`) setzt den Titel über den Inhalt.
+  if (spalte == none or type(t.header) != function or "ganz" in geo or s.at("kind", default: "slide") != "slide"
+      or s.at("body", default: none) == none or leerer-titel(s.title)
+      or s.at("bleed", default: none) != none
+      or hat-marke(s.body, "typstage-title-above")) { return geo }
+  let breite = spalte.width
+  let spalte = spalte.width + spalte.gap
+  let k = geo.scale
+  let m = margins(geo)
+  let weit = geo.width - m.left - m.right
+  let eng = weit - spalte * k
+  let raum = geo.height - m.top - (t.head-gap + t.foot-gap) * k
+  let satz(c) = {
+    set text(..font-args(t.font), size: t.size * k, fill: t.ink)
+    style(c)
+  }
+  // Der Titel. Der Zeilenabstand ist hier überall derselbe, also sagt die
+  // Höhe, wie viele Zeilen es sind.
+  let zeile(c, b) = measure(text(..font-args(t.title-font), size: t.title-size * k,
+    weight: t.weight, tracking: t.tracking * k, hyphenate: false, c), width: b).height
+  let schritt = zeile([x \ x], auto) - zeile([x], auto)
+  if zeile(mit-formelschrift(t, s.title), breite * k) > zeile([x], auto) + 2.5 * schritt { return geo }
+  let wort(w) = measure(text(..font-args(t.title-font), size: t.title-size * k,
+    weight: t.weight, tracking: t.tracking * k, w)).width
+  if plain-text(s.title).split(regex("[\\s\u{00AD}-]+")).any(w => wort(w) > breite * k) { return geo }
+  // Schichten eines `cue` lesen beim Setzen, was die Gruppe davor geschrieben
+  // hat. Ein Maß mehr davon kostete `examples/vortragen.typ` die Konvergenz;
+  // ohne Maß bekommt die Folie den Platz, der sicher reicht.
+  if tief(s.body, c => c.at("label", default: none) == <typstage-cue>) { return geo }
+  if measure(satz(s.body), width: eng).height > raum { return geo }
+  let stuecke(c) = {
+    let art = repr(c.func())
+    if art == "sequence" { c.children.map(stuecke).join(default: ()) }
+    else if art == "styled" { stuecke(c.child) }
+    else if art in ("align", "figure") { stuecke(c.body) }
+    else if art in ("space", "parbreak", "linebreak", "text", "v", "h", "place",
+                    "state-update", "counter-update", "metadata") { () }
+    else { (c,) }
+  }
+  // Fest breit: in beiden Breiten gleich hoch, in der großen aber breiter als
+  // die kleine. `measure` schneidet auf die verlangte Breite ab und sagt darum
+  // nicht selbst, dass etwas hinausragt.
+  let fest(c, eng, weit) = {
+    let a = measure(satz(c), width: eng)
+    let b = measure(satz(c), width: weit)
+    b.width > eng + 1pt and b.width < weit - 1pt and calc.abs((a.height - b.height).pt()) < 0.5
+  }
+  // Ein Raster (`side-by-side` ist eines) füllt die Breite und verrät sich so
+  // nicht: Eine Zeichnung, breiter als ihre Spalte, läuft in die nächste. Darum
+  // jede Zelle in der Spalte, die sie in beiden Flächen bekäme. Bei einer
+  // Spalte mit `auto` richtet sich die Breite nach dem Inhalt; da ragt nichts.
+  let zelle-ragt(c) = {
+    let sp = if type(c.columns) == array { c.columns } else { (auto,) * c.columns }
+    let n = sp.len()
+    let zellen = c.children.filter(z => z.func() not in (grid.hline, grid.vline))
+    if (n < 2 or sp.contains(auto) or zellen.any(z => z.func() in (grid.header, grid.footer)
+        or (z.func() == grid.cell and (z.at("colspan", default: 1) > 1
+            or z.at("rowspan", default: 1) > 1 or z.at("x", default: auto) != auto)))) { return false }
+    let luecken = c.at("column-gutter", default: ())
+    let luecken = if type(luecken) == array { luecken } else { (luecken,) }
+    let breiten(flaeche) = {
+      let absolut(w) = if type(w) in (length, ratio, relative) {
+        let r = 0% + 0pt + w
+        r.ratio * flaeche + r.length.to-absolute()
+      } else { 0pt }
+      let fr(w) = if type(w) == fraction { w / 1fr } else { 0 }
+      let summe = sp.map(fr).sum()
+      let luft = if luecken.len() == 0 { 0pt } else {
+        range(n - 1).map(i => absolut(luecken.at(calc.min(i, luecken.len() - 1)))).sum()
+      }
+      let rest = calc.max(0pt, flaeche - sp.map(absolut).sum() - luft)
+      sp.map(w => if fr(w) > 0 { rest * fr(w) / summe } else { absolut(w) })
+    }
+    let (schmal, breit) = (breiten(eng), breiten(weit))
+    zellen.enumerate().any(((i, z)) => {
+      let j = calc.rem(i, n)
+      stuecke(if z.func() == grid.cell { z.body } else { z }).any(k => fest(k, schmal.at(j), breit.at(j)))
+    })
+  }
+  let starr(c) = {
+    if c.func() == grid and zelle-ragt(c) { return true }
+    if c.func() == table {
+      // Höher heißt: sie bräche öfter um. Und eine Tabelle, die von sich aus
+      // breiter wäre als die Fläche, stünde darin zumindest gedrängt.
+      return (measure(satz(c), width: eng).height > measure(satz(c), width: weit).height + 0.5pt
+        or measure(satz(c)).width > eng)
+    }
+    fest(c, eng, weit)
+  }
+  if stuecke(s.body).any(starr) { return geo }
+  let r = von-rechts()
+  geo + (
+    margin: m + if r { (right: m.right + spalte * k) } else { (left: m.left + spalte * k) },
+    titelspalte: true, ganz: geo,
+  )
+}
+
+/// Besteht ein Rumpf aus nichts als Fließtext? Für `lead`.
+///
+/// Was sich erst beim Setzen auflöst (`anim`, `gap`), zählt nicht dazu: Es wird
+/// im Browser für sich gesetzt.
+#let nur-text(c) = {
+  if type(c) != content { return type(c) == str }
+  let art = repr(c.func())
+  if art == "sequence" { c.children.all(nur-text) }
+  else if art == "styled" { nur-text(c.child) }
+  // `at` und kein Feldzugriff: `raw("x")` als Aufruf hat vor dem Setzen kein
+  // `block`, und der Bau bräche ab.
+  else if art in ("raw", "equation") { not c.at("block", default: false) }
+  else { art in ("text", "space", "parbreak", "linebreak", "strong", "emph",
+                 "smartquote", "link", "sub", "super", "symbol", "highlight",
+                 "underline", "h", "state-update", "counter-update", "metadata") }
+}
+
+/// Ist der Rumpf ein einzelner kurzer Satz und sonst nichts?
+///
+/// Gezählt wird, was offen dasteht: Text, Auszeichnung, Formeln in der Zeile.
+/// Zwei Absätze, eine Liste, ein Kasten oder etwas, das erst aufgedeckt wird,
+/// sind kein einzelner Satz. Nach Zeichen und nicht nach Höhe: so bleibt der
+/// Umbruch aus der Entscheidung heraus.
+#let kurzer-satz(body, hoechstens: 140) = {
+  // Die Zahl der Zeichen, oder `none` für etwas anderes als einen Satz.
+  let laenge(c) = {
+    let art = repr(c.func())
+    if art == "sequence" {
+      let n = 0
+      // Leerraum am Rand der Folie trennt keine Absätze.
+      let teile = c.children
+      let leer(x) = repr(x.func()) in ("space", "parbreak")
+      while teile.len() > 0 and leer(teile.first()) { teile = teile.slice(1) }
+      while teile.len() > 0 and leer(teile.last()) { teile = teile.slice(0, -1) }
+      for k in teile {
+        let m = laenge(k)
+        if m == none { return none }
+        n += m
+      }
+      return n
+    }
+    if art == "styled" { return laenge(c.child) }
+    if c.func() == text { return c.text.clusters().len() }
+    if c.func() in (strong, emph, underline, highlight, link) { return laenge(c.body) }
+    if art in ("space", "smartquote", "linebreak", "symbol") { return 1 }
+    if c.func() == math.equation { return if c.at("block", default: false) { none } else { 8 } }
+    if c.func() == raw { return if c.at("block", default: false) { none } else { c.text.len() } }
+    // Notizen für die Sprecheransicht zeichnen nichts.
+    if art in ("metadata", "state-update", "counter-update") { return 0 }
+    none
+  }
+  if type(body) != content { return false }
+  let n = laenge(body)
+  n != none and n > 0 and n <= hoechstens
+}
+
+/// Steht im Fluss des Rumpfs ein `v(1fr)`?
+#let fluss-fr(c) = {
+  if type(c) != content { return false }
+  let art = repr(c.func())
+  if art == "sequence" { c.children.any(fluss-fr) }
+  else if art == "styled" { fluss-fr(c.child) }
+  else { c.func() == v and type(c.amount) == fraction }
+}
+
+/// Der Rumpf einer Folie an seinem Platz: `short-body`, `lead`,
+/// `roomy` und `body-position`.
+///
+/// Steht in dem Kasten, den `slide-body` ihm gibt, `breite` breit und `raum`
+/// hoch. Ohne diese Schlüssel ist das hier genau `style(s.body)`, ohne
+/// Kontext und ohne Messung. `oben` sagt, dass ein Theme mit Titelspalte den
+/// Titel über den Inhalt gesetzt hat; dann bestimmt allein `band-height`, wo der
+/// Rumpf beginnt.
+#let rumpf-satz(s, style, t, k, breite, raum, oben: false) = {
+  let lage = t.at("body-position", default: 0%)
+  let vorspann = t.at("lead", default: none)
+  let weit = t.at("roomy", default: 100%)
+  // `short-body` zählt Zeichen und misst nicht; `lead` geht ihm vor.
+  let kurz = t.at("short-body", default: 100%)
+  let satz = if kurz != 100% and vorspann == none and kurzer-satz(s.body) {
+    style(text(size: 1em * (kurz / 100%), s.body))
+  } else { style(s.body) }
+
+  // Ein Anteil verteilt, was frei ist. Zuerst frei gemessen: ein Kasten darf
+  // umbrechen und stauchte sich sonst in den Platz, statt zu sagen, dass er
+  // nicht reicht. Dann im wirklichen Kasten: ein `1fr` darin füllt ihn, und
+  // nichts rückt. Der Abstand steht beim Messen mit davor, weil Typst zwischen
+  // ihm und dem ersten Block noch seinen eigenen legt.
+  let verteilt(satz) = {
+    let rumpf = v(1pt) + satz
+    let hoehe = raum.to-absolute()
+    if measure(rumpf, width: breite).height < hoehe {
+      let frei = hoehe - measure(rumpf, width: breite, height: raum).height + 1pt
+      if frei > 1.5pt { v(frei * lage) }
+      // Ein `v(1fr)` im Fluss nimmt den Platz selbst. Dann nur etwas Luft,
+      // damit die erste Zeile nicht am Kopf klebt.
+      else if fluss-fr(s.body) {
+        let rest = hoehe - measure(rumpf, width: breite).height
+        v(calc.min(rest * 0.2, 26pt * k))
+      }
+    }
+  }
+
+  if vorspann == none and weit == 100% and type(lage) == ratio {
+    // Ein `context` und kein `layout`: das wäre ein eigener Block mit
+    // Absatzabstand darunter, auch wenn gar nichts rückt.
+    return if lage > 0% { (context verteilt(satz)) + satz } else { satz }
+  }
+
+  context {
+    let hoehe = raum.to-absolute()
+    let hoch(c) = measure(c, width: breite).height
+    let satz = satz
+    // Ein, zwei Zeilen Text dürfen größer. Gemessen wird nur, wo das Theme es
+    // will und wo nur Text steht.
+    let gross = vorspann != none and nur-text(s.body) and {
+      let h = hoch(satz)
+      h > 0pt and h < 0.24 * hoehe
+    }
+    if gross { satz = style(vorspann(t, s.body)) }
+    else if (weit != 100% and platzierungen(s.body).len() == 0
+             and not undurchsichtig(s.body)) {
+      // `roomy`: wenig Inhalt, also größere Schrift. Gemessen wird mit ihr, der
+      // Rumpf kann dadurch nie über die Folie wachsen. Nicht, wo sich etwas
+      // aufdeckt oder sonst beim Setzen liest: die zusätzliche Messung kostete
+      // `examples/vortragen.typ` (drei Karten als `cue-layer`) die Konvergenz.
+      let groesser = { set text(size: weit * 1em); satz }
+      if hoch(groesser) < 0.62 * hoehe { satz = groesser }
+    }
+    if type(lage) == ratio {
+      return if lage > 0% { verteilt(satz) + satz } else { satz }
+    }
+
+    // Eine Länge: feste Luft unter dem Titel, solange sie da ist. Gefragt wird
+    // die Höhe ohne Kasten, ein `1fr` zählt darin null: so beginnt auch eine
+    // Folie mit `v(1fr)` auf der Zeile der anderen. Von dem, was frei ist,
+    // nimmt sie höchstens drei Fünftel, sonst säße ein Rumpf, der fast füllt,
+    // auf der Fußzeile.
+    //
+    // Ein `place`, das von der oberen Kante zählt, rückt neben Text im Fluss mit
+    // ihm, solange es dann noch auf die Folie passt. Steht nichts im Fluss oder
+    // zählt es von der Mitte, hat das Deck die Fläche selbst eingeteilt; dann
+    // rückt nichts.
+    let platz = platzierungen(s.body)
+    let leer = platz.len() > 0 and hoch(satz) < 1pt
+    let von-der-ecke = leer or platz.any(p => {
+      if p.ausrichtung != auto and p.ausrichtung.y == bottom { return false }
+      if p.ausrichtung != auto and p.ausrichtung.y == horizon { return true }
+      let dy = 0% + 0pt + p.dy
+      let unten = (dy.ratio * hoehe + dy.length.to-absolute()
+        + measure(style(p.body), width: breite).height)
+      unten + (lage * k).to-absolute() > hoehe
+    })
+    let ab = if oben or von-der-ecke { 0pt } else {
+      calc.max(0pt, calc.min((lage * k).to-absolute(), 0.6 * (hoehe - hoch(satz))))
+    }
+    // Ein Rumpf, der den niedrigeren Kasten nicht verträgt, behält seinen.
+    if ab > 0pt and measure(satz, width: breite, height: hoehe - ab).height > hoehe - ab + 0.5pt {
+      ab = 0pt
+    }
+    if ab == 0pt { return satz }
+    // Ein eigener Kasten, um die Luft niedriger: So füllt ein `1fr` oder
+    // `height: 100%` genau, was darunter bleibt, und ein `place(bottom, ..)`
+    // trifft weiter den Fuß.
+    v(ab)
+    block(..nackt, width: 100%, height: hoehe - ab, above: 0pt, below: 0pt, satz)
+  }
+}
+
 
 /// Um wie viel ein Titel über mehrere Zeilen höher baut als derselbe Titel in
 /// einer. Null bei einem einzeiligen, sodass sich an ihm nichts verschiebt.
@@ -338,11 +664,12 @@
 /// Braucht einen Kontext. `measure` nimmt dessen Stil und nicht den der Folie
 /// (`slide-body` setzt seine Schrift darin), also steht die Schrift hier dabei.
 #let titel-mehr(s, t, geo) = {
-  if leerer-titel(s.title) { return 0pt }
+  if leerer-titel(s.title) or "titelspalte" in geo { return 0pt }
   let k = geo.scale
   let m = margins(geo)
   let hoehe(b, einzeilig) = {
-    let titel = titel-satz(s, t, k)
+    let titel = titel-satz(s, t, k,
+      breite: if einzeilig { none } else { titel-breite(t, geo) })
     let satz = if type(t.header) == function { kopf-satz(t, titel, k, b) }
                else { block(width: b, titel) }
     if satz == none { return 0pt }
@@ -367,7 +694,8 @@
   let m = margins(geo)
   let titel = not leerer-titel(s.title)
   let randlos = s.at("bleed", default: none)
-  if not titel { return m.top }
+  // In der Titelspalte (`side`) steht der Titel neben dem Rumpf.
+  if not titel or "titelspalte" in geo { return m.top }
   let mehr = titel-mehr(s, t, geo)
   if t.header == "band" or type(t.header) == function { return t.band-height * k + mehr }
   let strich = if t.rule-size > 0pt {
@@ -394,13 +722,21 @@
   let bar = t.band-height * k + mehr
   let randlos = s.at("bleed", default: none)
   let lauf = if randlos == none { lauf-hoehe(t, k) } else { 0pt }
-  let titel-text = titel-satz(s, t, k)
+  // Die neuen Themes setzen den Titel in Tinte. Bittet ein Deck eines davon um
+  // das Band, stünde Tinte auf Tinte; dann nimmt der Titel, was darauf lesbar
+  // ist. Themes ohne `setup`, also auch `legacy`, bleiben, wie sie waren.
+  let t = if t.header == "band" and t.at("setup", default: none) != none {
+    t + (title-fill: lesbar(t.strong, t.title-fill, white, t.paper, t.ink))
+  } else { t }
+  let titel-text = titel-satz(s, t, k, breite: titel-breite(t, geo))
   if type(t.header) == function {
     // Der Kopf als ganzes Bild: das Theme setzt den fertig gestalteten Titel
     // selbst, auf die volle Folie. Wie tief der Rumpf beginnt, sagt
     // `band-height`, wie beim Band. `title-extra` ist die Mehrhöhe eines
     // Titels über mehrere Zeilen, für einen Kopf mit fester Höhe.
-    (t.header)(t, titel-text, geo, s + (title-extra: mehr))
+    // `side` sagt, ob der Titel in seiner Spalte steht (`seiten-lage`).
+    (t.header)(t, titel-text, geo.at("ganz", default: geo),
+               s + (title-extra: mehr, side: "titelspalte" in geo))
   } else if t.header == "band" {
     place(top + left, {
       set rect(fill: t.strong, stroke: none)
@@ -505,6 +841,7 @@
   }
   // Everything below is measured on the default canvas and scaled with it, so
   // a smaller or wider slide keeps its proportions.
+  let geo = seiten-lage(s, style, geo, t)
   let k = geo.scale
   let m = margins(geo)
   let inner = geo.width - m.left - m.right
@@ -520,7 +857,7 @@
   // swapped. A theme bringing its own title slide function draws none of
   // them, and nothing warns about that.
   if s.kind == "title" {
-    (t.title-slide)(t, s, geo)
+    mit-formelschrift(t, (t.title-slide)(t, s, geo))
   } else if s.kind == "section" {
     let title = if s.section-numbering == none { s.title } else {
       let prefix = if type(s.section-numbering) == function {
@@ -530,7 +867,7 @@
       }
       [#prefix #s.title]
     }
-    (t.section)(t, s + (title: title), geo)
+    mit-formelschrift(t, (t.section)(t, s + (title: title), geo))
     // Der Rückverweis auf das Verzeichnis.
     //
     // Das Wort kommt aus `doc-words` und folgt damit `text.lang`, wie der
@@ -612,10 +949,19 @@
             // rohen HTML wachsen um denselben Betrag, und der steckt
             // vollständig in Laufzeit, Stilblatt und der einen Zeile
             // `"pointer": true` des Zeigepunkts.
+            // `back-paper` spart die Fläche unter ihm aus einem Muster aus. Als
+            // `outset`: die Schrift bleibt, wo sie ohne es steht.
+            let papier = t.at("back-paper", default: none)
+            let unterlegt(c) = if papier == none { c } else {
+              box(fill: papier, outset: (x: 7pt * k, y: 6pt * k), c)
+            }
             am-ende(bottom, m, dy: -m.bottom,
               link(ziel.location(),
-                text(size: 11pt * k, fill: t.accent,
-                     [#koerper <ts-section-slide-back>])))
+                unterlegt(text(size: 11pt * k, fill: {
+                       let f = t.at("back-fill", default: none)
+                       if f == none { t.accent } else { f }
+                     },
+                     [#koerper <ts-section-slide-back>]))))
           }
         }
       }
@@ -706,7 +1052,8 @@
     //
     // Gesetzt wird sie nach dem Rumpf, siehe unten.
     let zier = if chrome and randlos == none {
-      place(top + left, dx: 0pt, dy: 0pt, slide-chrome(geo, t, laufzeile: titel))
+      place(top + left, dx: 0pt, dy: 0pt,
+            slide-chrome(geo.at("ganz", default: geo), t, laufzeile: titel))
     }
 
     // The room the deck's content gets, and the one measure the overflow
@@ -728,9 +1075,16 @@
     // zu lassen -- eine Rechnung, die über die Folie hinausgeht, käme als
     // Haufen überlappender Blöcke an statt als das, wohin die Ansicht
     // fahren soll.
+    //
+    // Auf einer Leinwand und auf einer Folie mit `bleed` bleibt der Rumpf, wie
+    // und wo er ist; sonst entscheidet `rumpf-satz`.
     am-anfang(top, m, dy: kopf + t.head-gap * k,
       block(width: inner, height: if rumpf-hoehe == auto { raum } else { rumpf-hoehe },
-            style(s.body)))
+            if rumpf-hoehe == auto and randlos == none {
+              rumpf-satz(s, style, t, k, inner, raum,
+                         oben: (t.at("side", default: none) != none and titel
+                                and "titelspalte" not in geo))
+            } else { style(s.body) }))
     // Über dem Rumpf, wie auf der Bühne: Eine gefüllte Schreibfläche bis an den
     // Fuß deckte die Seitenzahl sonst zu.
     zier
@@ -985,6 +1339,7 @@
     return none
   }
   {
+    let geo = seiten-lage(s, style, geo, t)
     let k = geo.scale
     // Alles in Punkten, bevor gerechnet wird. Ein Theme darf seine Maße in
     // `em` angeben -- `themes.lesson` tut es --, und zwei Längen mit `em`
@@ -1067,7 +1422,17 @@
     // `folie` reist mit: die Maße des Ausschnitts in Punkten. Das Einpassen
     // auf Papier teilt durch sie, und eine Division mit `em` darin ginge
     // ebensowenig auf wie der Vergleich oben.
-    lw + (rumpf-hoehe: hoch, folie: folie)
+    //
+    // `fuss` ist, was die Kopfschicht unten zudeckt (`foot-cover`), oder null.
+    // `knapp`: Der Inhalt reicht nur in den Streifen der Fußzeile und nicht
+    // über die Folie hinaus. Dann entscheidet die Laufzeit (`folgeFahrt`): Steht
+    // etwas Aufgedecktes in dem Streifen, schwenkt die Folie, und er wird
+    // zugedeckt. Sonst schwenkt sie nie, und die letzte Zeile wäre nirgends zu
+    // sehen; dann bleibt er offen.
+    let fuss = pt(t.foot-gap * k)
+    let deckt = t.at("foot-cover", default: false) and s.at("bleed", default: none) == none
+    lw + (rumpf-hoehe: hoch, folie: folie, kopf: kopf, fuss: if deckt { fuss } else { 0pt },
+          knapp: lw.height - folie.height <= fuss)
   }
 }
 
@@ -1134,6 +1499,14 @@
     let streifen = 11pt * k
     let f = calc.min(seite.width / lw.width, (seite.height - streifen) / lw.height)
     block(..nackt, width: seite.width, height: seite.height, {
+      // Das Papier der Folie auch neben der verkleinerten Leinwand. Die
+      // veralteten Themes lassen den Rand weiß, wie bis 0.6.0.
+      if t.at("paper-beside", default: true) {
+        place(top + left, {
+          set rect(fill: t.paper, stroke: none)
+          rect(width: 100%, height: 100%)
+        })
+      }
       place(top + center, dy: (seite.height - streifen - lw.height * f) / 2,
             scale(inhalt, x: f * 100%, y: f * 100%, reflow: false,
                   origin: top + center))
@@ -1180,19 +1553,40 @@
 /// ab -- eine Rechnung, die nach oben aus dem Bild fährt, verschwindet unter
 /// ihr statt durch den Titel hindurch.
 ///
-/// `none`, wenn die Folie keinen Titel trägt: Dann gibt es nichts anzuheften,
-/// und `present.typ` setzt die Schicht gar nicht erst.
-#let kopf-ebene(s, geo, t) = {
+/// `lw` ist das Maß aus `leinwand-mass`. Sagt es, dass der Fuß zugedeckt wird
+/// (`foot-cover`), hält die Laufzeit das Aufgedeckte darüber (`folgeFahrt`).
+///
+/// `none`, wenn die Folie keinen Titel trägt und kein Fuß zuzudecken ist: Dann
+/// gibt es nichts anzuheften, und `present.typ` setzt die Schicht gar nicht erst.
+#let kopf-ebene(s, geo, t, lw) = {
   let teile = kopf-teile(s, t, geo)
-  if teile == none { return none }
-  block(..nackt, width: geo.width, height: kopf-hoehe(s, t, geo), {
+  let randlos = s.at("bleed", default: none) != none
+  // Mit `foot-cover` reicht die Schicht über die ganze Folie und legt auch
+  // unter die Fußzeile Papier. Die Zier selbst liegt noch darüber.
+  let fuss = lw.fuss > 0pt
+  if teile == none and not fuss { return none }
+  let hoch = if teile == none { 0pt } else { kopf-hoehe(s, t, geo) }
+  block(..nackt, width: geo.width, height: if fuss { geo.height } else { hoch }, {
+    if fuss {
+      place(bottom + left, {
+        set rect(fill: t.paper, stroke: none)
+        // Ein wenig unter der Kante des Rumpfs: Unterlängen und Rahmen der
+        // letzten Zeile hängen über sie hinaus.
+        // Im Block, damit die Marke im SVG ankommt: die Laufzeit blendet ihn aus.
+        [#block(..nackt, width: 100%, height: lw.fuss - 6pt * geo.scale,
+          rect(width: 100%, height: 100%)) <typstage-foot-cover>]
+      })
+    }
     // Der Grund unter dem Kopf, damit nichts durch ihn hindurchfährt. Nicht
     // auf einer Folie mit `bleed`: Dort reicht das Bild bis an die Kante, und
     // ein Streifen in Papierfarbe läge mitten darin.
-    if s.at("bleed", default: none) == none {
+    if teile != none and not randlos {
       place(top + left, {
         set rect(fill: t.paper, stroke: none)
-        rect(width: 100%, height: 100%)
+        // Solche Themes setzen den Rumpf weit unter den Titel. Das Papier
+        // reicht fast bis zu ihm, sonst führe der Inhalt an die Titelschrift.
+        rect(width: 100%, height: hoch
+          + if t.at("foot-cover", default: false) { calc.max(0pt, t.head-gap - 8pt) * geo.scale } else { 0pt })
       })
     }
     teile
@@ -1218,6 +1612,10 @@
   set figure(numbering: nummern.figure) if nummern != none
   set math.equation(numbering: nummern.equation) if nummern != none
   set heading(numbering: nummern.heading) if nummern != none
+  // Die Listenzeichen vom Ort des Elements: In einem gefärbten Kasten tragen
+  // sie seine Farbe, und den Kasten kennt das einzeln gesetzte Stück nicht.
+  let zeichen = s.style.at("list-marker", default: none)
+  set list(marker: zeichen) if zeichen != none
   // Die Blockregel vom Ort des Elements (siehe `block` im Stil, den `track`
   // mitgibt).
   set block(..s.style.at("block", default: (:)))

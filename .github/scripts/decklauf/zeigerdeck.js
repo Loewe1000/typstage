@@ -40,7 +40,7 @@ document.getElementById("knopf").addEventListener("click", function () {
 </script>
 ` + BT + ".text";
 
-const kopf = (raum) => `#import "@preview/typstage:0.6.0": *
+const kopf = (raum) => `#import "@preview/typstage:0.7.0": *
 #let rahmen = ${RAHMEN}
 #show: presentation.with(theme: themes.lesson, title: [Zeiger]${raum})
 
@@ -76,11 +76,10 @@ const GESTELLT = kopf(", room: (pointer: (color: rgb(\"#00c853\"), size: 4%))");
 // Handbuechern und im Kommentar der Laufzeit.
 //
 // `themes.default` und nicht das Probedeck-Thema: die helle Folie, die die
-// Handbuecher meinen, ist das Vorgabepapier `#fafafa`. Gemessen liest der
-// dunkle Ring darauf 10,90 und auf reinem Weiss (`themes.lesson`,
-// `themes.plain`) 11,20 -- zwei verschiedene Sachen, zwei Zahlen, und die
-// Probe misst die, die in der Doku steht.
-const grundDeck = (thema) => `#import "@preview/typstage:0.6.0": *
+// Handbuecher meinen, ist das Vorgabepapier, seit 0.7.0 reines Weiss. Gemessen
+// liest der dunkle Ring darauf 11,20 -- auf dem `#fafafa` der Vorgabe bis
+// 0.6.0 waren es 10,90, und im CHANGELOG steht unter 0.1.2 weiter jene Zahl.
+const grundDeck = (thema) => `#import "@preview/typstage:0.7.0": *
 #show: presentation.with(theme: themes.${thema}, title: [Zeiger auf ${thema}])
 
 == Textfolie
@@ -93,10 +92,10 @@ const NACHT = grundDeck("night");
 // zwei Proben, damit Chrome und Firefox gegen dieselbe Zahl messen -- und
 // damit es EINE Stelle gibt, die man mit der Doku vergleicht.
 const RINGE = [
-  { deck: "hell", thema: "default", grund: "#fafafa", welcher: "dunkel",
-    soll: 10.90, wort: "auf heller Folie tr\u00e4gt der dunkle Ring" },
-  { deck: "nacht", thema: "night", grund: "#0f1319", welcher: "hell",
-    soll: 15.45, wort: "auf `themes.night` tr\u00e4gt der helle Ring" }
+  { deck: "hell", thema: "default", grund: "#ffffff", welcher: "dunkel",
+    soll: 11.20, wort: "auf heller Folie tr\u00e4gt der dunkle Ring" },
+  { deck: "nacht", thema: "night", grund: "#14171c", welcher: "hell",
+    soll: 14.94, wort: "auf `themes.night` tr\u00e4gt der helle Ring" }
 ];
 
 // Ein Rahmen, der sich als spiegelnd meldet -- das tut das GeoGebra-Applet
@@ -122,7 +121,7 @@ parent.postMessage({ typstage: 1, ready: 1, spiegel: "s1" }, "*");
 </script>
 ` + BT + ".text";
 
-const SPIEGEL = `#import "@preview/typstage:0.6.0": *
+const SPIEGEL = `#import "@preview/typstage:0.7.0": *
 #let rahmen = ${SPIEGELRAHMEN}
 #show: presentation.with(theme: themes.lesson, title: [Zeiger und Spiegel])
 
@@ -425,7 +424,7 @@ function paketpfad(wurzel) {
   aufraeumenAnmelden(paket);
   for (const raum of ["schule", "preview"]) {
     fs.mkdirSync(path.join(paket, raum, "typstage"), { recursive: true });
-    fs.symlinkSync(wurzel, path.join(paket, raum, "typstage", "0.6.0"));
+    fs.symlinkSync(wurzel, path.join(paket, raum, "typstage", "0.7.0"));
   }
   return paket;
 }

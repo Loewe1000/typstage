@@ -9,7 +9,7 @@
 #import "palettes.typ": contrast
 #import "surface.typ": (flaechen-eintragen, flaechen-hier, flaechen-marke,
                         flaechen-name, luecken-nr, striche-in)
-#import "themes.typ": theme-state
+#import "zustand.typ": theme-state
 
 /// Steht im Handzettel der Lehrkraft jede Lösung in ihrer Lücke? Nur dort: Ein
 /// PDF ohne Ergänzungen ist sonst ein leeres Arbeitsblatt.

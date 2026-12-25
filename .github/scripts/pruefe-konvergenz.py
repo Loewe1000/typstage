@@ -23,7 +23,7 @@ import os, re, shutil, subprocess, sys, tempfile
 
 WURZEL = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-RUMPF = """#import "@preview/typstage:0.6.0": *
+RUMPF = """#import "@preview/typstage:0.7.0": *
 #show: presentation.with(title: [Konvergenz])
 
 == Folie
@@ -71,7 +71,7 @@ FAELLE = {
 # und die Prüfung am Deckende meldete "would get a point 10". Ebenso ein
 # einziger Punkt mit `nr: 1` in einem `anim`, auch ohne Folie danach: die
 # Kopie legte die 1 ein zweites Mal ab, "gives a digit to two points".
-WIRT = """#import "@preview/typstage:0.6.0": *
+WIRT = """#import "@preview/typstage:0.7.0": *
 #show: presentation.with(title: [Konvergenz])
 
 == Folie
@@ -94,7 +94,7 @@ WIRTE = {
 # diese Probe zählte elf Meldungen bei der Kachel und neun beim `anim`, und
 # die zweite Folie legte R und T im Browser beide auf Schritt 6. Mit einem
 # eigenen Namen war es still, und mit einer bloßen Textfolie dahinter auch.
-FOLGE = """#import "@preview/typstage:0.6.0": *
+FOLGE = """#import "@preview/typstage:0.7.0": *
 #show: presentation.with(title: [Konvergenz])
 
 == Folie
@@ -116,7 +116,7 @@ FOLGEN = {
 OFFEN = {}
 
 # `camera` zielt auf ein `pin` und braucht deshalb einen eigenen Rumpf.
-KAMERA = """#import "@preview/typstage:0.6.0": *
+KAMERA = """#import "@preview/typstage:0.7.0": *
 #show: presentation.with(title: [Konvergenz])
 
 == Folie
@@ -132,7 +132,7 @@ KAMERA = """#import "@preview/typstage:0.6.0": *
 # zurückgestellt. Auf den alten Wert gestellt hing jede Folie an der davor, und
 # ab der vierten reichten fünf Läufe nicht. Und `tour`, das von seinen fünf
 # keinen übrig hat, mit einem `context` in der Notiz, wie ihn jede Zeichnung hat.
-ZAEHLER = """#import "@preview/typstage:0.6.0": *
+ZAEHLER = """#import "@preview/typstage:0.7.0": *
 #let auf = { counter("a").step(); context counter("a").display() }
 #show: presentation.with(title: [Konvergenz])
 #for i in range(12) [
@@ -146,7 +146,7 @@ ZAEHLER = """#import "@preview/typstage:0.6.0": *
 # Eine Notiz zu Schritt 3 neben einer Lücke, und irgendwo `#invert`: Die Prüfung der
 # Schrittzahl schlägt im ersten Lauf an. Als sie im `context` der Folie stand, fehlte dort
 # die ganze Folie, und fünf Läufe reichten nicht.
-NOTIZ = """#import "@preview/typstage:0.6.0": *
+NOTIZ = """#import "@preview/typstage:0.7.0": *
 #show: presentation.with(title: [Konvergenz])
 
 == Folie
@@ -168,7 +168,7 @@ def tour():
 # Lücke diese Nummer im Browser selbst las, lief ein `#pause` mit Tabelle nicht
 # mehr zusammen, und `tour` erst recht nicht. Gelesen wird sie nur auf Papier,
 # deshalb hier alle drei Ausgaben.
-LUECKEN = """#import "@preview/typstage:0.6.0": *
+LUECKEN = """#import "@preview/typstage:0.7.0": *
 #show: presentation.with(title: [Konvergenz],
   pages: sys.inputs.at("seiten", default: "slide"))
 
@@ -213,7 +213,7 @@ Text
 
 def buendel(name, rumpf, ordner, paketpfad):
     """Meldungen des Bündels, und ob seine HTML die allein gebaute ist."""
-    kopf = '#import "@preview/typstage:0.6.0": *\n#show: %s\n\n== Eins\nA #pause B\n'
+    kopf = '#import "@preview/typstage:0.7.0": *\n#show: %s\n\n== Eins\nA #pause B\n'
     ort = os.path.join(ordner, "buendel")
     os.makedirs(ort, exist_ok=True)
     html = []
@@ -272,7 +272,7 @@ def main():
         for raum in ("schule", "preview"):
             ziel = os.path.join(paket, raum, "typstage")
             os.makedirs(ziel, exist_ok=True)
-            os.symlink(WURZEL, os.path.join(ziel, "0.6.0"))
+            os.symlink(WURZEL, os.path.join(ziel, "0.7.0"))
         for f in ("examples", "assets"):  # `tour` holt sich Bilder aus beiden
             shutil.copytree(os.path.join(WURZEL, f), os.path.join(tmp, f))
         klagen = []

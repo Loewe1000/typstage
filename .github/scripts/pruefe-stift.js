@@ -9,7 +9,7 @@
 const { weiche, urteil, schlaf } = require("./decklauf/weiche.js");
 const arg = (n, sonst) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : sonst; };
 
-const deck = (kopf) => `#import "@preview/typstage:0.6.0": *
+const deck = (kopf) => `#import "@preview/typstage:0.7.0": *
 #set text(lang: "de")
 #show: presentation.with(title: [Stift], ${kopf})
 

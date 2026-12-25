@@ -14,12 +14,12 @@
 // darüber, und beide überlappen die Bahn des Fluges. Ohne diese Überlappung
 // prüfte der Lauf nichts.
 
-#import "@preview/typstage:0.6.0": *
+#import "@preview/typstage:0.7.0": *
 
 #presentation(
   title: [Flugdeck],
   author: [typstage #runtime-version],
-  theme: themes.plain,
+  theme: themes.legacy.plain,
   margin: 0pt,
   // Ein Kreuzblenden, damit die abtretende Folie den Blick auf die neue nicht
   // durch eine Bewegung ersetzt: geprüft wird die Höhe, nicht der Übergang.

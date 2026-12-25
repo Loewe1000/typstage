@@ -4,6 +4,62 @@ All notable changes to this package are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the numbering
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.0] — unreleased
+
+### When you upgrade
+
+- The bundled themes look different. `themes.legacy.<name>`, or
+  `theme: "legacy.<name>"`, holds all fourteen as they looked up to 0.6.0. They
+  are deprecated.
+- `themes.plain` is no longer one of the current themes; it is
+  `themes.legacy.plain` now. `themes.plain` and `theme: "plain"` stop the build;
+  write `themes.legacy.plain`, or `themes.default` with `palette: palettes.mono`.
+  `themes.stage` is new; `examples/theme-stage.typ` is a talk set in it.
+- The body of `themes.default` is set at 22 pt instead of 20, that of `themes.night`
+  at 27 pt. A slide that was full can overflow; build once with `overflow: "error"`.
+- `strong` of a theme is a colour for areas. Under `themes.night` it cannot be read
+  as text; take `accent`.
+- `box` does nothing under the bundled themes, which draw their boxes themselves.
+- A theme of your own built as `themes.default + (..)` inherits its `body-position` too:
+  a short body starts up to 48 pt lower. `body-position: 0pt` keeps it at the top.
+- `callout(title: [Achtung])` looks like `callout(kind: "warning")` now: a title that
+  begins with a word such as Merke, Beispiel, Achtung, Tipp, Example, Caution or Hint
+  gives the box the colour and the symbol of that kind. `kind: "memo"` keeps it in the accent.
+
+### Added
+
+- `theme()` takes `setup`, `card`, `callout`, `body-position`, `lead`, `short-body`, `roomy`,
+  `title-size-long`, `title-inset`, `side`, `back-fill`, `back-paper`, `foot-cover`,
+  `setup-notes`, `derive-inverted` and `margin`.
+- `callout(kind: ..)` names what a box means, fifteen kinds with a colour, a symbol and
+  a caption in the language of the deck. Beside a red or orange subject colour the
+  warnings turn yellow, except in `editorial` and `skizze`.
+- `#title-above` sets the title above the body in a theme with a title column.
+
+### Changed
+
+- `side-by-side(equal: auto, align: auto)`, `stagger(spacing: auto)` and
+  `cue(spacing: auto)`: under a theme that draws its own boxes or lists, boxes
+  come out equally tall and items keep the theme's spacing. Under the legacy
+  themes nothing changes.
+- `tiles` of nothing but `card` and `callout` come out equally tall in each row, under
+  a theme that draws its own boxes.
+- `math-font` of a theme reaches formulas in the titles as well, not only in the body.
+  The legacy themes keep to the body.
+- `default`, `lesson`, `editorial`, `stage` and `labor` set code without ligatures: `==`
+  and `=>` are two characters, as you type them.
+
+### Fixed
+
+- `set list(marker: ..)` on a slide or inside a box reaches a list in `anim`, `stagger` and the
+  like in the browser too, not only in the PDF.
+- A slide that is shrunk onto its PDF page because it runs over keeps the paper colour of
+  the theme beside it. The legacy themes keep the white margin.
+- `textbox` and the live charts take the weight of the text around them into the browser.
+- `textbox`, `model` and media take a font given as `(name: .., covers: ..)` into the
+  browser by its name, and on paper by the same one.
+- `date: [12. January 2027]` on the title slide stays on the line of the author.
+
 ## [0.6.0] — 2026-12-25
 
 ### In short

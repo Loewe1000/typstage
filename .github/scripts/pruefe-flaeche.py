@@ -549,7 +549,7 @@ print("P12 — eine Lücke bleibt in ihrer Spalte")
 P12 = deck("spalte", """== S
 #side-by-side[Links #gap("a", color: rgb("#0000ff"))[eine ziemlich lange Antwort, die hier nicht passt] weiter][#rect(width: 100%, fill: rgb("#ff0000"))[Daneben]]
 == T
-#table(columns: (3cm, 3cm), [A], gap("b", color: rgb("#0000ff"))[Die Beschleunigung ist konstant],
+#table(columns: (3.6cm, 3.6cm), [A], gap("b", color: rgb("#0000ff"))[Die Beschleunigung ist konstant],
   [B], table.cell(fill: rgb("#ff0000"), gap("c", color: white)[x]))
 """)
 b = bilder(pdf("p12", P12, erg=dokument(luecken={"a": {"auf": True}, "b": {"auf": True}})), 144)

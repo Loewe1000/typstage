@@ -14,7 +14,7 @@ const arg = (n) => { const i = process.argv.indexOf(n); return i > 0 ? process.a
 const WURZEL = path.resolve(__dirname, "..", "..");
 
 // Jede Farbe kommt genau einmal vor. Vor den fünf Folien steht die Titelfolie.
-const DECK = `#import "@preview/typstage:0.6.0": *
+const DECK = `#import "@preview/typstage:0.7.0": *
 #show: presentation.with(title: [Steigung])
 #let feld(f, w: 120pt) = rect(width: w, height: 60pt, fill: rgb(f), stroke: none)
 
@@ -40,7 +40,7 @@ Text
 `;
 // Die Leinwand eines Modells ist auf das Fenster gerechnet und rosa; auf dem
 // Blatt soll das Standbild darunter stehen, und das ist grün.
-const MODELL = `#import "@preview/typstage:0.6.0": *
+const MODELL = `#import "@preview/typstage:0.7.0": *
 #show: presentation.with(title: [Modell])
 == Eins
 #model("m", shape((-2, -2), (2, -2), (2, 2), (-2, 2), paint: (
@@ -64,7 +64,7 @@ const gleich = (was, ist, soll) => {
   try {
     const pkg = path.join(tmp, "pkg", "preview", "typstage");
     fs.mkdirSync(pkg, { recursive: true });
-    fs.symlinkSync(WURZEL, path.join(pkg, "0.6.0"));
+    fs.symlinkSync(WURZEL, path.join(pkg, "0.7.0"));
     for (const [n, q] of [["deck", DECK], ["modell", MODELL]]) {
       fs.writeFileSync(path.join(tmp, n + ".typ"), q);
       execFileSync("typst", ["compile", "--format", "html", "--features", "html", "--package-path", path.join(tmp, "pkg"),

@@ -88,9 +88,9 @@ const LESEN = `async function lesen(b64, x, y, w, h) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "typstage-papiertext-"));
   const paket = path.join(tmp, "pkg", "preview", "typstage");
   fs.mkdirSync(paket, { recursive: true });
-  fs.symlinkSync(WURZEL, path.join(paket, "0.6.0"), "dir");
+  fs.symlinkSync(WURZEL, path.join(paket, "0.7.0"), "dir");
   const typst = (...a) => execFileSync("typst", a, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
-  const feld = (name, vorgabe, dazu) => `#import "@preview/typstage:0.6.0": *
+  const feld = (name, vorgabe, dazu) => `#import "@preview/typstage:0.7.0": *
 #set text(lang: "de")
 #show: presentation.with(theme: sys.inputs.th, title: [T])
 == Probe
@@ -166,7 +166,7 @@ const LESEN = `async function lesen(b64, x, y, w, h) {
 
   const leer = { v: 1, art: "typstage-klasse" };
   fs.writeFileSync(path.join(tmp, "namen.typ"),
-    '#import "@preview/typstage:0.6.0": themes\n#metadata(themes.keys()) <namen>');
+    '#import "@preview/typstage:0.7.0": themes\n#metadata(themes.keys().filter(n => n != "legacy")) <namen>');
   const themes = JSON.parse(typst("query", "--package-path", path.join(tmp, "pkg"),
     path.join(tmp, "namen.typ"), "<namen>", "--field", "value", "--one"));
   console.log("1 — je Theme");
@@ -183,16 +183,16 @@ const LESEN = `async function lesen(b64, x, y, w, h) {
   }
   soll(sicher.length > 0, "eine gemeinsame Schrift gefunden: " + sicher.join(", "));
   if (sicher.length) {
-    soll(await vergleiche("gemeinsame Schrift", "plain",
+    soll(await vergleiche("gemeinsame Schrift", "legacy.plain",
       feld("a", TEXT, `font: "${sicher[0]}", `), leer), "die gemeinsame Schrift wurde gemessen");
     console.log("3 — geschrieben, größer, zweite Schrift");
     const stand = { t: KURZ, z: 2, f: 1 };
     const zweite = sicher[sicher.length > 1 ? 1 : 0];
-    soll(await vergleiche("geschrieben", "plain",
+    soll(await vergleiche("geschrieben", "legacy.plain",
       feld("b", "Vorgabe", `font: "${sicher[0]}", alt-font: "${zweite}", `),
       { ...leer, texte: { b: stand } }, { name: "b", stand }), "der geschriebene Text wurde gemessen");
     console.log("4 — lange Wörter und Nummern");
-    for (const n in LANG) await vergleiche(n, "plain", feld("a", LANG[n], `font: "${sicher[0]}", `), leer);
+    for (const n in LANG) await vergleiche(n, "legacy.plain", feld("a", LANG[n], `font: "${sicher[0]}", `), leer);
   }
 
   await c.ende();

@@ -40,7 +40,7 @@ const CHROME = arg("--browser",
   require("./decklauf/cdp.js").chromePfad());
 const LAUT = process.argv.indexOf("--laut") > 0;
 
-const KOPF = `#import "@preview/typstage:0.6.0": *\n`;
+const KOPF = `#import "@preview/typstage:0.7.0": *\n`;
 
 // Eine Formel aus genau `n` Zeichen: `n` einzelne Buchstaben. Gezählt wird,
 // was die Laufzeit zählt -- ein `<use>` je Zeichen --, und ein Buchstabe ist
@@ -54,10 +54,13 @@ function kette(n, umgedreht) {
   return g.join(" ");
 }
 
+// `legacy.default` mit Absicht: Computer Modern hebt ein Hochzeichen im Nenner
+// so hoch wie im Zähler. Fira Math setzt es dort tiefer (24pt: 0,9pt), und das
+// `n` geht im neuen `default` zu Recht einen um 1,9 px anderen Weg.
 const DECKS = {
   // Die Meldung aus #18, auf das Nötige gekürzt: dieselbe Summe, einmal
   // vorn und einmal als Nenner.
-  gruppe: KOPF + `#show: presentation.with(title: [Gruppe])
+  gruppe: KOPF + `#show: presentation.with(theme: themes.legacy.default, title: [Gruppe])
 
 == Vorn
 #morph(<m>)[$ x = #pin(<s>, $sum_(i=1)^n$) a_i $]
@@ -66,7 +69,7 @@ const DECKS = {
 #morph(<m>)[$ x = a_i / #pin(<s>, $sum_(i=1)^n$) $]
 `,
   // Über der Grenze, mit Namen und ohne.
-  lang: KOPF + `#show: presentation.with(title: [Lang])
+  lang: KOPF + `#show: presentation.with(theme: themes.legacy.default, title: [Lang])
 
 == Mit Namen
 #morph(<m>)[$ #pin(<s>, $sum_(i=1)^n$) + ${kette(130)} $]
@@ -81,7 +84,7 @@ const DECKS = {
 #morph(<o>)[$ ${kette(130, true)} + sum_(i=1)^n $]
 `,
   // Dasselbe Deck mit eigener Grenze.
-  weit: KOPF + `#show: presentation.with(title: [Weit], morph: (glyph-limit: 400))
+  weit: KOPF + `#show: presentation.with(theme: themes.legacy.default, title: [Weit], morph: (glyph-limit: 400))
 
 == Mit Namen
 #morph(<m>)[$ #pin(<s>, $sum_(i=1)^n$) + ${kette(130)} $]
@@ -90,7 +93,7 @@ const DECKS = {
 #morph(<m>)[$ ${kette(130, true)} + #pin(<s>, $sum_(i=1)^n$) $]
 `,
   // Die Vorgabe selbst: knapp darunter und knapp darüber, ohne Namen.
-  rand: KOPF + `#show: presentation.with(title: [Rand])
+  rand: KOPF + `#show: presentation.with(theme: themes.legacy.default, title: [Rand])
 
 == Knapp darunter
 #morph(<u>)[$ ${kette(119)} $]
@@ -144,7 +147,7 @@ const LAGE = `JSON.stringify((function () {
   for (const raum of ["preview", "schule"]) {
     const ziel = path.join(paket, raum, "typstage");
     fs.mkdirSync(ziel, { recursive: true });
-    fs.symlinkSync(WURZEL, path.join(ziel, "0.6.0"));
+    fs.symlinkSync(WURZEL, path.join(ziel, "0.7.0"));
   }
   const weg = {};
   try {

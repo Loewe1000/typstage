@@ -21,7 +21,7 @@ und oranger Linie, lange nachdem daraus rot auf blauer Linie geworden war.
 import os, re, shutil, subprocess, sys, tempfile
 
 WURZEL = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-NAMEN = ("default", "lesson", "night", "plain", "editorial",
+NAMEN = ("default", "lesson", "night", "editorial", "stage",
          "klar", "atlas", "skizze", "labor", "kontur", "leiste", "riso",
          "bauhaus", "siegel")
 
@@ -36,7 +36,7 @@ def paketpfad_bauen():
     wäre nicht darauf zu sehen.
     """
     pfad = tempfile.mkdtemp(prefix="typstage-themenbild-")
-    version = "0.6.0"
+    version = "0.7.0"
     with open(os.path.join(WURZEL, "typst.toml"), encoding="utf-8") as f:
         m = re.search(r'^version\s*=\s*"([^"]+)"', f.read(), re.M)
         if m:

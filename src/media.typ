@@ -1,7 +1,7 @@
 // Video, embedded documents and Typst-drawn animation, plus what takes their
 // place on paper.
 
-#import "internal.typ": (track, fit-verbot, ist-html, name-of, nackt,
+#import "internal.typ": (track, ganze-schriften, fit-verbot, ist-html, name-of, nackt,
                          slide-counter)
 #import "config.typ": doc-word
 
@@ -166,10 +166,7 @@
   )
   if zoom {
     let farbe = if type(text.fill) == color { text.fill.to-hex() } else { "inherit" }
-    // `text.font` is sometimes a string, sometimes a list, and an entry of the
-    // list sometimes a dictionary `(name: .., covers: ..)`: all three occur.
-    let familien = (if type(text.font) == array { text.font } else { (text.font,) })
-      .map(f => if type(f) == dictionary { f.name } else { f })
+    let familien = ganze-schriften(text.font)
     let stapel = familien.map(f => "\"" + f + "\"") + ("system-ui", "sans-serif")
     regeln.push("body{font-family:" + stapel.join(",")
                 + ";font-size:" + str(calc.round(text.size.pt(), digits: 2)) + "px"

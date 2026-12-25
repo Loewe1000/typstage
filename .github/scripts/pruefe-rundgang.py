@@ -21,7 +21,7 @@ Namen, was als Vorführung zählt.
   MARKE   `#pause` und `#invert` tragen keine Klammern.
   WERT    Farben, Maße, Wörterbücher. Sie werden in einem Ausdruck gebraucht,
           nicht aufgerufen -- `swatch(dark, …)`, `themes.plain`, `#runtime-version`.
-  ZITAT   was dieses Deck nicht aufrufen *kann*, jeder Name mit Grund: vier
+  ZITAT   was dieses Deck nicht aufrufen *kann*, jeder Name mit Grund: fünf
           Namen und die elf der Desmos-Seite.
 
 Seit 0.1.2 hängt ein Gutteil dessen, was neu ist, an keinem Namen in
@@ -92,6 +92,9 @@ ZITAT = {
     "section": "Überschriftennotation: = ist dieser Aufruf",
     "title-slide": "die Titelfolie entsteht aus presentation(title: …); die "
                    "Aufrufform steht im Listing daneben",
+    "title-above": "wirkt nur in themes.editorial, wo der Titel in der Spalte "
+                   "links steht; der Rundgang läuft in themes.default und "
+                   "könnte die Marke setzen, aber nichts daran zeigen",
     "desmos": DESMOS_GRUND,
     "demo-key": DESMOS_GRUND,
     "dsm-animate": DESMOS_GRUND,

@@ -1518,6 +1518,34 @@
   false
 }
 
+/// Dieselbe Suche für eine andere Marke (`title-above`).
+#let hat-marke(body, name) = {
+  if type(body) != content { return false }
+  if body.func() == metadata { return body.value == name }
+  if body.has("children") { return body.children.any(c => hat-marke(c, name)) }
+  if body.has("child") { return hat-marke(body.child, name) }
+  if body.has("body") { return hat-marke(body.body, name) }
+  false
+}
+
+/// Nummer und Muster je Punkt, wie Typst selbst zählt: `5.` setzt die Zahl,
+/// ein `+` zählt weiter. Nur im Kontext, wegen `set enum(..)`.
+#let listennummern(rumpf, punkte) = {
+  let art = rumpf.at("numbering", default: enum.numbering)
+  let start = rumpf.at("start", default: enum.start)
+  // `reversed` zählt abwärts, ohne Startwert von der Anzahl der Punkte an.
+  let schritt = if rumpf.at("reversed", default: enum.reversed) { -1 } else { 1 }
+  let nr = if start != auto { start - schritt }
+           else if schritt == -1 { punkte.len() + 1 } else { 0 }
+  let out = ()
+  for p in punkte {
+    let eigene = if p.func() == enum.item { p.at("number", default: auto) } else { auto }
+    nr = if eigene == auto or eigene == none { nr + schritt } else { eigene }
+    out.push((nr: nr, art: art))
+  }
+  out
+}
+
 /// Der Inhalt einer `bleed`-Marke: `box` > Folge > erstes Kind `metadata`.
 #let bleed-inhalt(c) = c.body.children.first().value
 
@@ -1582,6 +1610,19 @@
   }
   if art == "styled" and c.has("child") { return platzierungen(c.child) }
   ()
+}
+
+/// Die Namen aus `text.font`, für den Browser.
+///
+/// Ein Eintrag mit `covers` steht in Typst nur für einen Teil der Zeichen, bei
+/// `bauhaus` für die Ziffern. Im Stilblatt gibt es das so nicht, dort setzte
+/// die erste Schrift alles; solche Einträge bleiben darum weg, solange eine
+/// andere da ist. `"latin-in-cjk"` bleibt stehen: das ist die Schrift für alles
+/// Lateinische, also die, in der der Text steht.
+#let ganze-schriften(f) = {
+  let alle = if type(f) == array { f } else { (f,) }
+  let ganze = alle.filter(e => type(e) != dictionary or type(e.at("covers", default: none)) != regex)
+  (if ganze.len() > 0 { ganze } else { alle }).map(e => if type(e) == dictionary { e.name } else { e })
 }
 
 /// Zieht die `bleed`-Marken aus der obersten Ebene eines Folienrumpfs.
@@ -2933,6 +2974,7 @@
         // Rahmen eines eigenen Blocks in `anim` im Browser 30 px zu klein und
         // sein Text 16 px nach links oben verschoben, in `alternatives` 150 px.
         block: deck-block,
+        list-marker: list.marker,
       )
       // Only what *wants* to fill gets the full space. Everything else
       // stays as wide as its content, or a tracked element in an `auto`

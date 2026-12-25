@@ -7,9 +7,12 @@
 #import "notes.typ": (audience, audience-pruefen, bruecken-auftraege, folien-schritte, mit-privatem,
                      schritte-pruefen, solution-state, vorlagen)
 #import "theme.typ": (auf-leinwand, fortschritt-stil, handout-body, kopf-ebene,
-                     leinwand-mass, slide-body, mit-leinwand, slide-chrome)
-#import "themes.typ": font-args, mit-palette, theme-state
-#import "looks.typ": class-accent, themes
+                     leinwand-mass, slide-body, mit-leinwand, seiten-lage,
+                     slide-chrome)
+#import "themes.typ": font-args, mit-palette
+#import "zustand.typ": theme-state
+#import "callouts.typ": raster-regeln
+#import "looks.typ": class-accent, theme-nach-name, themes
 #import "palettes.typ": palette-pruefen
 #import "render.typ": *
 #import "elements.typ": anim, pause
@@ -560,8 +563,9 @@
 ///
 /// `theme:` determines the whole look: colors, typeface, title bar,
 /// footer, progress, title and section slide. Bundled are `themes.default`
-/// (the default), `themes.lesson`, `themes.night`, `themes.plain` and
-/// `themes.editorial`; each of them can be varied with
+/// (the default), `themes.lesson`, `themes.night`, `themes.editorial` and
+/// `themes.stage`, nine more for the classroom, and under `themes.legacy` the
+/// fourteen as they looked up to 0.6.0, which are deprecated; each of them can be varied with
 /// `themes.night + (accent: blue)`. The `style` hook stays untouched by this
 /// and sits further *inside*: whatever is set there overrides the theme.
 ///
@@ -862,13 +866,14 @@
   // `theme: "labor"` liest sich wie `arbeitsblatt(theme: "labor")` und war
   // ohnehin der häufigste Anfängerfehler.
   if type(theme) == str {
-    assert(theme in themes, message: "typstage: there is no theme \"" + theme
-      + "\". The bundled ones are " + themes.keys().map(n => "\"" + n + "\"").join(", ") + ".")
-    theme = themes.at(theme)
+    theme = theme-nach-name(theme)
   }
-  assert(type(theme) == dictionary, message:
-    "typstage: theme takes a theme or its name, not " + str(type(theme)) + ". The bundled "
-    + "ones live in `themes`: " + themes.keys().join(", ") + ".")
+  assert(type(theme) == dictionary and "paper" in theme, message:
+    "typstage: theme takes a theme or its name, not "
+    + (if type(theme) == dictionary { "a dictionary without its colors" } else { str(type(theme)) })
+    + ". The bundled ones live in `themes`: "
+    + themes.keys().filter(n => n != "legacy").join(", ")
+    + "; the deprecated ones in `themes.legacy`.")
   assert(accent == auto or type(accent) == color, message:
     "typstage: accent is auto or a colour, not " + repr(accent))
   // Das Kürzel geht ins Theme, damit Titelfolie und Leiste es zeichnen können,
@@ -888,6 +893,14 @@
   let style = if formelschrift == none { style } else {
     let innen = style
     it => { show math.equation: set text(font: formelschrift); innen(it) }
+  }
+  // Die Regeln des Themes für den Rumpf, auf demselben Weg und aus demselben
+  // Grund. Das Theme kommt aus dem Zustand und nicht aus `theme`: erst dort
+  // liegen Palette und Umkehrung dieser Folie darauf.
+  let einrichten = theme.at("setup", default: none)
+  let style = if einrichten == none { style } else {
+    let innen = style
+    it => context raster-regeln(einrichten(theme-state.get(), innen(it)))
   }
   // Was die Sprecheransicht zeigen soll. Ein Deck, das keine Klassenuhr
   // braucht, soll ihre Kachel nicht sehen -- sie nimmt Platz, der der Notiz
@@ -1136,7 +1149,8 @@
   set footnote.entry(separator: none, clearance: 0pt, gap: 0pt, indent: 0pt)
   show footnote.entry: none
 
-  let geo = canvas(width: width, height: height, margin: margin)
+  let geo = canvas(width: width, height: height, margin: margin,
+                   eigen: theme.at("margin", default: none))
   let given = slides.pos()
   // A single piece of content means: this is the body of a show rule, and that
   // gets split at its headings.
@@ -1466,7 +1480,17 @@
     facts.push((
       nr: i + 1,
       schluessel: schluessel.at(i),
-      breite: geo.width - margins(geo).left - margins(geo).right,
+      // Neben einer Titelspalte (`side`) ist der Rumpf schmaler. Ob eine Folie
+      // sie wirklich bekommt, weiß erst der Satz (`seiten-lage`); hier zählt,
+      // was ohne Messung feststeht.
+      breite: geo.width - margins(geo).left - margins(geo).right - {
+        let spalte = theme.at("side", default: none)
+        if (spalte == none or s.kind != "slide" or leerer-titel(s.at("title", default: none))
+            or hat-marke(s.at("body", default: none), "typstage-title-above")) { 0pt }
+        else { (spalte.width + spalte.gap) * geo.scale }
+      },
+      // Für Themes, bei denen der Titel über die Gestalt des Rumpfs mitredet.
+      titel: s.at("title", default: none),
       data: daten + (
         slide: (number: gezaehlt, total: total, numbered: s.kind == "slide"),
         // The section stays what it always was: the level directly above the
@@ -1976,7 +2000,9 @@
             // Der Kopf wird nur angeheftet, wo überhaupt geschwenkt wird:
             // Eine gewöhnliche Folie bekommt keine zweite Schicht und bleibt
             // Byte für Byte, was sie war.
-            let kopf = if lw == none { none } else { kopf-ebene(s, geo, t) }
+            let kopf = if lw == none { none } else {
+              kopf-ebene(s, seiten-lage(s, style, geo, t), t, lw)
+            }
             html.elem("div", attrs: (class: "ts-bg"), {
               counter(footnote).update(0)
               html.frame(if lw == none {
@@ -1989,7 +2015,13 @@
               })
             })
             if kopf != none {
-              html.elem("div", attrs: (class: "ts-kopf"), html.frame(kopf))
+              // Wie viel der Folie oben und unten zugedeckt ist, als Anteil.
+              let anteil(l) = str(calc.round(l / lw.folie.height, digits: 5))
+              html.elem("div", attrs: (class: "ts-kopf") + if lw.fuss > 0pt {
+                ("data-kopf": anteil(lw.kopf), "data-fuss": anteil(lw.fuss))
+              } else { (:) } + if lw.fuss > 0pt and lw.knapp {
+                ("data-knapp": "")
+              }, html.frame(kopf))
             }
           }
           // Second chrome, only for the browser's own print view. There each
@@ -2036,7 +2068,8 @@
               // Abschnittsfolie zeichnet das Theme selbst und stanzt nichts,
               // ein Sprite fände dort keine Marke.
               + (if s.kind != "title" and s.kind != "section" {
-                  notiz-sprites(hier.nr, thema(s), geo)
+                  notiz-sprites(hier.nr, thema(s),
+                                seiten-lage(s, style, geo, thema(s)))
                 } else { [] }))
             // Hinter der Überlagerung: Was hierin gesetzt wird, kommt für die
             // Lesungen der Folie davor zu spät und kann sie nicht ändern.

@@ -16,7 +16,7 @@ const fs = require("fs"), path = require("path");
 const arg = (n, v) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : v; };
 const NUR = arg("--nur", "");
 
-const DECK = `#import "@preview/typstage:0.6.0": *
+const DECK = `#import "@preview/typstage:0.7.0": *
 #show: presentation.with(title: [Abgleich],
   room: (sounds: (a: "airhorn.mp3"), clock: (sound: "airhorn.mp3")))
 

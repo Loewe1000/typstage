@@ -38,7 +38,7 @@ const fs = require("fs"), path = require("path");
 const { weiche, urteil, schlaf, WURZEL } = require("./decklauf/weiche.js");
 const { SAMMELAPP } = require("./decklauf/sammelapp.js");
 
-const deck = sprache => `#import "@preview/typstage:0.6.0": *
+const deck = sprache => `#import "@preview/typstage:0.7.0": *
 #set text(lang: "${sprache}")
 #show: presentation.with(title: [Zufall])
 #let ziel = collection("Würfel", fields: range(1, 7), groups: 7, total: 80)
@@ -79,7 +79,7 @@ Text
 `;
 
 // Ein langes Deck: zweistellige Folien, zweistellige Schritte.
-const LANG = sprache => `#import "@preview/typstage:0.6.0": *
+const LANG = sprache => `#import "@preview/typstage:0.7.0": *
 #set text(lang: "${sprache}")
 #show: presentation.with(title: [Lang])
 #for i in range(2, 33) [

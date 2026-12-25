@@ -325,7 +325,7 @@ presentation.
 
 // check: dokument
 #show-code[```typ
-#import "@preview/typstage:0.6.0": *
+#import "@preview/typstage:0.7.0": *
 #show: presentation.with(title: [How tall is the tower?])
 ```]
 
@@ -504,7 +504,7 @@ way the talk does.
 
 // check: dokument
 #show-code[```typ
-#import "@preview/typstage:0.6.0": *
+#import "@preview/typstage:0.7.0": *
 #show: presentation.with(
   title: [How tall is the tower?],
   pages: "step",
@@ -553,7 +553,7 @@ the note beside each one, ruled lines beside any slide that has none.
 
 // check: dokument
 #show-code[```typ
-#import "@preview/typstage:0.6.0": *
+#import "@preview/typstage:0.7.0": *
 #show: presentation.with(
   title: [How tall is the tower?],
   handout: 3,
@@ -566,7 +566,7 @@ Nothing in it that was not explained above.
 
 // check: dokument
 #show-code[```typ
-#import "@preview/typstage:0.6.0": *
+#import "@preview/typstage:0.7.0": *
 
 #show: presentation.with(
   title: [How tall is the tower?],
@@ -1975,7 +1975,7 @@ viewport, start a motion.
 the same slide body and produce no output of their own.
 
 #show-code[```typ
-#import "@preview/typstage:0.6.0": *
+#import "@preview/typstage:0.7.0": *
 
 #presentation(
   slide([Remote controlled], {
@@ -2361,7 +2361,7 @@ not for commercial use.
 
 // check: dokument
 #show-code[```typ
-#import "@preview/typstage:0.6.0": *
+#import "@preview/typstage:0.7.0": *
 
 #presentation(
   slide([A parabola], {
@@ -4750,15 +4750,15 @@ only 0.9 pixels thick. Above it the dot covers a line of text.
 
 The colour is free, and freer than it looks: the dot carries a light ring and a
 dark one around its core, and whichever ground it lands on, one of the two cuts
-it out. Measured, the dark ring reaches 10.90 on a light slide and the light one
-15.45 on `themes.night`, whatever the core is. One method for both numbers, so
+it out. Measured, the dark ring reaches 11.20 on a light slide and the light one
+14.94 on `themes.night`, whatever the core is. One method for both numbers, so
 that two measurements of one thing do not read as a contradiction: the dot
 stands at the middle of the stage in a 1600 by 900 hall window at its default
 size, the screenshot is read unscaled, the ground is the most frequent colour on
 the circle of two and a half radii around the centre, the two rings are the most
 frequent colours at 0.57 and 0.71 radii, computed after WCAG 2.1. The light
-slide is the default paper, `#fafafa`. A green of one's own reads 2.14 in the
-core by the same method and keeps the dark ring's 10.90 all the same. A badly
+slide is the white default paper. A green of one's own reads 2.14 in the
+core by the same method and keeps the dark ring's 11.20 all the same. A badly
 chosen colour therefore costs visibility, not legibility. Without a colour of
 its own the dot takes the deck's accent.
 
@@ -4789,22 +4789,47 @@ Fourteen ship with the package: five general ones and nine for the classroom
 ```]
 
 The five general ones are made for different occasions rather than one slide in
-five colours. The title sits in a bar, free, or under a line; the progress
-indicator grows, or is missing.
+five colours. The title sits free, beside a coloured field, or in a column of its
+own. `night` and `stage` share one design.
 
 #table(
   columns: (auto, 1fr),
   stroke: 0.5pt + luma(180),
   table.header([*Theme*], [*Made for*]),
-  [`themes.default`], [A conference talk. Title in a coloured band, bar of
-   progress.],
-  [`themes.lesson`], [A lesson. White paper, a running head, tinted panels with
-   the caption inside, no progress bar.],
-  [`themes.night`], [A darkened room. Dark ground, one signal colour.],
-  [`themes.plain`], [Getting out of the way. White, black, one grey.],
-  [`themes.editorial`], [Reading rather than presenting. A serif face, a quiet
-   rule.],
+  [`themes.default`], [A conference talk. A large title on white, a rule with a
+   strong start at the foot.],
+  [`themes.lesson`], [A lesson. Tinted boxes with the caption on a tab, the
+   number in a field in the corner.],
+  [`themes.night`], [A darkened room. Dark ground, large type, little text
+   per slide.],
+  [`themes.editorial`], [Reading rather than presenting. Serif titles in a column
+   on the left, fine rules.],
+  [`themes.stage`], [A large room. The light sister of `themes.night`, just as
+   large and for just as little text.],
 )
+
+`themes.stage` and `themes.night` set the body at 27 pt so that the last row can
+read it. Less fits on a slide than under `themes.default` with its 22 pt: one box
+and two or three lines are enough.
+
+`themes.editorial` puts the title into the column on the left where the body has
+room beside it, and above the body otherwise: with a picture or a grid that needs
+the full width, or a word too long for the column. To keep the titles of a section
+in one place, `#title-above` sets it above by hand:
+
+#show-code[```typ
+== The title above the body
+#title-above
+The body has the full width now.
+```]
+
+Since 0.7.0 the bundled themes look different. How they looked up to 0.6.0 is
+kept under `themes.legacy`: `themes.legacy.default`, `themes.legacy.klar` and so
+on, or by name, `theme: "legacy.klar"`. `themes.legacy.plain` lives there too; it
+is no longer one of the current themes, so `themes.plain` and `theme: "plain"`
+stop the build. The nearest thing today is `themes.default` with
+`palette: palettes.mono`. These fourteen are deprecated and not
+developed any further. They are for decks that have to keep their look.
 
 == Classroom themes
 
@@ -4826,7 +4851,7 @@ slide number in the subject colour.
   [`klar`], [hairlines instead of surfaces, square markers], [Avenir Next],
   [`atlas`], [title card in the subject colour, rounded corners], [Myriad Pro],
   [`skizze`], [handwriting, title on tape, class code on a slanted note],
-    [Playpen Sans, \ SF Pro Rounded],
+    [Playpen Sans, \ SF Pro Rounded \ or Fira Sans],
   [`labor`], [framed bar with a measuring scale, monospace tags],
     [Fira Sans, Fira Code],
   [`kontur`], [thick frames, hard offset shadows, bold capitals],
@@ -4844,6 +4869,8 @@ slide number in the subject colour.
 
 Formulas are set in Fira Math in all nine. The fonts are not bundled: where one
 is missing, Typst says so in a warning (`unknown font family`) and takes its own.
+Only `skizze` names a stand-in itself: without SF Pro Rounded the text is set in
+Fira Sans, and the warning still comes.
 `examples/schul-themes.typ` shows one deck in any of the nine, picked with
 `--input theme=labor --input class=MA-07`.
 
@@ -4867,7 +4894,7 @@ the colour, the number the year: up to 10 the line above the title reads
     )
   },
   source: ```typ
-  #import "@preview/typstage:0.6.0": *
+  #import "@preview/typstage:0.7.0": *
   #subject-accents.MA       // the subject colour, as a colour
   #subject-names.MA         // "Mathematik"
   #subject-line("MA-07")    // "Mathematik · Klasse 7"
@@ -4899,6 +4926,10 @@ each, and the first two take a function as well:
 / `progress`: `"bar"`, `"top"`, `"tick"` or `"none"`
 / `box`: `"bar"` or `"label"`
 
+`box` only acts in a theme that does not draw its boxes itself. The bundled ones
+bring their own `card` and `callout` and pass it by; `themes.default + (card:
+none, callout: none, box: "label")` brings the ready-made shapes back.
+
 A typo in one of those four is an error, not a silent default: the message
 names the values it accepts. `title-slide` and `section` are functions instead
 -- those two are whole pictures, not variations on one theme. The typographic
@@ -4912,7 +4943,13 @@ slide, and `band-height` then says where the body starts. Unlike `"band"` and
 `footer: (t, info, geo) => content` draws the number and anything else that stays
 put while slides change. `derive: p => (strong: p.accent)` derives colours from
 the ones in force, so they follow `accent:`, `class:` and a palette, and
-`math-font:` sets the formula font. The nine classroom themes are built this way.
+`math-font:` sets the formula font, in the body and in the titles. The nine
+classroom themes are built this way.
+
+A theme whose drawing needs more room on one side brings its own margins with
+`margin:`, a length or one per side: `margin: (right: 44pt)`. A side it does not
+name keeps the usual 32pt. This is how `leiste` keeps clear of its bar. A
+`margin:` on `presentation` replaces the theme's margin as a whole.
 
 == Colour, separately: palettes
 
@@ -4926,9 +4963,11 @@ overwrites *partially*, only the entries written down:
 ```]
 
 The eight entries are exactly a theme's colour entries: `paper` the ground of
-the slide, `ink` the body text, `strong` the carrying dark colour, `accent` the
+the slide, `ink` the body text, `strong` the carrying dark colour for areas, `accent` the
 signal colour, `muted` the secondary matter, `surface` the ground of a card,
 `border` its edge, and `inverted`, whether light text stands on a dark ground.
+`strong` is a colour for areas and not for text: in `themes.night` it is dark and
+cannot be read on the dark ground. For a coloured word take `accent`.
 An entry that does not exist is refused: `palette: (acent: blue)` stops with a
 message.
 
@@ -4938,25 +4977,24 @@ Five ship with the package, and each composes with every theme:
   columns: (auto, 1fr),
   stroke: 0.5pt + luma(180),
   table.header([*Palette*], [*Where it comes from*]),
-  [`palettes.light`], [The colours of `themes.default`, so this one changes
-    nothing.],
-  [`palettes.mono`], [The greys of `themes.plain`, two moved so it passes the
+  [`palettes.light`], [Black on almost white with a warm accent, the colours
+    of the default up to 0.6.0.],
+  [`palettes.mono`], [The greys of `themes.legacy.plain`, two moved so it passes the
     contract below.],
-  [`palettes.textbook`], [The colours of `themes.lesson`, one grey moved.],
-  [`palettes.parchment`], [The laid paper of `themes.editorial`, two tones
+  [`palettes.textbook`], [The colours of `themes.legacy.lesson`, one grey
     moved.],
-  [`palettes.dark`], [The dark ground of `themes.night`, with a deeper
-    accent.],
+  [`palettes.parchment`], [The laid paper of `themes.legacy.editorial`, two
+    tones moved.],
+  [`palettes.dark`], [A dark ground with light text, after
+    `themes.legacy.night`, with a deeper accent.],
 )
 
 That is why the dark room needs no theme of its own: *darkness is a palette
 rather than a design.* `themes.lesson` under `palettes.dark` is still the
 lesson design, only dark.
 
-`themes.night` stays a theme all the same. Its cyan glows on night's own ground
-but all but vanishes on the ground an inverted slide lays behind it, so
-`palettes.dark` takes a deeper blue that holds on both while the theme keeps
-the cyan it was designed around.
+`themes.night` stays a theme all the same: it is built differently too, with
+larger type and a bar along the foot.
 
 #warning[
   Two colours of a theme are not palette entries: `title-fill` and
@@ -4982,14 +5020,14 @@ The five general themes fill those eight roles differently:
       align: (left + horizon, center, center, center, center),
       inset: 5pt,
       table.header([], raw("paper"), raw("strong"), raw("accent"), raw("muted")),
-      ..("default", "lesson", "night", "plain", "editorial").map(n => {
+      ..("default", "lesson", "night", "editorial", "stage").map(n => {
         let t = themes.at(n)
         (raw(n), feld(t.paper), feld(t.strong), feld(t.accent), feld(t.muted))
       }).flatten(),
     )
   },
   source: ```typ
-  #import "@preview/typstage:0.6.0": themes
+  #import "@preview/typstage:0.7.0": themes
   #themes.night.accent      // the theme's signal colour, as a colour
   ```,
   width: 12cm,
@@ -5087,28 +5125,27 @@ number it missed.
   `contrast(a, b)` is the arithmetic itself and takes any two colours.
 ]
 
-*And the themes do not all pass it.* They were measured before the
-palettes existed, and the result stands here rather than being quietly coloured
-away:
+*And the themes do not all pass it.* The result stands here rather than being quietly coloured away:
 
 #table(
   columns: (auto, 1fr),
   stroke: 0.5pt + luma(180),
   table.header([*Theme*], [*What falls short*]),
-  [`themes.default`], [nothing, all seven pairs hold],
-  [`themes.lesson`], [`muted` on `paper`],
+  [`themes.default`], [`accent` on `ink`],
+  [`themes.lesson`], [`accent` on `ink`],
   [`themes.night`], [`accent` on `ink`],
-  [`themes.plain`], [`muted` on `paper`, and `accent` on `ink`],
-  [`themes.editorial`], [`muted` on `paper`, and `accent` on `paper`],
+  [`themes.legacy.plain`], [`muted` on `paper`, and `accent` on `ink`],
+  [`themes.editorial`], [`accent` on `ink`, and `accent` on black],
+  [`themes.stage`], [`accent` on `ink`, and `accent` on black],
   [`themes.siegel`], [`accent` on `ink`, and `accent` on black],
   [the other classroom themes], [nothing, measured with the blue of
     mathematics],
 )
 
-None of those colours was changed: moving them would have changed every deck
-already written, and what `muted` carries is secondary matter -- slide number,
-subtitle, running head. Anyone who wants the numbers met lays the matching
-palette over the theme:
+On paper every current theme holds. `accent` on `ink` concerns the inverted
+slide; there `default`, `night`, `editorial` and `stage` lighten the accent themselves
+(`derive-inverted`). Anyone who wants the numbers met lays a palette over the
+theme:
 
 #show-code[```typ
 #show: presentation.with(theme: themes.editorial, palette: palettes.parchment)
@@ -5121,8 +5158,8 @@ palette over the theme:
   `contrast` and recolours nothing on its own.
 
   The one exception lives in the theme, not the palette. Where a theme uses
-  `strong` as *text* -- the heading in `themes.lesson`, the section title in
-  `themes.plain` -- it picks between `strong` and `ink` by contrast against the
+  `strong` as *text* -- the heading in `themes.legacy.lesson`, the section title in
+  `themes.legacy.plain` -- it picks between `strong` and `ink` by contrast against the
   ground, because one colour cannot serve as both a dark band and text on a
   dark ground.
 ]
@@ -5130,8 +5167,10 @@ palette over the theme:
 == The canvas
 
 `width`, `height` and `margin` on `presentation` set the canvas. The default is
-16:9 on an A4 width; 4:3 is `width: 800pt, height: 600pt`. Everything the theme
-draws scales along.
+16:9 on an A4 width; 4:3 is `width: 800pt, height: 600pt`. `margin` is a length
+or one per side, `(x: 48pt, y: 32pt)`; a side missing there has no margin. The
+default is 32pt, with `leiste` 44pt on the right. Everything the theme draws
+scales along.
 
 == Typography
 
@@ -5177,7 +5216,7 @@ own:
 `lang` is enough for a language Typst reads from the right; `#set text(dir:
 rtl)` says it outright for any other. Typst turns the paragraphs, lists and
 columns around by itself. typstage turns around what it draws by hand: the
-title in its band, the bar beside a `callout`, the number in the footer, the
+title in its band, the marks and lines of a `card` and a `callout`, the number in the footer, the
 progress bar, the title and section slides. `alternatives`, `build` and
 `tiles` anchor at `start`, which is the right edge in such a deck, and a
 `callout` without `title:` reads its caption in Arabic, Persian or Hebrew.
@@ -5209,7 +5248,7 @@ colours unless told otherwise.
   width: 11cm,
 )
 
-`number:` puts a numbered disc in front, for the running order where the number
+`number:` puts a number in front, for the running order where the number
 belongs to the matter -- `card(number: 2, title: [Second step])[…]`. `color:`
 tints the bar, `fill:` the panel.
 
@@ -5228,6 +5267,56 @@ tints the bar, `fill:` the panel.
 
 `title:` changes the caption (it follows the document language by default),
 `color:` its colour, and `title: none` leaves it off.
+
+`kind:` says what a box means. The box then takes the colour, the symbol and the
+caption of its kind, and each theme draws them in its own way:
+
+#show-example(
+  rendered: {
+    import "../src/lib.typ": callout
+    callout(kind: "warning")[Cancel first, then multiply.]
+    callout(title: [Example 2])[$6/8$ becomes $3/4$.]
+  },
+  source: ```typ
+  #callout(kind: "warning")[Cancel first, then multiply.]
+  #callout(title: [Example 2])[$6/8$ becomes $3/4$.]
+  ```,
+  width: 11cm,
+)
+
+The title alone is enough where it begins with a word typstage knows:
+`title: [Caution]` looks like `kind: "warning"`, `title: [Example 2]` like
+`kind: "example"`. It reads words such as remember, rule, theorem, example,
+warning, caution, tip and hint, and the German ones. If such a title is to mean
+nothing, name the kind yourself: `kind: "memo"`. The caption of a kind follows the
+language of the deck:
+
+#table(
+  columns: (auto, auto, auto),
+  stroke: 0.5pt + luma(180),
+  table.header([*`kind:`*], [*German*], [*English*]),
+  [`"memo"`], [Merke], [Remember],
+  [`"example"`], [Beispiel], [Example],
+  [`"tip"`], [Tipp], [Tip],
+  [`"warning"`], [Achtung], [Caution],
+  [`"danger"`], [Gefahr], [Danger],
+  [`"error"`], [Fehler], [Mistake],
+  [`"question"`], [Frage], [Question],
+  [`"idea"`], [Idee], [Idea],
+  [`"success"`], [Erledigt], [Done],
+  [`"experiment"`], [Experiment], [Experiment],
+  [`"goal"`], [Ziel], [Goal],
+  [`"info"`], [Info], [Info],
+  [`"abstract"`], [Einführung], [Introduction],
+  [`"conclusion"`], [Zusammenfassung], [Summary],
+  [`"notify"`], [Mitteilung], [Notice],
+)
+
+Warning, danger and error are orange or red as a rule. Beside a subject colour that
+is red or orange itself, as in physics, they would not stand out; there they turn
+yellow with dark type. In `editorial` and `skizze` they stay red; their frame
+sets them apart. `color:` comes first. Under `themes.legacy` the title is not
+read; `kind:` gives colour and caption there, but no symbol.
 
 === side-by-side: two columns
 
@@ -5299,6 +5388,9 @@ them all on the same step and staggers only through `stagger`, in
 milliseconds — a wave runs through the grid then, instead of a sequence of
 keypresses. A tile that reveals something of its own moves the tiles after it
 back, as the pieces of a `stagger` do:
+
+In a theme that draws its own boxes, the boxes of a row come out equally tall
+when every tile is a `card` or a `callout`.
 
 #show-code(```typ
 #tiles(stride: 0, stagger: 90, [A], [B], [C], [D])
@@ -5634,7 +5726,7 @@ callout, the statement, the title and section slides, the box that stands in
 for a video. An ordinary `show` rule reaches it -- no theme key, no fork.
 
 #show-code[```typ
-#import "@preview/typstage:0.6.0": *
+#import "@preview/typstage:0.7.0": *
 
 #show label("ts-slide-header-band"): set rect(fill: rgb("#4c1d95"))
 #show label("ts-slide-title"): set text(fill: rgb("#fde047"), style: "italic")
@@ -5678,8 +5770,8 @@ and every moving piece.
 
 The `style` hook does *not*. It is wrapped around the slide *body*, and header,
 footer, progress and the two whole-picture slides are built beside it. Measured,
-all 48 rules one by one: from `style` exactly the 18 that stand in the body take
-effect -- `ts-card…`, `ts-callout…`, `ts-statement`, `ts-textbox`,
+all 49 rules one by one: from `style` exactly the 19 that stand in the body take
+effect -- `ts-card…`, `ts-callout…`, `ts-side-by-side`, `ts-statement`, `ts-textbox`,
 `ts-ink-area`, `ts-data-table`, `ts-chart`, `ts-model-still` and the three `ts-media-…` surfaces. The other 30 stay silent, without a warning.
 
 #warning[
@@ -5773,7 +5865,8 @@ say -- is not on that slide, and a rule on it does nothing.
   stroke: none,
   table.header([*Label*], [*What it is*], [*Rule*]),
   [`ts-slide-ground`], [The slide's ground], [`rect`],
-  [`ts-slide-header-band`], [The header band, only under `header: "band"`],
+  [`ts-slide-header-band`], [The header band under `header: "band"`; in
+    `themes.lesson` the field beside the title],
     [`rect`],
   [`ts-slide-header-text`], [The running header of number and section, only
     under `header: "run"`], [`text`],
@@ -5782,14 +5875,14 @@ say -- is not on that slide, and a rule on it does nothing.
   [`ts-slide-title`], [The slide title, under all three header styles],
     [`text`],
   [`ts-slide-title-rule`], [The rule under the title, only when
-    `rule-size > 0pt`], [`rect`],
+    `rule-size > 0pt`; in `themes.editorial` the two rules above it], [`rect`],
   [`ts-slide-notes`], [The slide's footnotes, only where it has any],
     [`text`],
   [`ts-slide-notes-rule`], [The short rule above them], [`rect`],
   [`ts-slide-footer`], [The footer line], [`text`],
   [`ts-slide-number`], [The slide number in it], [`text`],
   [`ts-slide-footer-rule`], [The hairline above it, only when
-    `footer-rule > 0pt`], [`rect`],
+    `footer-rule > 0pt`; in `themes.default` both parts of the foot rule], [`rect`],
   [`ts-slide-progress`], [The progress bar, or under `progress: "tick"` the
     marker that travels], [`rect`],
   [`ts-slide-progress-track`], [The track it travels along, only under
@@ -5803,12 +5896,12 @@ say -- is not on that slide, and a rule on it does nothing.
   stroke: none,
   table.header([*Label*], [*What it is*], [*Rule*]),
   [`ts-title-slide-ground`], [Its ground], [`rect`],
-  [`ts-title-slide-band`], [The band along the top edge, only in
-    `themes.lesson`], [`rect`],
+  [`ts-title-slide-band`], [The coloured field, at the top in
+    `themes.lesson`, at the bottom in `themes.stage` and `themes.night`], [`rect`],
   [`ts-title-slide-title`], [Its title], [`text`],
   [`ts-title-slide-subtitle`], [Its subtitle], [`text`],
-  [`ts-title-slide-rule`], [The accent stroke; `themes.editorial` has two,
-    `themes.plain` none], [`rect`],
+  [`ts-title-slide-rule`], [The accent strokes in `themes.default` and
+    `themes.editorial`, two in each], [`rect`],
   [`ts-title-slide-byline`], [The line of author and date], [`text`],
 )
 
@@ -5819,11 +5912,11 @@ say -- is not on that slide, and a rule on it does nothing.
   stroke: none,
   table.header([*Label*], [*What it is*], [*Rule*]),
   [`ts-section-slide-ground`], [Its ground], [`rect`],
-  [`ts-section-slide-bar`], [The bar along the left edge, only in
+  [`ts-section-slide-bar`], [The field with the number, only in
     `themes.lesson`], [`rect`],
   [`ts-section-slide-title`], [Its title], [`text`],
-  [`ts-section-slide-rule`], [The accent stroke; `themes.night` has two,
-    `themes.lesson` none], [`rect`],
+  [`ts-section-slide-rule`], [The accent stroke in `themes.default` (two)
+    and `themes.editorial` (one)], [`rect`],
   [`ts-section-slide-parent`], [The line above it naming the sections this one
     hangs under. Only from the second structure level on, so never at
     `slide-level: 2`], [`text`],
@@ -5849,16 +5942,21 @@ A section slide has no subtitle in typstage, so the list names none.
   [`ts-card-bar`], [The coloured tab above it, only under `box: "bar"`],
     [`block`],
   [`ts-card-title`], [Its caption], [`text`],
-  [`ts-card-disc`], [The disc of the number, only with `number:`], [`circle`],
-  [`ts-card-number`], [The numeral in it], [`text`],
+  [`ts-card-disc`], [The disc of the number, only with `number:` and only
+    in the themes under `legacy`; `themes.default` puts the label on the number
+    itself], [`circle`],
+  [`ts-card-number`], [The number of the card], [`text`],
   [`ts-card-body`], [Its body], [`text`],
-  [`ts-callout`], [The callout: surface, bar, rounding. The bar on the left is
-    not a label of its own, it is this one's left `stroke` --
+  [`ts-callout`], [The callout: surface, border and all of its contents. In
+    the themes under `legacy` the bar on the left is its left `stroke` --
     `set block(stroke: (left: 4pt + red))` recolours it], [`block`],
   [`ts-callout-title`], [Its caption], [`text`],
   [`ts-callout-body`], [Its body], [`text`],
   [`ts-statement`], [The large statement. `size` acts as a factor on it,
     because `statement` measures in `em`], [`text`],
+  [`ts-side-by-side`], [The grid of `side-by-side` where the deck names no
+    `align`. Its measures are all arguments, so only a rule that builds the
+    grid anew has any effect], [`grid`],
 )
 
 *Media and handout*
@@ -6600,7 +6698,7 @@ measurements and colours.
 // in `looks.typ` and join `themes` there; what `lib.typ` hands out from that
 // file besides them are the subject colours.
 #show-module(read("../src/themes.typ"), name: "typstage",
-             only: ("theme", "themes"))
+             only: ("theme",))
 
 === Subject colours
 
@@ -6608,7 +6706,7 @@ Besides the five named here `themes` holds `klar`, `atlas`, `skizze`, `labor`,
 `kontur`, `leiste`, `riso`, `bauhaus` and `siegel`, see "Classroom themes".
 
 #show-module(read("../src/looks.typ"), name: "typstage",
-             only: ("subject-accents", "subject-names", "subject-line",
+             only: ("themes", "subject-accents", "subject-names", "subject-line",
                     "class-accent"))
 
 == Palettes

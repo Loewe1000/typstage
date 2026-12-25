@@ -64,7 +64,7 @@ sound.
 
 # Where the pictures of the speaker view come from
 
-The files `pult-*.png` are screenshots of typstage 0.6.0 itself, taken on
+The files `pult-*.png` are screenshots of typstage 0.7.0 itself, taken on
 **25 December 2026** in Google Chrome with a fresh profile and an English
 interface. They show a small lesson written for them. The classes 7a and 7b, the
 people in the tasks and all values are invented; nothing in them comes from a
@@ -91,7 +91,7 @@ script's time zone.
 # Where the pictures in `whats-new/` come from
 
 They belong to `examples/whats-new.typ` and show that deck itself, given once as a
-lesson: typstage 0.6.0 on macOS, taken on **25 December 2026** in the same way as the
+lesson: typstage 0.7.0 on macOS, taken on **25 December 2026** in the same way as the
 pictures above. A script typed three ideas into the text box, revealed the gaps, drew
 the six bars and the board with computed pen strokes, entered the values of six groups
 and marked the text. The class 7a, 7b and all numbers are invented.
@@ -111,7 +111,7 @@ most 128 colours by `pngquant`. Nothing in them was retouched.
 
 | File | What it shows | How it came about |
 |---|---|---|
-| `lesson-1.png` to `-6.png` | six pages of the PDF of that lesson | the state of class 7a, taken from the browser's storage after the recording and handed to Typst with `--input typstage-annotations=..`; pages 2, 3, 4, 5, 10 and 12 |
+| `lesson-1.png` to `-6.png` | six pages of the PDF of that lesson; the deck shows 4, 5 and 6 | the state of class 7a, taken from the browser's storage after the recording and handed to Typst with `--input typstage-annotations=..`; pages 2, 3, 4, 5, 10 and 12 |
 | `handout-teacher.png` | a slide of the handout with its gaps filled, note and solution | `--input handout=2` and `--input typstage-audience=teacher`, upper half of page 2 |
 | `handout-students.png` | the same with empty gaps and ruled lines | `--input handout=2` and `--input typstage-audience=students` |
 | `siegel-1.png` to `-3.png` | title, section and ordinary slide | `theme: "siegel"`, the title "Is this die fair?" |

@@ -11,7 +11,7 @@
 #import "bridge.typ": bridge-job, bridge-targets
 #import "config.typ": ohne-kommentare
 #import "media.typ": embed
-#import "themes.typ": theme-state
+#import "zustand.typ": theme-state
 
 /// Das Bootskript, beim Übersetzen gelesen -- wie das der GeoGebra-Seite eine
 /// Laufzeitdatei, die wörtlich im `srcdoc` des Rahmens steht.

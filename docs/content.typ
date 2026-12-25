@@ -116,6 +116,9 @@ vollständig und lässt sich abtippen:
 #show-code(raw(read("../examples/handbuch/erste-praesentation.typ").trim(),
                block: true, lang: "typ"))
 
+Die Zeile `#set text(lang: "de")` sagt Typst und dem Paket die Sprache: Trennung,
+Anführungszeichen und alle Wörter, die das Paket selbst schreibt, sind dann deutsch.
+
 Daraus entstehen vier Folien: die Titelfolie aus `title`, eine Abschnittsfolie
 aus `=`, und je eine gewöhnliche Folie aus den beiden `==`. Der Text bis zur
 nächsten Überschrift ist der Rumpf einer Folie.
@@ -126,13 +129,15 @@ abgelaufen sind:
 #show-example(
   rendered: {
     import "../src/lib.typ": *
-    stagger[
-      - Ein rechtwinkliges Dreieck hat zwei Katheten und eine Hypotenuse.
-      - Über jeder Seite steht ein Quadrat.
-      - Die beiden kleinen sind zusammen so groß wie das große.
-    ]
-    v(1em)
-    anim(callout[Genau das behauptet der Satz.], enter: "scale")
+    block(breakable: false, {
+      stagger[
+        - Ein rechtwinkliges Dreieck hat zwei Katheten und eine Hypotenuse.
+        - Über jeder Seite steht ein Quadrat.
+        - Die beiden kleinen sind zusammen so groß wie das große.
+      ]
+      v(1em)
+      anim(callout[Genau das behauptet der Satz.], enter: "scale")
+    })
   },
   source: ```typ
   #stagger[
@@ -361,7 +366,7 @@ dieses Dokument eine Präsentation ist.
 
 // check: dokument
 #show-code[```typ
-#import "@preview/typstage:0.6.0": *
+#import "@preview/typstage:0.7.0": *
 #show: presentation.with(title: [Wie hoch ist der Turm?])
 ```]
 
@@ -546,7 +551,7 @@ blättert um wie der Vortrag.
 
 // check: dokument
 #show-code[```typ
-#import "@preview/typstage:0.6.0": *
+#import "@preview/typstage:0.7.0": *
 #show: presentation.with(
   title: [Wie hoch ist der Turm?],
   pages: "step",
@@ -598,7 +603,7 @@ je Seite, die Notiz daneben, und wo keine steht, Linien.
 
 // check: dokument
 #show-code[```typ
-#import "@preview/typstage:0.6.0": *
+#import "@preview/typstage:0.7.0": *
 #show: presentation.with(
   title: [Wie hoch ist der Turm?],
   handout: 3,
@@ -614,7 +619,7 @@ Fünfundvierzig Zeilen, und nichts darin, das nicht oben erklärt wurde.
 
 // check: dokument
 #show-code[```typ
-#import "@preview/typstage:0.6.0": *
+#import "@preview/typstage:0.7.0": *
 
 #show: presentation.with(
   title: [Wie hoch ist der Turm?],
@@ -1933,7 +1938,7 @@ nicht bewegen kann -- eine Konstruktion, ein Video, eine gezeichnete Bewegung.
 die Konstruktion, rechts die Stichpunkte, darunter die Befehle.
 
 #show-code[```typ
-#import "@preview/typstage:0.6.0": *
+#import "@preview/typstage:0.7.0": *
 
 #show: presentation.with(theme: themes.lesson)
 
@@ -2399,7 +2404,7 @@ Farben ändern, den Ausschnitt verschieben, eine Bewegung anstoßen.
 Folienrumpf und geben selbst nichts aus.
 
 #show-code[```typ
-#import "@preview/typstage:0.6.0": *
+#import "@preview/typstage:0.7.0": *
 
 #presentation(
   slide([Ferngesteuert], {
@@ -2763,7 +2768,7 @@ not for commercial use.
 
 // check: dokument
 #show-code[```typ
-#import "@preview/typstage:0.6.0": *
+#import "@preview/typstage:0.7.0": *
 
 #presentation(
   slide([Eine Parabel], {
@@ -5216,15 +5221,15 @@ verdeckt der Punkt eine Zeile.
 Die Farbe ist frei, und freier, als sie aussieht: um den Kern liegen ein heller
 und ein dunkler Ring, und welchen Grund der Punkt auch trifft -- einer der
 beiden trennt ihn davon ab. Gemessen kommt auf heller Folie der dunkle Ring auf
-10,90 und auf `themes.night` der helle auf 15,45 -- gleich, welche Farbe der
+11,20 und auf `themes.night` der helle auf 14,94 -- gleich, welche Farbe der
 Kern hat. Ein Verfahren für beide Zahlen, damit zwei Messungen derselben Sache
 nicht wie ein Widerspruch aussehen: der Punkt steht in einem Saalfenster von
 1600 × 900 auf der Mitte der Bühne und in der Vorgabegröße, das
 Bildschirmfoto wird unskaliert gelesen, der Grund ist die häufigste Farbe auf
 dem Kreis mit zweieinhalb Radien um die Mitte, die beiden Ringe sind die
 häufigsten Farben auf 0,57 und 0,71 Radien, gerechnet nach WCAG 2.1. Die helle
-Folie ist dabei das Vorgabepapier `#fafafa`. Ein eigenes Grün liest mit
-demselben Verfahren 2,14 im Kern und bekommt seine 10,90 trotzdem vom dunklen
+Folie ist dabei das weiße Vorgabepapier. Ein eigenes Grün liest mit
+demselben Verfahren 2,14 im Kern und bekommt seine 11,20 trotzdem vom dunklen
 Ring. Eine schlecht gewählte Farbe kostet also Auffälligkeit, nicht
 Lesbarkeit. Ohne eigene Farbe nimmt der Punkt den Akzent des Decks.
 
@@ -5416,8 +5421,8 @@ Laufzeitumgebung, die die Bewegung ausführt. Wo sie herkommen, sagt `assets`:
   [`"inline"`], [Beide Dateien stehen im HTML. Eine einzige Datei, die sich
     verschicken, auf einen Stick legen und ohne Netz öffnen lässt. Vorgabe --
     und für den Unterricht meist die richtige Wahl.],
-  [`"split"`], [Das HTML verweist auf `typstage-0.6.0.css` und
-    `typstage-0.6.0.js` daneben. Angebracht, wo mehrere Vorträge in einem
+  [`"split"`], [Das HTML verweist auf `typstage-0.7.0.css` und
+    `typstage-0.7.0.js` daneben. Angebracht, wo mehrere Vorträge in einem
     Ordner liegen: Der Browser lädt die Laufzeit einmal für alle.],
   [`(cdn: …)`], [Dieselben Namen unter der angegebenen Adresse. Für eine
     Website, die viele Vorträge trägt.],
@@ -5435,7 +5440,7 @@ Bündel-Export gibt sie im selben Lauf aus:
 
 // check: ganz ziel=bundle
 #show-code[```typ
-#import "@preview/typstage:0.6.0": *
+#import "@preview/typstage:0.7.0": *
 
 #document("vortrag.html", title: "Der Satz des Pythagoras")[
   #show: presentation.with(title: [Der Satz des Pythagoras], assets: "split")
@@ -5473,28 +5478,50 @@ beim Namen:
 #show: presentation.with(theme: "lesson")      // dasselbe
 ```]
 
-Die fünf allgemeinen:
+Die fünf allgemeinen sind für verschiedene Anlässe gemacht und nicht eine Folie
+in fünf Farben: Der Titel steht mal frei, mal neben einem Feld, mal in einer
+Spalte. `night` und `stage` teilen sich einen Entwurf.
 
 #table(
   columns: (auto, 1fr),
   stroke: 0.5pt + luma(180),
   table.header([*Theme*], [*Anlass*]),
-  [`themes.default`], [Der Vortrag im hellen Saal: dunkler Titelbalken,
-    wachsender Fortschrittsbalken. Die Vorgabe.],
-  [`themes.lesson`], [Der Unterricht: eine Farbe je Sache, kein Balken, statt
-    einer Fußzeile ein laufender Kopf mit Nummer und Abschnitt, wie im
-    Schulbuch.],
-  [`themes.night`], [Der abgedunkelte Raum: tiefer Grund, heller Satz, kühler
-    Akzent, Fortschritt als dünne Linie oben.],
-  [`themes.plain`], [So wenig wie möglich: keine Fläche, kein Fortschritt,
-    kleiner Titel, viel Luft.],
-  [`themes.editorial`], [Werkdruckpapier, Antiqua, Haarlinien -- ein Buch,
-    keine Folie.],
+  [`themes.default`], [Der Vortrag im hellen Saal: großer Titel auf Weiß,
+    unten eine Linie mit kräftigem Anfang. Die Vorgabe.],
+  [`themes.lesson`], [Der Unterricht: getönte Kästen, deren Überschrift auf
+    einer Marke steht, wie im Schulbuch; die Nummer in einem Feld in der Ecke.],
+  [`themes.night`], [Der abgedunkelte Raum: tiefer Grund, heller Satz, große
+    Schrift. Für wenig Text je Folie.],
+  [`themes.editorial`], [Zum Lesen: Antiqua in den Titeln, feine Linien, der
+    Titel in einer Spalte links vom Inhalt.],
+  [`themes.stage`], [Der große Raum: die helle Schwester von `themes.night`,
+    ebenso groß gesetzt und für ebenso wenig Text.],
 )
 
-Die fünf sind nicht dieselbe Folie in fünf Farben: Der Titel steht mal in einem
-Balken, mal frei, mal unter einer Linie, und der Fortschritt wächst oder fehlt
-ganz.
+`themes.stage` und `themes.night` setzen den Fließtext in 27 pt, damit man ihn
+aus der letzten Reihe liest. Darum passt weniger auf die Folie als unter
+`themes.default` mit 22 pt: ein Kasten und zwei, drei Zeilen sind genug.
+
+`themes.editorial` stellt den Titel in die Spalte links, wo der Inhalt daneben
+Platz hat, und sonst über den Inhalt: bei einem Bild oder Raster, das die ganze
+Breite braucht, und bei einem Wort, das für die Spalte zu lang ist. Sollen die
+Titel eines Abschnitts alle gleich stehen, setzt `#title-above` ihn auf einer
+Folie von Hand darüber:
+
+#show-code[```typ
+== Der Titel über dem Inhalt
+#title-above
+Der Inhalt hat jetzt die ganze Breite.
+```]
+
+Seit 0.7.0 sehen die mitgelieferten Themes anders aus. Wie sie bis 0.6.0 waren,
+steht unter `themes.legacy`: `themes.legacy.default`, `themes.legacy.klar` und so
+fort, beim Namen `theme: "legacy.klar"`. Dort gibt es auch `themes.legacy.plain`
+noch, das als aktuelles Theme entfallen ist: `themes.plain` bricht den Bau ab,
+`theme: "plain"` ebenso. Am nächsten kommt ihm heute `themes.default` mit
+`palette: palettes.mono`. Diese vierzehn sind veraltet und
+werden nicht mehr weiterentwickelt; sie sind für Decks da, die ihr Bild behalten
+sollen.
 
 == Themes für den Unterricht
 
@@ -5516,7 +5543,7 @@ als Marke und die Foliennummer in der Fachfarbe.
   [`klar`], [Haarlinien statt Flächen, quadratische Marken], [Avenir Next],
   [`atlas`], [Titelkarte in der Fachfarbe, runde Ecken], [Myriad Pro],
   [`skizze`], [Handschrift, Titel auf Klebeband, Kürzel auf schrägem Zettel],
-    [Playpen Sans, \ SF Pro Rounded],
+    [Playpen Sans, \ SF Pro Rounded \ oder Fira Sans],
   [`labor`], [gerahmte Leiste mit Messskala, Marken in Festbreite],
     [Fira Sans, Fira Code],
   [`kontur`], [dicke Rahmen, harte versetzte Schatten, fette Versalien],
@@ -5534,7 +5561,8 @@ als Marke und die Foliennummer in der Fachfarbe.
 
 Formeln stehen in allen neun in Fira Math. Die Schriften liefert das Paket
 nicht mit: Fehlt eine, meldet Typst das als Warnung (`unknown font family`) und
-nimmt seine eigene. `examples/schul-themes.typ` zeigt ein Deck in jedem der
+nimmt seine eigene. Nur `skizze` nennt selbst einen Ersatz: ohne SF Pro Rounded
+steht der Text in Fira Sans, die Warnung kommt trotzdem. `examples/schul-themes.typ` zeigt ein Deck in jedem der
 neun, `--input theme=labor --input class=MA-07` wählt aus.
 
 === `class:` und die Fachfarben
@@ -5557,7 +5585,7 @@ dem Titel, ab 11 „Jahrgang 11“.
     )
   },
   source: ```typ
-  #import "@preview/typstage:0.6.0": *
+  #import "@preview/typstage:0.7.0": *
   #subject-accents.MA       // die Fachfarbe, als Farbe
   #subject-names.MA         // "Mathematik"
   #subject-line("MA-07")    // "Mathematik · Klasse 7"
@@ -5625,7 +5653,10 @@ fertigen, beide nehmen auch eine Funktion:
 dünner Rahmen, farbiger Streifen mit versalem Etikett darüber. `"label"` kommt
 aus dem Schulbuch: keine Kante, keine Rundung, getönte Fläche, Beschriftung in
 der Farbe im Kasten. Die Tönung folgt der mitgegebenen Farbe; ohne eigene Farbe
-gilt `surface`.
+gilt `surface`. `box` wirkt nur in einem Theme, das seine Kästen nicht selbst
+zeichnet. Die mitgelieferten bringen mit `card` und `callout` eigene Zeichner mit
+und lassen `box` liegen; `themes.default + (card: none, callout: none, box:
+"label")` holt die fertigen Bauformen zurück.
 
 Wem die fertigen Bauformen nicht reichen, der zeichnet selbst. So sind auch die
 neun Unterrichts-Themes gebaut:
@@ -5638,7 +5669,12 @@ neun Unterrichts-Themes gebaut:
   stehen bleibt.
 - `derive: p => (strong: p.accent)` -- Farben, aus den gerade geltenden
   abgeleitet, sodass sie `accent:`, `class:` und einer Palette folgen.
-- `math-font:` -- die Formelschrift.
+- `math-font:` -- die Formelschrift, im Rumpf wie in den Titeln.
+
+Braucht die Zeichnung auf einer Seite mehr Platz, bringt das Theme mit `margin:`
+eigene Ränder mit, als Länge oder je Seite: `margin: (right: 44pt)`. Was es
+nicht nennt, bleibt bei 32pt. `leiste` hält so ihre Randleiste frei. Ein
+`margin:` an `presentation` ersetzt den Rand des Themes ganz.
 
 Weitere Einträge steuern die Karten (`surface`, `border`), hell auf dunkel
 (`inverted`), die Luft um den Rumpf (`head-gap`, `foot-gap`, `band-height`)
@@ -5657,10 +5693,12 @@ sie hat. `presentation` nimmt die Palette getrennt entgegen, und sie
 ```]
 
 Eine Palette trägt acht Einträge, genau die Farbeinträge eines Themes: `paper`
-der Grund der Folie, `ink` der Fließtext, `strong` die tragende dunkle Farbe,
+der Grund der Folie, `ink` der Fließtext, `strong` die tragende dunkle Farbe für Flächen,
 `accent` die Signalfarbe, `muted` das Nebensächliche, `surface` der Grund einer
 Karte, `border` deren Kante und `inverted`, ob heller Satz auf dunklem Grund
-steht. Einen Eintrag, den es nicht gibt, weist das Paket ab:
+steht. `strong` ist eine Farbe für Flächen, keine Schriftfarbe: In `themes.night` ist
+sie dunkel und auf dem dunklen Grund nicht zu lesen. Für ein farbiges Wort nimm
+`accent`. Einen Eintrag, den es nicht gibt, weist das Paket ab:
 `palette: (acent: blue)` bricht mit einer Meldung ab.
 
 Fünf Paletten sind mitgeliefert. Jede läuft mit jedem Theme:
@@ -5669,23 +5707,22 @@ Fünf Paletten sind mitgeliefert. Jede läuft mit jedem Theme:
   columns: (auto, 1fr),
   stroke: 0.5pt + luma(180),
   table.header([*Palette*], [*Woher*]),
-  [`palettes.light`], [Die Farben von `themes.default`. Ändert an der Vorgabe
-    nichts.],
-  [`palettes.mono`], [Das Grau von `themes.plain`, zwei Töne verschoben.],
-  [`palettes.textbook`], [Die Schulbuchfarben von `themes.lesson`, ein Grau
-    verschoben.],
-  [`palettes.parchment`], [Das Werkdruckpapier von `themes.editorial`, zwei
-    Töne verschoben.],
-  [`palettes.dark`], [Der dunkle Grund von `themes.night`, mit tieferem
-    Akzent.],
+  [`palettes.light`], [Schwarz auf fast weißem Grund mit warmem Akzent, die
+    Farben der Vorgabe bis 0.6.0.],
+  [`palettes.mono`], [Das Grau von `themes.legacy.plain`, zwei Töne verschoben.],
+  [`palettes.textbook`], [Zinnober und Blau auf Weiß, die Schulbuchfarben von
+    `themes.legacy.lesson`, ein Grau verschoben.],
+  [`palettes.parchment`], [Das Werkdruckpapier von `themes.legacy.editorial`,
+    zwei Töne verschoben.],
+  [`palettes.dark`], [Ein dunkler Grund mit hellem Satz, nach
+    `themes.legacy.night`, mit tieferem Akzent.],
 )
 
 Daraus folgt: *ein weiteres dunkles Theme braucht es nicht, weil Dunkelheit
 eine Palette ist und keine Gestaltung.* `themes.lesson` mit `palettes.dark`
 ist weiterhin der Unterrichtsentwurf, nur dunkel. `themes.night` bleibt
-trotzdem ein Theme: sein Zyan leuchtet auf dem eigenen Grund, hält aber auf
-einer umgedrehten Folie nicht -- `palettes.dark` nimmt darum ein tieferes
-Blau.
+trotzdem ein Theme: Es ist auch anders gebaut, mit größerer Schrift und einer
+Fußleiste.
 
 #warning[
   `title-fill` und `rule-fill` sind keine Paletteneinträge. Ob sie einer
@@ -5712,14 +5749,14 @@ Themes verschieden:
       align: (left + horizon, center, center, center, center),
       inset: 5pt,
       table.header([], raw("paper"), raw("strong"), raw("accent"), raw("muted")),
-      ..("default", "lesson", "night", "plain", "editorial").map(n => {
+      ..("default", "lesson", "night", "editorial", "stage").map(n => {
         let t = themes.at(n)
         (raw(n), feld(t.paper), feld(t.strong), feld(t.accent), feld(t.muted))
       }).flatten(),
     )
   },
   source: ```typ
-  #import "@preview/typstage:0.6.0": themes
+  #import "@preview/typstage:0.7.0": themes
   #themes.night.accent      // die Signalfarbe des Themes, als Farbe
   ```,
   width: 12cm,
@@ -5820,22 +5857,24 @@ Vertrag verletzt, bricht den Bau mit der Zahl, die sie verfehlt hat.
   columns: (auto, 1fr),
   stroke: 0.5pt + luma(180),
   table.header([*Theme*], [*Was durchfällt*]),
-  [`themes.default`], [nichts, alle sieben Paarungen halten],
-  [`themes.lesson`], [`muted` auf `paper` misst 4,25 statt 4,5],
-  [`themes.night`], [`accent` auf `ink` misst 1,59 statt 3,0],
-  [`themes.plain`], [`muted` auf `paper` misst 3,35 statt 4,5;
+  [`themes.default`], [`accent` auf `ink` misst 2,64 statt 3,0],
+  [`themes.lesson`], [`accent` auf `ink` misst 2,98 statt 3,0],
+  [`themes.night`], [`accent` auf `ink` misst 2,04 statt 3,0],
+  [`themes.legacy.plain`], [`muted` auf `paper` misst 3,35 statt 4,5;
     `accent` auf `ink` misst 1,27 statt 3,0],
-  [`themes.editorial`], [`muted` auf `paper` misst 3,51 statt 4,5;
-    `accent` auf `paper` misst 2,84 statt 3,0],
+  [`themes.editorial`], [`accent` auf `ink` misst 2,45 statt 3,0, auf Schwarz
+    2,92],
+  [`themes.stage`], [`accent` auf `ink` misst 1,62 statt 3,0, auf Schwarz
+    1,86],
   [`themes.siegel`], [`accent` auf `ink` misst 1,79 statt 3,0, auf Schwarz
     2,36],
   [die übrigen Unterrichts-Themes], [nichts, gemessen mit dem Blau der
     Mathematik],
 )
 
-Geändert wurde keine dieser Farben: ein Wechsel hätte jedes bestehende Deck
-anders aussehen lassen, und was `muted` trägt, ist Nebensächliches. Wer die
-Zahlen einhalten will, legt die passende Palette darüber:
+Auf dem Papier halten alle aktuellen Themes. `accent` auf `ink` betrifft die
+umgedrehte Folie; dort hellen `default`, `night`, `editorial` und `stage` den Akzent selbst auf
+(`derive-inverted`). Wer die Zahlen einhalten will, legt eine Palette darüber:
 
 #show-code[```typ
 #show: presentation.with(theme: themes.editorial, palette: palettes.parchment)
@@ -5848,8 +5887,8 @@ Zahlen einhalten will, legt die passende Palette darüber:
   Deshalb färbt das Paket nirgends automatisch um.
 
   Die eine Ausnahme steht im Theme: Wo ein Theme `strong` als *Schrift* setzt
-  -- die Überschrift in `themes.lesson`, der Abschnittstitel in
-  `themes.plain` --, wählt es zwischen `strong` und `ink` nach dem gemessenen
+  -- die Überschrift in `themes.legacy.lesson`, der Abschnittstitel in
+  `themes.legacy.plain` --, wählt es zwischen `strong` und `ink` nach dem gemessenen
   Kontrast gegen den Grund.
 ]
 
@@ -5865,7 +5904,9 @@ Zahlen einhalten will, legt die passende Palette darüber:
 
 Ohne Angabe ist die Folie 16:9 auf A4-Breite. So trägt sie den Text in
 derselben körperlichen Größe wie eine Handout-Seite. `height` ergibt jedes
-andere Verhältnis, `margin` den Abstand zum Rand.
+andere Verhältnis, `margin` den Abstand zum Rand: eine Länge oder je Seite,
+`(x: 48pt, y: 32pt)`; eine Seite, die dort fehlt, hat keinen Rand. Vorgabe sind
+32pt, bei `leiste` rechts 44pt.
 
 Alles, was das Theme zeichnet, skaliert mit der Breite mit: eine halb so breite
 Präsentation sieht gleich aus, nur kleiner. Anders wird das Layout nur durch
@@ -5936,7 +5977,7 @@ die ist Typsts eigene:
 `lang` genügt für eine Sprache, die Typst von rechts liest; `#set text(dir:
 rtl)` sagt es für jede andere ausdrücklich. Absätze, Listen und Spalten dreht
 Typst selbst um. typstage dreht um, was es von Hand zeichnet: den Titel im
-Band, den Balken neben einem `callout`, die Nummer im Fuß, die
+Band, die Marken und Linien von `card` und `callout`, die Nummer im Fuß, die
 Fortschrittsleiste, Titel- und Abschnittsfolien. `alternatives`, `build` und
 `tiles` setzen an `start` an, und das ist in so einem Deck die rechte Kante;
 ein `callout` ohne `title:` trägt seine Beschriftung auf Arabisch, Persisch
@@ -5969,7 +6010,7 @@ Folienarten: sie lassen sich schachteln, in eine Rasterzelle setzen und mit
   width: 11cm,
 )
 
-`number:` setzt eine Ziffernscheibe davor -- für Ablaufpläne, bei denen die
+`number:` setzt eine Nummer davor -- für Ablaufpläne, bei denen die
 Nummer zur Sache gehört. `color:` färbt den Streifen, `fill:` die Fläche.
 
 #show-example(
@@ -5998,6 +6039,57 @@ Nummer zur Sache gehört. `color:` färbt den Streifen, `fill:` die Fläche.
 
 `title:` ändert die Überschrift (Vorgabe "Merke"), `color:` die Farbe;
 `title: none` lässt sie weg.
+
+Was ein Kasten bedeutet, sagt `kind:`. Er bekommt damit Farbe, Symbol und
+Überschrift seiner Art, in jedem Theme auf dessen Weise:
+
+#show-example(
+  rendered: {
+    import "../src/lib.typ": callout
+    callout(kind: "warning")[Erst kürzen, dann multiplizieren.]
+    callout(title: [Beispiel 2])[Aus $6/8$ wird $3/4$.]
+  },
+  source: ```typ
+  #callout(kind: "warning")[Erst kürzen, dann multiplizieren.]
+  #callout(title: [Beispiel 2])[Aus $6/8$ wird $3/4$.]
+  ```,
+  width: 11cm,
+)
+
+Es genügt auch der Titel, wenn er mit einem bekannten Wort beginnt:
+`title: [Achtung]` sieht aus wie `kind: "warning"`, `title: [Beispiel 2]` wie
+`kind: "example"`. Gelesen werden Wörter wie Merke, Regel, Satz, Beispiel,
+Achtung, Vorsicht, Tipp und Hinweis, dazu die englischen. Soll ein solcher
+Titel nichts bedeuten, nennt `kind: "memo"` die Art. Die Überschrift einer Art
+folgt der Sprache des Decks:
+
+#table(
+  columns: (auto, auto, auto),
+  stroke: 0.5pt + luma(180),
+  table.header([*`kind:`*], [*Deutsch*], [*Englisch*]),
+  [`"memo"`], [Merke], [Remember],
+  [`"example"`], [Beispiel], [Example],
+  [`"tip"`], [Tipp], [Tip],
+  [`"warning"`], [Achtung], [Caution],
+  [`"danger"`], [Gefahr], [Danger],
+  [`"error"`], [Fehler], [Mistake],
+  [`"question"`], [Frage], [Question],
+  [`"idea"`], [Idee], [Idea],
+  [`"success"`], [Erledigt], [Done],
+  [`"experiment"`], [Experiment], [Experiment],
+  [`"goal"`], [Ziel], [Goal],
+  [`"info"`], [Info], [Info],
+  [`"abstract"`], [Einführung], [Introduction],
+  [`"conclusion"`], [Zusammenfassung], [Summary],
+  [`"notify"`], [Mitteilung], [Notice],
+)
+
+Achtung, Gefahr und Fehler sind sonst orange oder rot. Neben einer Fachfarbe,
+die selbst rot oder orange ist, etwa in Physik oder Deutsch, höben sie sich nicht
+ab; dort sind sie warngelb mit dunkler Schrift. In `editorial`
+und `skizze` bleiben sie rot; ihr Rand hebt sie ab. `color:` geht vor. Unter
+`themes.legacy` liest niemand den Titel; `kind:` gibt dort Farbe und Überschrift,
+aber kein Symbol.
 
 === side-by-side -- zwei Spalten
 
@@ -6066,6 +6158,9 @@ alle im selben Schritt erscheinen und staffelt nur über `stagger` in
 Millisekunden -- dann läuft eine Welle durch das Raster. Deckt eine Kachel
 selbst etwas auf, rücken die Kacheln dahinter nach, wie die Stücke eines
 `stagger`:
+
+In einem Theme, das seine Kästen selbst zeichnet, werden die Kästen einer Zeile
+gleich hoch, wenn alle Kacheln `card` oder `callout` sind.
 
 #show-code(```typ
 #tiles(stride: 0, stagger: 90, [A], [B], [C], [D])
@@ -6382,7 +6477,7 @@ Abschnittsfolie, Ersatzfläche eines Videos --, trägt ein festes Typst-Label.
 Eine gewöhnliche `show`-Regel genügt dann, kein Theme-Schlüssel, kein Fork.
 
 #show-code[```typ
-#import "@preview/typstage:0.6.0": *
+#import "@preview/typstage:0.7.0": *
 
 #show label("ts-slide-header-band"): set rect(fill: rgb("#4c1d95"))
 #show label("ts-slide-title"): set text(fill: rgb("#fde047"), style: "italic")
@@ -6423,8 +6518,8 @@ Element.
 
 `style` erreicht das nicht: der Haken liegt um den *Folienrumpf*, und Kopf,
 Fuß, Fortschritt sowie Titel- und Abschnittsfolie entstehen daneben. Gemessen,
-jede der 48 Regeln einzeln: aus `style` heraus wirken genau die 18, die im
-Folienrumpf stehen -- `ts-card…`, `ts-callout…`, `ts-statement`, `ts-textbox`,
+jede der 49 Regeln einzeln: aus `style` heraus wirken genau die 19, die im
+Folienrumpf stehen -- `ts-card…`, `ts-callout…`, `ts-side-by-side`, `ts-statement`, `ts-textbox`,
 `ts-ink-area`, `ts-data-table`, `ts-chart`, `ts-model-still` und die drei `ts-media-…`. Die übrigen 30 bleiben dort stumm, ohne Warnung.
 
 #warning[
@@ -6502,13 +6597,15 @@ tut nichts.
   stroke: none,
   table.header([*Label*], [*Was es ist*], [*Regel*]),
   [`ts-slide-ground`], [die Grundfläche], [`rect`],
-  [`ts-slide-header-band`], [das Kopfband, nur bei `header: "band"`], [`rect`],
+  [`ts-slide-header-band`], [das Kopfband bei `header: "band"`; in
+    `themes.lesson` das Feld neben dem Titel], [`rect`],
   [`ts-slide-header-text`], [die laufende Kopfzeile, nur bei `header: "run"`],
     [`text`],
   [`ts-slide-header-rule`], [die Haarlinie darunter, nur bei `header: "run"`],
     [`rect`],
   [`ts-slide-title`], [der Folientitel, bei allen drei Kopfarten], [`text`],
-  [`ts-slide-title-rule`], [die Linie darunter, nur bei `rule-size > 0pt`],
+  [`ts-slide-title-rule`], [die Linie darunter, nur bei `rule-size > 0pt`;
+    in `themes.editorial` die zwei Linien über dem Titel],
     [`rect`],
   [`ts-slide-notes`], [die Anmerkungen der Folie, nur wenn sie welche hat],
     [`text`],
@@ -6516,7 +6613,7 @@ tut nichts.
   [`ts-slide-footer`], [die Fußzeile], [`text`],
   [`ts-slide-number`], [die Foliennummer darin], [`text`],
   [`ts-slide-footer-rule`], [die Haarlinie darüber, nur bei
-    `footer-rule > 0pt`], [`rect`],
+    `footer-rule > 0pt`; in `themes.default` beide Teile der Fußlinie], [`rect`],
   [`ts-slide-progress`], [der Fortschrittsbalken, bei `progress: "tick"` der
     wandernde Reiter], [`rect`],
   [`ts-slide-progress-track`], [seine Bahn, nur bei `progress: "tick"`],
@@ -6530,11 +6627,12 @@ tut nichts.
   stroke: none,
   table.header([*Label*], [*Was es ist*], [*Regel*]),
   [`ts-title-slide-ground`], [ihre Grundfläche], [`rect`],
-  [`ts-title-slide-band`], [das Band oben, nur in `themes.lesson`], [`rect`],
+  [`ts-title-slide-band`], [das Farbfeld, in `themes.lesson` oben, in
+    `themes.stage` und `themes.night` unten], [`rect`],
   [`ts-title-slide-title`], [ihr Titel], [`text`],
   [`ts-title-slide-subtitle`], [ihr Untertitel], [`text`],
-  [`ts-title-slide-rule`], [die Zierlinie; `themes.editorial` hat zwei,
-    `themes.plain` keine], [`rect`],
+  [`ts-title-slide-rule`], [die Zierlinie in `themes.default` und
+    `themes.editorial`, dort je zwei], [`rect`],
   [`ts-title-slide-byline`], [die Zeile aus Verfasser und Datum], [`text`],
 )
 
@@ -6545,11 +6643,12 @@ tut nichts.
   stroke: none,
   table.header([*Label*], [*Was es ist*], [*Regel*]),
   [`ts-section-slide-ground`], [ihre Grundfläche], [`rect`],
-  [`ts-section-slide-bar`], [der Balken links, nur in `themes.lesson`],
+  [`ts-section-slide-bar`], [das Feld mit der Nummer, nur in
+    `themes.lesson`],
     [`rect`],
   [`ts-section-slide-title`], [ihr Titel], [`text`],
-  [`ts-section-slide-rule`], [die Zierlinie; `themes.night` hat zwei,
-    `themes.lesson` keine], [`rect`],
+  [`ts-section-slide-rule`], [die Zierlinie in `themes.default` (zwei) und
+    `themes.editorial` (eine)], [`rect`],
   [`ts-section-slide-parent`], [die Zeile darüber mit den übergeordneten
     Abschnitten. Erst ab der zweiten Gliederungsebene], [`text`],
   [`ts-section-slide-back`], [der Verweis zurück auf das Verzeichnis, am
@@ -6571,15 +6670,20 @@ tut nichts.
   [`ts-card-bar`], [der farbige Reiter darüber, nur bei `box: "bar"`],
     [`block`],
   [`ts-card-title`], [seine Überschrift], [`text`],
-  [`ts-card-disc`], [die Scheibe der Nummer, nur bei `number:`], [`circle`],
-  [`ts-card-number`], [die Ziffer darin], [`text`],
+  [`ts-card-disc`], [die Scheibe der Nummer, nur bei `number:` und nur
+    in den Themes unter `legacy`; `themes.default` setzt das Label an die Nummer
+    selbst], [`circle`],
+  [`ts-card-number`], [die Nummer der Karte], [`text`],
   [`ts-card-body`], [sein Rumpf], [`text`],
-  [`ts-callout`], [der Merksatz. Der Balken links ist kein eigenes Label, er
-    ist der linke `stroke` dieses hier], [`block`],
+  [`ts-callout`], [der Merksatz: Fläche, Rand und alles darin. In den
+    Themes unter `legacy` ist der Balken links sein linker `stroke`], [`block`],
   [`ts-callout-title`], [seine Überschrift], [`text`],
   [`ts-callout-body`], [sein Rumpf], [`text`],
   [`ts-statement`], [die große Aussage. `size` wirkt als Faktor darauf, weil
     `statement` in `em` misst], [`text`],
+  [`ts-side-by-side`], [das Raster von `side-by-side`, wenn das Deck kein
+    `align` nennt. Alle Maße stehen als Argument daran; es hilft nur eine
+    Regel, die das Raster neu baut], [`grid`],
 )
 
 *Medien und Handout*
@@ -7065,7 +7169,7 @@ Lesereihenfolge.
 Was hingegen geht: Das Dokument trägt aus `text.lang` ein `lang`-Attribut. Die
 Navigation ist vollständig über die Tastatur bedienbar, und `?` blendet die
 wichtigsten Tasten ein, in der Sprecheransicht die Tasten der Ansicht. Farbe
-und Kontrast gehören dem Theme und damit dir; `themes.plain` ist das dunkelste
+und Kontrast gehören dem Theme und damit dir; `themes.legacy.plain` ist das dunkelste
 der fünf allgemeinen Themes auf Weiß. Wer sein System auf weniger Bewegung
 eingestellt hat, bekommt ein Deck, das darauf reagiert
 (`prefers-reduced-motion`); `transition: "none"` und `enter: "none"` setzen
@@ -7243,7 +7347,7 @@ Medien und Brücke, zuletzt die Maße und Farben.
 // liegen in `looks.typ` und hängen dort an `themes`; hinausgereicht werden von
 // dort nur die Fachfarben.
 #show-module(read("../src/themes.typ"), name: "typstage",
-             only: ("theme", "themes"))
+             only: ("theme",))
 
 === Fachfarben
 
@@ -7252,7 +7356,7 @@ Medien und Brücke, zuletzt die Maße und Farben.
 den Unterricht“.
 
 #show-module(read("../src/looks.typ"), name: "typstage",
-             only: ("subject-accents", "subject-names", "subject-line",
+             only: ("themes", "subject-accents", "subject-names", "subject-line",
                     "class-accent"))
 
 == Paletten

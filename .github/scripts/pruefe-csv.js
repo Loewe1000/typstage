@@ -35,7 +35,7 @@ const { weiche, urteil, schlaf } = require("./decklauf/weiche.js");
 const { SAMMELAPP } = require("./decklauf/sammelapp.js");
 const arg = (n, v) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : v; };
 
-const DECK = `#import "@preview/typstage:0.6.0": *
+const DECK = `#import "@preview/typstage:0.7.0": *
 #set text(lang: "de")
 #show: presentation
 #let wurf = collection("wurf", fields: range(1, 4), groups: 7)

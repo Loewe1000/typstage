@@ -21,7 +21,7 @@ const WURZEL = path.resolve(__dirname, "..", "..");
 const arg = (n, v) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : v; };
 const NUR = arg("--nur", "");
 
-const deck = (sprache) => `#import "@preview/typstage:0.6.0": *
+const deck = (sprache) => `#import "@preview/typstage:0.7.0": *
 #set text(lang: "${sprache}")
 #show: presentation.with(title: [Notizen])
 
@@ -47,7 +47,7 @@ noch einer]
 `;
 
 // Der Prüfstein: eine Folie mit vier Schritten, eine zum Schreiben.
-const STEIN = `#import "@preview/typstage:0.6.0": *
+const STEIN = `#import "@preview/typstage:0.7.0": *
 #set text(lang: "de")
 #show: presentation.with(title: [Prüfstein])
 
@@ -79,7 +79,7 @@ const STEIN = `#import "@preview/typstage:0.6.0": *
 #solution[LOESUNG folie]
 `;
 // Was nicht passt: große Tabellen, zwei Abbildungen, eine lange Lösung, Verweise.
-const VIEL = `#import "@preview/typstage:0.6.0": *
+const VIEL = `#import "@preview/typstage:0.7.0": *
 #set text(lang: "de")
 #show: presentation.with(title: [Viel])
 #let tab(n, m) = table(columns: n, ..range(n * m).map(i => $#(i * 7)$))
@@ -193,7 +193,7 @@ window.dunkel = function () { return !!document.documentElement.dataset.tsSchwar
   try {
     const pkg = path.join(tmp, "pkg", "preview", "typstage");
     fs.mkdirSync(pkg, { recursive: true });
-    fs.symlinkSync(WURZEL, path.join(pkg, "0.6.0"));
+    fs.symlinkSync(WURZEL, path.join(pkg, "0.7.0"));
     for (const l of ["de", "fr"]) {
       fs.writeFileSync(path.join(tmp, l + ".typ"), deck(l));
       execFileSync("typst", ["compile", "--format", "html", "--features", "html", "--package-path", path.join(tmp, "pkg"),
