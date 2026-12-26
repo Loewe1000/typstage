@@ -4,7 +4,7 @@ All notable changes to this package are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the numbering
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.7.0] — unreleased
+## [0.7.0] — 2026-12-26
 
 ### When you upgrade
 
@@ -63,7 +63,7 @@ All notable changes to this package are recorded here. The format follows
   browser by its name, and on paper by the same one.
 - `date: [12. January 2027]` on the title slide stays on the line of the author.
 
-## [0.6.0] — 2026-12-25
+## [0.6.0] — not on Universe
 
 ### In short
 
